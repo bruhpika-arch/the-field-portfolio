@@ -1,0 +1,83 @@
+# THE FIELD — verified agent decisions
+
+Recorded by: portfolio manager (bounded documentation task). Date: 2026-11-28.
+These decisions constrain implementation; `docs/CONTRACTS.md` remains authoritative for ownership and APIs.
+
+**Verification basis.** `[Local]` = re-verified in this workspace (config files, installed packages,
+agent definitions, runtime metadata). `[Manager]` = verified upstream by the main session and recorded
+here as supplied; it was not re-benchmarked or re-sourced in this bounded documentation task.
+
+## 1. Model and delegation
+
+| Decision | Rationale / evidence |
+|---|---|
+| Active model is `opencode/hy4-flash-free` — "Hy4 flash Free", instruction-tuned. `[Local]` | Runtime model metadata available to this session; matches the model name/ID surfaced by the harness. |
+| All agents inherit the active model; no per-agent model overrides. `[Local]` | Frontmatter of `.opencode/agents/portfolio/{manager,interface,environment-3d,research-viz,qa}.md` declares only `description`, `mode` and `tools` — no `model` key. |
+| Child sessions have **no** `subagent`/`task` tool; nested manager → specialist delegation is impossible. `[Local]` | `.opencode/agents/portfolio/manager.md` records "Delegation constraint (verified 2026-11-28)"; the tool catalog of this spawned session contains no `task`/`subagent` tool. |
+| **Flattened-manager fallback:** the main session launches the three specialists directly. This manager agent performs planning, contract authorship, coordination and review only. `[Local]` | Honest consequence of the constraint above — no hierarchy that did not execute is claimed. The plan in `docs/EXECUTION_PLAN.md` reflects this sequence. |
+
+## 2. Toolchain and pinned stack `[Local]`
+
+Versions verified from `package.json` and resolved `node_modules` package manifests.
+
+| Package | Version | Role |
+|---|---|---|
+| `next` | 16.4.6 | App Router framework |
+| `react` / `react-dom` | 19.3.1 | UI runtime |
+| `three` | 0.187.0 | 3D primitives |
+| `@react-three/fiber` | 9.8.2 | React renderer for three |
+| `@react-three/drei` | 10.7.9 | Scene helpers |
+| `gsap` | 3.15.1 | Camera/scene animation only |
+| `animejs` | 4.5.0 | Interface animation only |
+| `echarts` + `echarts-for-react` | 6.1.0 + 3.1.0 | Research charts |
+| `typescript` | 6.0.3 | Typechecking (`tsc --noEmit`) |
+| `eslint` (+ `eslint-config-next` 16.4.6) | 9.39.5 | Linting |
+
+**Peer-dependency correction:** the initially chosen TypeScript 7.0.2 and ESLint 10.16.0 produced hard peer
+conflicts with `typescript-eslint` (requires `<6.1`) and the ESLint plugins bundled by
+`eslint-config-next` (require `<=9`). Versions were pinned to the compatible pair above after
+`npm install` surfaced the conflicts; this avoids overriding incompatible peers in the shipped lockfile.
+
+- **npm is the single package manager.** `[Local]` — scripts and config are npm-based; no competing
+  lockfile/manifest is introduced.
+- **Next 16 removed `next lint`; ESLint CLI with flat config is used instead.** `[Local]` —
+  `package.json` defines `lint: "eslint ."`, and `eslint.config.mjs` uses `defineConfig`/`globalIgnores`
+  with the Next core-web-vitals and TypeScript presets. `npm run check` chains typecheck → lint → test → build.
+
+## 3. Libraries evaluated and intentionally NOT installed `[Manager]`
+
+| Library | Decision | Rationale |
+|---|---|---|
+| Watermelon UI | Rejected | npm packages are stale/unrelated to the intended component system. |
+| Kokonut UI | Rejected | Copy-paste Tailwind registry that would duplicate our animation/design system. |
+| React Bits | Rejected | Copy-paste Tailwind registry that would duplicate our animation/design system. |
+
+Custom components are built instead, driven by the locally defined token palette and the GSAP/anime.js
+split, so visual motion and colour remain under contract control rather than importing a second system.
+
+## 4. Scientific-integrity decisions `[Manager]`
+
+- **PARALLM:** state explicitly that **"no experimental validation is claimed"**. Include the CV
+  benchmark with its exact caveat: **37 items, six documents, three runs; oracle-located arm achieved
+  94.6% value extraction and 92.8% provenance accuracy; the supplied evidence windows are NOT
+  end-to-end retrieval.** No broader performance claim is made.
+- **ChemE-LLM:** publish **763 KB chunks** as shown in the README badge and the CV, and document the
+  README's conflicting **774** figure in `docs/RESEARCH_DATA.md` rather than inventing a resolution.
+  Describe the ingestion → KB → SFT/QLoRA → ChromaDB RAG → FastAPI/Next.js pipeline only; **no live-LLM claim**.
+- **Thermal:** omit the repository's unresolved placeholder DOI; use only documented properties,
+  conditions and example console output. Time-series and spatial fields render as `DataUnavailable`
+  rather than fabricated curves. Charts are driven only by a committed, provenance-backed dataset
+  (contract rule 2).
+
+## 5. Privacy decision `[Manager]`
+
+Exclude from all published surfaces: the CV roll number, the personal phone number and the student
+email (which embeds the roll number). Their literal values are deliberately not reproduced in any
+committed file. Publish only `harshithkenkary@gmail.com` and the CV LinkedIn URL.
+This is enforced in `src/data/site.ts` (email via an env-overridable public value) and must be
+re-checked during integration and QA secret scanning.
+
+## 6. CV / profile delivery format `[Manager]`
+
+The CV has no PDF and no LaTeX toolchain exists. Ship a **sanitized, print-ready web CV on `/profile`**
+using the interface engineer's print stylesheet; do not generate or promise a PDF artifact.
