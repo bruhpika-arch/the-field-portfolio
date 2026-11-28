@@ -113,7 +113,7 @@
   font-size: 0.9375rem; /* 15px */
   font-weight: 400;
   line-height: 1.55;
-  color: var(--alloy);
+  color: var(--frost);
 }
 
 .cta {
@@ -270,17 +270,22 @@
 }
 
 @media (max-width: 720px) {
-  /* Lift and slightly reduce the apparatus so the gallery label stays clear. */
+  /* Centred high in the safe area: the whole gallery label stays clear. */
   .sceneLayer {
-    transform: translateY(-8%) scale(0.92);
-    transform-origin: 50% 45%;
+    transform: translateY(-17%) scale(0.94);
+    transform-origin: 50% 30%;
   }
 
+  /* Decorative scale: five ticks confined to the upper-right band. */
   .scale {
     left: auto;
     right: var(--field-gutter);
-    top: 14%;
-    height: 34%;
+    top: 3%;
+    height: 9%;
+  }
+
+  .scaleMark:nth-child(n + 6) {
+    display: none;
   }
 
   .scaleMark:nth-child(even) {

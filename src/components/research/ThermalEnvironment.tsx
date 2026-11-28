@@ -58,7 +58,7 @@ export function ThermalEnvironment({ onStageChange }: ThermalEnvironmentProps) {
     <div className={styles.viz}>
       <div className={styles.vizHeader}>
         <span className={styles.vizKicker}>03 / Thermal field — cross-section</span>
-        <h3 className={styles.vizTitle}>Si-C versus graphite</h3>
+        <p className={styles.vizTitle}>Si-C versus graphite</p>
         <p className={styles.vizNote}>
           NTGK + explicit finite differences, 1D transverse conduction through an 8 mm pouch cell slab.
         </p>

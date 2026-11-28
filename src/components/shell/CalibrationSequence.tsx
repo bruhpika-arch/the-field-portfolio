@@ -18,7 +18,15 @@ export function CalibrationSequence() {
   const suppressed = state.calibrationDone || state.motion === "reduced";
 
   useEffect(() => {
-    setSlot(document.getElementById("field-calibration-slot"));
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const target = document.getElementById("field-calibration-slot");
+      setSlot((current) => (current === target ? current : target));
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {

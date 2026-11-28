@@ -69,7 +69,7 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
     <div className={styles.viz}>
       <div className={styles.vizHeader}>
         <span className={styles.vizKicker}>01 / Evidence trace — provenance graph</span>
-        <h3 className={styles.vizTitle}>Documented evidence path</h3>
+        <p className={styles.vizTitle}>Documented evidence path</p>
         <p className={styles.vizNote}>
           {parallmStatus.llmRole}. {parallmStatus.numericPaths}. {parallmStatus.release};{" "}
           {parallmStatus.inProgress}.
@@ -197,7 +197,9 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
       <section className={styles.evidenceDetail} aria-live="polite" aria-labelledby="evidence-detail-title">
         <div className={styles.detailMain}>
           <span className={styles.badge}>{selected.stage}</span>
-          <h4 id="evidence-detail-title">{selected.label}</h4>
+          <p id="evidence-detail-title" className={styles.detailTitle}>
+            {selected.label}
+          </p>
           <p>{selected.detail}</p>
           {selected.caveat ? <p className={styles.caveat}>{selected.caveat}</p> : null}
         </div>

@@ -88,6 +88,7 @@
   --field-header-height: 56px;
   --field-rail-height: 52px;
   --field-gutter: clamp(1rem, 3.2vw, 2.75rem);
+  --field-index-reserve: 6.5rem;
   --field-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -499,8 +500,8 @@ canvas {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  /* Right inset leaves a dedicated band for the fixed index control. */
-  padding: 0 calc(var(--field-gutter) + 4.75rem) 0 var(--field-gutter);
+  /* Right inset exactly reserves the fixed index control plus a clear gap. */
+  padding: 0 calc(var(--field-gutter) + var(--field-index-reserve) + var(--space-2)) 0 var(--field-gutter);
   background: var(--void);
   border-bottom: 1px solid var(--field-line);
 }
@@ -541,6 +542,7 @@ canvas {
   display: flex;
   align-items: center;
   gap: clamp(0.75rem, 2.4vw, 2.25rem);
+  margin-right: var(--space-2);
 }
 
 .field-header__link {
@@ -610,6 +612,13 @@ canvas {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.375rem;
+}
+
+.field-rail__station {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .field-rail__label {
@@ -742,10 +751,12 @@ canvas {
   top: 0;
   right: var(--field-gutter);
   z-index: 62;
+  width: var(--field-index-reserve);
   height: var(--field-header-height);
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   padding: 0 0.75rem;
   border: 0;
@@ -1577,10 +1588,18 @@ canvas {
   }
 }
 
+/* Tablet touch targets: explicit 44px minimum for header navigation links. */
+@media (max-width: 900px) {
+  .field-header__link {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 720px) {
   :root {
     --field-header-height: 52px;
     --field-rail-height: 56px;
+    --field-index-reserve: 5rem;
   }
 
   .field-header__nav {
@@ -1588,7 +1607,7 @@ canvas {
   }
 
   .field-header {
-    padding-right: calc(var(--field-gutter) + 3.75rem);
+    padding-right: calc(var(--field-gutter) + var(--field-index-reserve) + var(--space-2));
   }
 
   .field-index-trigger {

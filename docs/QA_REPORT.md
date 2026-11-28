@@ -1,79 +1,70 @@
-# THE FIELD — QA / Performance Review
+# THE FIELD — Independent QA / Performance Review (re-verified final build)
 
-**Reviewer:** QA / Performance reviewer (read-only). **Date:** 2026-11-28.
-**Scope:** all 7 product routes plus sitemap/robots/icon/OG endpoints, `src/**`, `tests/**`, configs and docs. No implementation files were modified; fixes below are suggestions for the manager.
+**Reviewer:** QA & Performance subagent (read-only on implementation).
+**Date:** 2026-11-28 (re-verification after manager remediation). **Target:** fresh production server at `http://localhost:3000` (`next-server v16.4.6`, PID 49866; dev server on `:3001`).
+**Scope:** `docs/ART_DIRECTION.md` §9 C01–C20, `docs/CONTRACTS.md`, all 7 product routes + `sitemap.xml` / `robots.txt` / `icon.svg` / `opengraph-image` / PDF CV, desktop 1440×900, tablet 820×1180, mobile 390×844, real Chromium (SwiftShader WebGL), keyboard, reduced motion, WebGL-off, contrast, fonts, scientific integrity and privacy. No implementation file was modified.
 
-## Checks run and results
+## Verdict
 
-| Check | Result |
-|---|---|
-| `npm run check` (typecheck → lint → 9 Vitest tests → production build) | **PASS**. `tsc --noEmit` clean; ESLint clean; 9/9 tests pass; Turbopack build compiled; 13 static routes generated (`/`, `/_not-found`, `/contact`, `/icon.svg`, `/opengraph-image`, `/profile`, `/research`, 3 SSG project routes, `/robots.txt`, `/sitemap.xml`). Vite config-loader warning only (non-blocking). |
-| Direct URL loads (`curl` to running production server on :3000) | **PASS**. All 7 routes and all 4 utility endpoints return 200; unknown path returns 404. Key markers present: home identity/CTA; research index; `94.6%` + “No experimental validation is claimed” on ParaLLM; `763 validated chunks` + `774 Domain Chunks` on ChemE-LLM; `72.34` + `Data unavailable` on thermal; `8.37` + professional email on profile; `mailto:` + external links on contact; sitemap/robots entries. |
-| External links | GitHub repos (3), docs site, Hugging Face collection and GitHub profile all return **200**. LinkedIn URL returns **999** (LinkedIn anti-bot response to `curl`, not a broken link); URL matches the value documented in `docs/RESEARCH_DATA.md`. |
-| Browser smoke (Playwright Chromium 1255, headless; desktop 1440×900 and mobile 390×844) | **PASS**. No console errors or page errors on any of the 7 routes; no horizontal document overflow at either size. Real WebGL: 1 canvas, no errors. |
-| Browser interactions | **PASS**. Skip link is first tab stop; visible 2px focus ring on tabs; inspector tab click, ArrowRight/Home/End roving focus, expand toggle, `/` index open + Escape close, prev/next/close client navigation, thermal metric switch with SVG chart + data table, `<details>` keyboard open, print control, and motion toggle (`html[data-motion="reduced"]`, `aria-pressed=true`) all behaved correctly. |
-| Reduced motion | **PASS**. With `reducedMotion: 'reduce'`, `html[data-motion="reduced"]` is set and the calibration overlay is suppressed. CSS media query also zeroes transitions/animations. |
-| WebGL fallback | **PASS**. With `getContext('webgl*')` stubbed to return null, `/research` renders exactly 1 static `[data-scene-fallback]`, 0 canvases, with no page errors. |
-| Scientific cross-check | Fetched upstream READMEs (default branch) and `docs/BENCHMARK_RESULTS.md`; figures and caveats match (details in verdict below). |
-| Secret / privacy scan | `src`, `docs`, `README.md`, `tests`, `.env.example` scanned for credentials, API keys, roll number, phone and student email: none found. `.env.example` contains only public defaults. |
+**PASS — delivery is no longer blocked.** All 20 criteria now pass. The four defects from the previous review were fixed and independently verified: the mobile gallery label is clear of geometry (C06), the mobile scale no longer overlaps the apparatus (C09), the inspector scene band is 46vh with a 60%-width dock at both mobile and tablet (C14), and the INDEX trigger no longer overlaps `SIGNAL` (C15). The skip link now moves focus, the rail label has an 8 px gap, home body copy is Frost, research rail values are 10 px, and H1 is the first heading on every route. Remaining items are Minor deviations listed below; none is a §9 blocking criterion.
+
+## C01–C20 acceptance checklist
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| C01 | Palette fidelity | **PASS** | Only token definitions carry raw hex (`src/app/globals.css:54–59`; print-only `#fff/#000/#999` at `:1751–1801`). Glacier appears only on active states (probe tip, active nav dot, selected tab/rail marker) in `final/desktop-home.png`, `desktop-thermal.png`, `tablet-inspector.png`. |
+| C02 | Anti-patterns absent | **PASS** | No gradient / backdrop-filter / blur / bloom declarations in `src/app` or `src/components` except `box-shadow:none` in print. Baseline rings, cards, opaque panel and dev badge are gone in every `final/*.png`. |
+| C03 | Engineered object in still | **PASS** | `final/desktop-home.png`: thick offset gimbal arcs with depth/occlusion, diagonal gantry, matte core, probe with one Glacier tip and frosted planes; reads as machined apparatus. |
+| C04 | Asymmetry / partial arcs | **PASS** | `final/desktop-home.png`: arc gaps and beveled caps upper-left/lower-right, open upper-right wedge, no closed circle. |
+| C05 | Material / lighting hierarchy | **PASS** | `final/desktop-home.png`: short alloy specular breaks, dark matte core, two translucent planes, single Glacier probe highlight; no emissive glow. |
+| C06 | Homepage dominance | **PASS (was FAIL)** | Desktop: object ≈625/900 px ≈69% of frame, centre right, lower-left clear. Mobile: `final/mobile-home.png` + zoom show geometry ending above the kicker at y≈482; label children at y=482–756 (name 517–576, discipline 594–630, description 642–688, CTA 712–756) are fully clear. `src/app/page.module.css:272–277` (`translateY(-17%) scale(.94)`, origin 50% 30%). |
+| C07 | Gallery label | **PASS** | Computed `Instrument Serif` 40 px desktop / 28 px mobile, tracking −0.4 px, one CTA; `final/desktop-home.png`, `final/mobile-home.png`. |
+| C08 | No right panel / negative space | **PASS** | No right-hand metadata panel; upper-right/lower-right Void in `final/desktop-home.png`. |
+| C09 | Measurement annotation | **PASS (was FAIL)** | Desktop: one left-edge scale (x=66–95), no H1 overlap. Mobile: 5 visible marks (1.00 / 0.75 / 0.50 + two hairlines) confined to x=327–374, y=74–140 in clear Void above/right of the apparatus (`final/mobile-home.png`, zoom-confirmed); no overlap with the label or probe. `src/app/page.module.css:279–289`. |
+| C10 | Three distinct stations | **PASS** | `final/desktop-parallm.png` (fanned document planes + routed paths), `desktop-cheme.png` (strata + faceted core), `desktop-thermal.png` (tilted cross-section + isotherms) are unmistakably different. |
+| C11 | Station colour / interaction | **PASS** | Stage selection updates detail and Glacier path; thermal material/metric switch re-rendered chart (11 SVG bars, 3-row data table) and `Data unavailable` states. No rainbow heat map. |
+| C12 | Research index instrument | **PASS** | `final/desktop-research.png`: three spatially placed previews on one shared rail with DOM labels; complete semantic text list below. No card grid. |
+| C13 | Accessible spatial selection | **PASS** | Text-list focus mirrors `aria-current` and rail marker; WebGL-off `/research` has 3 station links + 3 text links, 0 canvases, 1 fallback. |
+| C14 | Inspector split and dock | **PASS (was FAIL)** | Desktop: 58/42 split, dock 44 px / 41% scene width. Tablet: scene band 543 px = 46vh, dock 56 px / 60%, first copy at y=627 (28 px after band). Mobile: scene band 388 px = 46vh, dock 56 px / 60%, first copy at y=469 (29 px after band) — `final/mobile-inspector.png`, `final/tablet-inspector.png`, `src/components/inspector/SpatialInspector.module.css:383–461`. No opaque panel over the scene; reading prose begins promptly beneath the band. |
+| C15 | Fixed HUD isolation | **PASS (was minor)** | Measured nav/INDEX overlap = **0 px** at 1440, 820 and 390 (`src/app/globals.css:541–546`, `:740–752`). Rail label gap measured **8 px** (`LowerRail.tsx:51–56`, `globals.css:617–622`). No index/badge/chip/hint over scene or paragraph text. |
+| C16 | Fonts and scale | **PASS** | All five `/fonts/*.woff2` return 200; `document.fonts.check()` true for all three families on every route; research rail value now computed **10 px** (`research.module.css:933–938`); home description computed `rgb(230,236,235)` (Frost) at 15 px. |
+| C17 | Editorial vs technical voice | **PASS** | Serif editorial vs wide-tracked mono annotations consistently distinct; previous Alloy body-copy drift fixed (`src/app/page.module.css:109–117`). |
+| C18 | Guided choreography | **PASS** | Establishing → probe close → pullback framings observed at scroll p=0/0.5/1; one-shot GSAP intro and damped station transitions; no spin/auto-orbit. |
+| C19 | Motion safety | **PASS** | `prefers-reduced-motion: reduce` sets `html[data-motion="reduced"]`, transition ≈1e-5 s; after settle, reduced vs full framing at p=0.5 differs by mean 0.35/255 per channel (same composition); no oscillation. |
+| C20 | Integrity and robustness | **PASS** | All 7 routes + sitemap/robots/icon/OG/PDF 200, unknown path 404; console clean (errors/pageerrors: 0; HTTP ≥400: 0; failed requests: 0). 94.6%/92.8% + caveat, 763/774 + unresolved-discrepancy note, 72.34/45.01/58.12/45.03 + `Data unavailable`, no live-LLM claim, no placeholder DOI value, no private identifiers. H1 is first heading on all 7 routes; `main` has `tabindex="-1"` and skip link focus lands on `MAIN#main-content`. |
 
 ## Findings
 
-### Critical
+No Critical or Major findings remain. The previous blocking C1/C2 and Major M1/M2 are verified fixed and closed.
 
-None.
+### Minor — remaining deviations (non-blocking)
 
-### Major
+**m1 · Tablet touch targets below 44 px.** At 820×1180 the inspector stage buttons measure 36 px high, `Expand` 32 px, `Close` 40 px and prev/index/next 40 px; the 44 px rule in `src/components/inspector/SpatialInspector.module.css:452–458` and `src/components/research/research.module.css:1087–1100` only applies at ≤620 px. Mobile (390 px) has **no** sub-44 px controls. §6 requires ≥44 px on mobile only, so this does not fail C14, but tablet users on touch devices get smaller targets. Optional fix: apply the 44 px minimum at ≤900 px.
 
-**M1 — Instrument label text fails WCAG AA contrast.**
-`src/app/globals.css:23` defines `--field-ink-faint: color-mix(in srgb, var(--alloy) 50%, transparent)`. Composited over `--void` this is roughly `#5a6568` (**3.02–3.19:1** measured in Chromium and by calculation) and over `--graphite` roughly `#616d71` (~3.07:1), below the **4.5:1** requirement for normal text. It is used at 10–11px for, among others, `.field-rail__label` (`globals.css:580`), `.field-rail__shortcut-index` (`:653`), `.field-index__number` (`:802`), `.field-index__path` (`:823`), `.field-page__meta-row dt` (`:957`), `.field-record-block__index` (`:984`), `.field-exp__index` (`:1073`), `.field-work-item__index` (`:1233`), `.field-channel__address-label` (`:1430`) and `.field-channel__meta-row dt` (`:1475`).
-**Suggested fix:** raise the mix to at least 70% alloy (≈5.1:1 on void, ≈4.7:1 on graphite) or reuse `--field-ink-muted` (5.6:1) for these small labels; keep the "faint" character via size/letter-spacing rather than alpha.
+**m2 · Reading panel remains far below the scene band on small screens.** With the scene correctly at 46vh, the stage's interactive instrument copy is long, so the reading `<aside>` begins at y=1418 (mobile) / y=1472 (tablet). The scene-side copy itself begins 28–29 px after the band, so §6's "scene above reading text" is satisfied; this is a consequence of keeping the full instrument DOM in the stage, not a contract failure.
 
-### Minor
+**m3 · Mobile scale is 5 ticks, not 6.** `src/app/page.module.css:279–289` hides marks `n + 6`, leaving three labelled values plus two hairlines. Confined to the upper-right Void, non-essential and non-overlapping (C09 pass); §3's "6 ticks" wording is a small deviation from the manager's deliberate reduction to 5.
 
-**m1 — Duplicated document titles on two routes.** `src/app/profile/page.tsx:6` sets `title: "Operator Record — THE FIELD"` and `src/app/contact/page.tsx:6` sets `title: "Open Channel — THE FIELD"`, while the root template in `src/app/layout.tsx:17` appends `— THE FIELD`. Browser titles render as `Operator Record — THE FIELD — THE FIELD` (same for contact). **Fix:** drop the suffix from both page titles, or use `{ absolute: "…" }` when the full string is intentional.
+**m4 · §8 scroll quantisation deviation (unchanged).** Scroll is mapped through continuous damping (`src/components/scroll-probe.tsx`, `CameraRig.tsx`) rather than the specified quantised ±0.03 zones with ≥180 ms lockout. Motion remains stable and reversible at boundaries; C19 passes on observed behaviour.
 
-**m2 — `aria-label` on generic containers is not reliably exposed.** `src/components/shell/LowerRail.tsx:21` (`div.field-rail`), `src/components/inspector/SpatialInspector.tsx:311` (visualizer `div`), `src/components/research/ResearchIndex.tsx:31` (`div.apparatusGrid`) and `src/components/research/EvidenceNetwork.tsx:62` (`div.networkPath`) put `aria-label` on elements with no ARIA role. **Fix:** add `role="group"`/`role="region"`, or use a labelled `<section>`/`<nav>` with a visible or sr-only heading. (`ThermalChart` correctly forwards `role="img"`/`aria-label` to the ECharts wrapper, and all real buttons/links are labelled.)
+**m5 · Console noise (accepted/low).** `THREE.Clock: This module has been deprecated` from `@react-three/fiber` internals on WebGL routes — explicitly acceptable. Intermittent CSS "preloaded but not used" warnings on some routes — non-blocking. No hydration mismatch and no inspector unmount errors were reproduced during direct loads or prev/next/close navigation.
 
-**m3 — Declared-but-unused dependencies / documentation drift.** `animejs` (`package.json:18`) and `jest-axe` (`package.json:37`) have no imports anywhere in `src/` or `tests/`; `README.md:45` claims custom GLSL (none present) and `README.md:48` claims ESLint 10 and jest-axe, while `package.json:35` pins ESLint 9.39.5 (correctly, per `docs/AGENT_DECISIONS.md:36`). `README.md:123` calls `/contact` a “Signal archive” although the UI is an open channel. **Fix:** either remove the unused packages or implement the intended interface animation/axe test, and align README claims with the shipped stack.
+**m6 · README drift resolved.** The manager corrected `README.md:47` (no shader claim) and `:98/:125` ("open channel" wording); no remaining documented mismatch was found in this review.
 
-**m4 — All inspector tab panels mount eagerly.** `src/components/inspector/SpatialInspector.tsx:362–374` renders every panel (including the dynamically imported ECharts chart) and hides inactive ones with `hidden`. This adds avoidable initial JS/DOM work on every project route. **Fix:** render only the active panel, or lazily mount each visualizer on first activation while keeping `aria-controls`/`role="tabpanel"` intact.
+## Verification appendix
 
-**m5 — Demand-rendered canvas still redraws continuously in full-motion mode.** `src/components/scene/CanvasScene.tsx:15–35` uses `frameloop="demand"` but `DemandTicker` invalidates every ~32 ms whenever `motion === "full"`, i.e. ~30 fps even when idle; reduced motion correctly stops the ticker. Particle counts, DPR caps (1–2 / 1–1.5 / 1–1.25) and reduced contour lines per tier are implemented as budgeted. **Fix (optional):** pause the ticker when the canvas is off-screen or when no ambient drift is desired; GSAP already invalidates during camera/assembly tweens.
+- **`npm run check`: PASS (independently re-run).** Typecheck clean, ESLint clean, 2 test files / 9 tests passed, Turbopack production build compiled, 13 static routes generated; exit code 0. Re-run *before* captures so the rebuild could not disturb the live server.
+- **Direct loads:** all 7 routes 200; `/sitemap.xml`, `/robots.txt`, `/icon.svg`, `/opengraph-image`, `/cv/harshith-bhardwaz-kenkari-cv.pdf` 200; unknown path 404.
+- **Console:** 0 errors / 0 pageerrors / 0 failed requests / 0 HTTP ≥400 across `/`, `/research`, all three inspectors, `/profile`, `/contact` and prev/next/close navigation; warnings limited to m5.
+- **Interactions:** skip link is first tab stop and now moves focus to `MAIN#main-content`; index overlay opens via trigger and `/`, traps focus, closes on Escape and restores trigger focus; tabs support click/ArrowRight/ArrowLeft/Home/End with roving focus and `tabpanel` sync; expand toggles `aria-pressed`; thermal metric switch updates chart/table; prev/next/close navigate cleanly; motion toggle sets `html[data-motion="reduced"]` and `aria-pressed=true`.
+- **WebGL fallback:** with `getContext('webgl*')` stubbed to null, 0 canvases, exactly 1 `[data-scene-fallback]`, 3 station links + 3 text links on `/research`; inspector keeps 5 tabs and chart/table; no page errors.
+- **Reduced motion:** `prefers-reduced-motion: reduce` sets the reduced attribute and zeroes transitions/animations; framing matches full motion (0.35/255 mean pixel difference after settle).
+- **Layout:** no document horizontal overflow at 1440, 820 or 390 px; nav/INDEX overlap 0 px at all three; mobile touch targets all ≥44 px.
+- **Contrast:** smallest 10–11 px labels composite to **5.35:1** over Void (AA pass); visible 2 px Glacier focus ring confirmed.
+- **Scientific integrity:** PARALLM results/evidence carry 94.6%/92.8%, the 37-item/six-document/three-run caveat, "supplied evidence windows, not end-to-end retrieval" and "No experimental validation is claimed"; ChemE carries 763/774 with an explicit unresolved-discrepancy note and "does not connect to a live LLM"; thermal carries all documented console values, `Data unavailable` states and omits the placeholder DOI value. `Data unavailable` also renders with WebGL off.
+- **Privacy:** no roll number, phone, student email, credentials or private keys in source, docs or rendered DOM; only the professional Gmail address (env-overridable), GitHub profile and CV LinkedIn URL are published. LinkedIn returns HTTP 999 to `curl` (anti-bot), not a broken link; all other external links return 200.
+- **Screenshots reviewed (all 11 opened and compared to baseline and C01–C20):** `docs/screenshots/final/desktop-home.png`, `desktop-research.png`, `desktop-parallm.png`, `desktop-cheme.png`, `desktop-thermal.png`, `desktop-profile.png`, `desktop-contact.png` (1440×900); `mobile-home.png`, `mobile-research.png`, `mobile-inspector.png` (390×844); `tablet-inspector.png` (820×1180). Mobile label and scale regions were additionally zoomed for the C06/C09 judgement.
 
-## Scientific-integrity verdict
+## Sign-off note
 
-**PASS.** No fabricated metric, dataset, result or link was found.
-
-- **PARALLM:** `src/data/parallm.ts`, `src/data/projects.ts` and the inspector render v0.1.0-beta.1 / v0.2-in-progress, deterministic decision paths, the V2.6 “not started” label, and the exact caveat “no experimental validation is claimed”. The 37-item / six-document / three-repeat benchmark with 94.6% value extraction and 92.8% provenance matches upstream `docs/BENCHMARK_RESULTS.md` (oracle-located arm, mean ± std 0.946 ± 0.022 / 0.928 ± 0.026; the ± value is simply not displayed). The “supplied evidence windows, not end-to-end retrieval” caveat is present in DOM text on the Results/Evidence tabs. `Unavailable` markers are used for the unsupplied parameter name/unit.
-- **ChemE-LLM:** 763 validated chunks (DWSIM 296, MATLAB 461+), ~5,300 SFT pairs, QLoRA/Phi-3-mini, ChromaDB + all-MiniLM-L6-v2, Phase 5 complete and the four GGUF sizes all match the upstream README/HF collection. The conflicting “774 Domain Chunks” is published with an explicit unresolved-discrepancy note. No recorded query is invented; a labelled `DataUnavailable` is shown. The site makes no live-LLM claim.
-- **Thermal:** material properties, N=20/dz=0.4211 mm/dt=0.001892 s/Fo=0.4, heat load and the two console throttle results (72.34 s / 45.01 °C, 58.12 s / 45.03 °C at h = 2.5) match the upstream README. Plots use only committed, provenance-bearing datasets in `src/data/thermal.ts`, each with a data table and caption; temperature-vs-time, spatial field and forced-cooling onset render as `DataUnavailable`. Repository example output is consistently labelled as not experimental data. The placeholder Zenodo DOI is omitted. The separate battery-aging project is not conflated.
-- All critical facts are real DOM text outside the canvas; the 3D layer is decorative.
-
-## Privacy verdict
-
-**PASS.** No roll number, personal phone number or student email appears in any source, doc, test, config or published page; the integrity test in `tests/integrity.test.ts` enforces this. Only the professional Gmail address (`harshithkenkary@gmail.com`, also env-overridable via `NEXT_PUBLIC_CONTACT_EMAIL`), the GitHub profile and the CV LinkedIn URL are published. No credentials or private keys were found; `.env.example` contains public defaults only. Note: the working tree has uncommitted/untracked files, so the manager should repeat the secret scan on the final staged diff before pushing.
-
-## Recommendation
-
-**Conditional GO.** No critical or blocking functional defects: all routes load directly, interactions work, console is clean, WebGL/reduced-motion fallbacks work, and the scientific and privacy audits pass. Fix **M1** (contrast) before public launch to meet the WCAG AA claim in `README.md`; the minor items can be addressed in a follow-up pass.
-
-## Manager remediation (applied after this review)
-
-| Finding | Action | Verification |
-|---|---|---|
-| M1 — faint label contrast | `--field-ink-faint` alloy mix raised from 50% to 72% in `src/app/globals.css` | Chromium computed style composites to rgb(124,138,141) over Void; measured contrast **5.35:1** (AA pass) |
-| m1 — duplicated titles | Removed `— THE FIELD` suffix from `/profile` and `/contact` metadata | Root template now supplies the single suffix |
-| m2 — aria-label on generic containers | Added `role="group"` to status rail, visualizer, apparatus grid and evidence path | No behaviour change; labels now exposed |
-| m3 — unused deps / README drift | Removed unused `jest-axe`; wired `animejs` to the calibration scan (CSS keyframes removed so one system owns the property); corrected README stack/route wording | `npm install` clean; `npm run check` passes |
-| m4 / m5 — optional performance items | Deferred; tab panels are hidden (not removed) to preserve focus behaviour, and the demand ticker keeps ambient motion intentional | Tracked as follow-ups, not launch blockers |
-
-Re-ran `npm run check` after remediation: typecheck, ESLint, 9/9 tests and production build all pass; 13 routes generated; browser console clean.
-
-## Post-delivery CV artifact (owner-supplied source)
-
-The owner supplied the LaTeX CV source after the initial delivery. It was **not** committed. A sanitized
-one-page PDF was generated from the `/profile` print view with headless Chromium and committed at
-`public/cv/harshith-bhardwaz-kenkari-cv.pdf`. Verified: HTTP 200, valid PDF, extracted text contains the
-expected education/experience/contact content and **no** roll number, phone number, student email or
-"WEB CV / PRINT VIEW" label. A download link was added to the visible web CV and hidden in print.
+The manager may sign off. Optional polish: m1 (tablet target sizes), m2 (small-screen reading-panel distance), m3 (5 vs 6 mobile ticks) and m4 (§8 documentation deviation) can be scheduled as follow-ups; none requires a re-capture for acceptance.

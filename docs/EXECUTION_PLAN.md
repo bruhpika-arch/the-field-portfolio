@@ -38,4 +38,11 @@ QA agent independently reviews `npm run check`, all seven routes, interactions, 
 
 ## Phase 8 — Final integration
 
-Manager personally inspects every route at desktop and mobile sizes against the acceptance criteria, reviews the final diff for secrets/generated files, makes incremental commits on `main`, and reports honestly about push/deployment status.
+Manager personally inspects every route at desktop, tablet and mobile sizes against the acceptance criteria, reviews the final diff for secrets/generated files, makes incremental commits on `main`, and reports honestly about push/deployment status.
+
+### Outcome (2026-11-28)
+
+- All five specialists were actually launched: Creative Direction authored the authoritative `docs/ART_DIRECTION.md`; 3D Environment, Research Visualisation and Interface & Interaction implemented disjoint path assignments; QA & Performance reviewed independently and initially **rejected** two blocking mobile criteria (C06 label collision, C14 inspector band/dock contract). The manager routed fixes to the owning agents, rebuilt, and QA re-verified with a **PASS** verdict across C01–C20.
+- Real console errors found in the baseline (hydration mismatch, inspector unmount race) are gone; only a dependency-internal `THREE.Clock` deprecation and intermittent Next CSS-preload warnings remain.
+- `npm run check` passes: typecheck, lint, 9/9 tests and a 13-route production build.
+- Documented non-blocking deviations: continuous damped scroll (stable, C19 passes) instead of quantised zones with lockout; 5 mobile scale ticks; long reading aside below the scene band. Tablet touch targets were extended to ≤900px as a final accessibility polish.

@@ -58,7 +58,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <FieldProvider>
           <SkipLink />
           <Header />
-          <main id="main-content">{children}</main>
+          <main id="main-content" tabIndex={-1}>{children}</main>
           <LowerRail />
           <NavigationIndex />
           <CalibrationSequence />

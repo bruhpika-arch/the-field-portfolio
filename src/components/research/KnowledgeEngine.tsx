@@ -53,7 +53,7 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
     <div className={styles.viz}>
       <div className={styles.vizHeader}>
         <span className={styles.vizKicker}>02 / Knowledge engine — architecture stack</span>
-        <h3 className={styles.vizTitle}>ChemE-LLM pipeline</h3>
+        <p className={styles.vizTitle}>ChemE-LLM pipeline</p>
         <p className={styles.vizNote}>
           Documented status: {engineStatus}. Current simulation environments: DWSIM and MATLAB.
           Static presentation — no live inference.
@@ -145,7 +145,9 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
 
       <section className={styles.engineDetail} aria-live="polite" aria-labelledby="engine-detail-title">
         <span className={styles.badge}>Implementation detail / layer {selectedIndex + 1}</span>
-        <h4 id="engine-detail-title">{selected.label}</h4>
+        <p id="engine-detail-title" className={styles.detailTitle}>
+          {selected.label}
+        </p>
         <p>{selected.purpose}</p>
         {selected.implementation ? <p>{selected.implementation}</p> : null}
         {selected.technologies ? (

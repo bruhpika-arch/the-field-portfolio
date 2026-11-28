@@ -24,7 +24,7 @@ export function DataUnavailable({
       aria-label={`${title}: data unavailable`}
     >
       <span className={styles.badge}>Data unavailable</span>
-      <h4>{title}</h4>
+      <p className={styles.unavailableTitle}>{title}</p>
       <p>{reason}</p>
       {source ? <p className={styles.vizNote}>Source: {source}</p> : null}
     </section>

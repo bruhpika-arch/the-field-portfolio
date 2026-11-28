@@ -44,7 +44,7 @@ The visual language is original. It takes environmental storytelling and motion 
 |---|---|
 | Framework | Next.js 16 (App Router), React 19, TypeScript 6 |
 | Styling | CSS custom properties, CSS Modules, component styles (no utility framework) |
-| 3D | Three.js 0.187, React Three Fiber 9, Drei 10 — procedural geometry, materials and restrained shader effects |
+| 3D | Three.js 0.187, React Three Fiber 9, Drei 10 — procedural geometry, vertex-coloured line materials and restrained lighting (no post-processing) |
 | Motion | GSAP (camera/scene), anime.js (calibration sequence) — never the same property |
 | Charts | Apache ECharts 6 via `echarts-for-react` |
 | Quality | ESLint 9 flat config, Vitest, Testing Library, manual accessibility audit (QA report) |
@@ -98,7 +98,7 @@ src/
     scene/             Lazy 3D entry point, aperture assembly, fields, camera rig, fallbacks
     inspector/         58/42 spatial project inspector
     research/          Evidence network, knowledge engine, thermal environment, charts
-    profile|contact/   Operator record and signal archive
+    profile|contact/   Operator record and open channel
     field-provider.tsx Global instrument state (section, station, selection, motion)
   data/                Site identity and all research/project content
   hooks/               Media tier and reduced-motion detection
@@ -122,7 +122,7 @@ See [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for shared interfaces and path owne
 | `/research/cheme-llm` | ChemE-LLM spatial inspector |
 | `/research/battery-thermal` | Battery thermal modelling inspector |
 | `/profile` | Operator record, print-ready web CV and downloadable PDF CV |
-| `/contact` | Open channel / signal archive |
+| `/contact` | Open channel / signal (verified contact links) |
 
 All routes work when loaded directly.
 

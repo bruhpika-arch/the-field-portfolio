@@ -393,17 +393,17 @@
   }
 
   .scene {
-    /* SceneMount sets inline position/height; override both so the 3D band is
-       out of flow and the instrument copy begins immediately beneath it. */
+    /* SceneMount sets inline position/height; override both so the apparatus
+       occupies a real 46vh band, out of flow, with copy directly beneath it. */
     position: absolute !important;
     top: 0;
     right: 0;
     bottom: auto;
     left: 0;
-    height: 104px !important;
-    min-height: 104px !important;
+    height: max(300px, 46vh) !important;
+    min-height: max(300px, 46vh) !important;
     overflow: hidden;
-    opacity: 0.14;
+    opacity: 0.6;
   }
 
   .stageKicker {
@@ -417,17 +417,52 @@
     min-width: 0;
     max-height: none;
     overflow: visible;
-    padding: calc(104px + var(--space-2)) var(--space-3) var(--space-5);
+    padding: calc(max(300px, 46vh) + var(--space-2)) var(--space-3) var(--space-5);
   }
 
   .dock {
     position: relative;
     bottom: auto;
     left: auto;
-    width: auto;
-    max-width: none;
+    /* Two-line dock keeps station id + stage label legible inside 60%. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: var(--space-2);
+    width: 60%;
+    min-width: min(19rem, 60%);
+    max-width: 60%;
+    height: 56px;
+    padding: 0 var(--space-2);
     margin: 0 var(--space-3) var(--space-3);
   }
+
+  .dockId {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 0.5625rem;
+    line-height: 1.2;
+  }
+
+  .dockDivider { display: none; }
+
+  .dockStage {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 0.6875rem;
+    line-height: 1.2;
+  }
+
+  .expandButton {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  /* Touch targets: apply across the whole stacked/tablet range, not just phones. */
+  .expandButton,
+  .closeButton,
+  .navButton { min-height: 44px; }
 
   .panel {
     min-height: 0;
@@ -451,8 +486,4 @@
 
 @media (max-width: 620px) {
   .panelHeader h1 { font-size: 1.75rem; }
-  .dock { height: 48px; }
-  .expandButton,
-  .closeButton,
-  .navButton { min-height: 44px; }
 }

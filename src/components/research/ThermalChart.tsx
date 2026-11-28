@@ -111,7 +111,7 @@ export function ThermalChart({ dataset, labels, height = 210 }: ThermalChartProp
 
   return (
     <div className={styles.chartFrame}>
-      <h4 className={styles.chartTitle}>{dataset.title}</h4>
+      <p className={styles.chartTitle}>{dataset.title}</p>
       {ready ? (
         <ReactECharts
           option={option}
