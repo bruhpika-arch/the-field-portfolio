@@ -77,7 +77,17 @@ committed file. Publish only `harshithkenkary@gmail.com` and the CV LinkedIn URL
 This is enforced in `src/data/site.ts` (email via an env-overridable public value) and must be
 re-checked during integration and QA secret scanning.
 
-## 6. CV / profile delivery format `[Manager]`
+## 6. Baseline QA verification `[Local]`
+
+The pre-existing `docs/QA_REPORT.md` claimed "no console errors or page errors on any of the 7 routes". Independent browser verification on 2026-11-28 with bundled Chromium (WebGL enabled) disproved this:
+
+- All four 3D routes logged a React hydration mismatch from `src/components/scene/SceneFallback.tsx` (randomised SVG line coordinates generated during render).
+- All three inspector routes additionally logged "Attempted to synchronously unmount a root while React was already rendering" (eager tab panels / chart wrapper).
+- A `THREE.Clock` deprecation warning originates in the installed three/R3F stack.
+
+These are assigned to the 3D Environment and Research Visualisation agents respectively; QA must re-verify with real browser console output rather than relying on the old report. Baseline screenshots are committed in `docs/screenshots/baseline/` for before/after comparison.
+
+## 7. CV / profile delivery format `[Manager]`
 
 No LaTeX toolchain exists and no PDF was originally supplied. Ship a **sanitized, print-ready web CV on
 `/profile`** using the interface engineer's print stylesheet. After the owner supplied the LaTeX CV

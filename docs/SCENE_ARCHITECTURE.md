@@ -1,131 +1,136 @@
 # THE FIELD — scene architecture
 
-Owner: 3D Environment Engineer. This document describes `src/components/scene/**`
-and the scene-related capability probe in `src/lib/webgl-detect.ts`.
+Owner: 3D Environment Engineer. Describes `src/components/scene/**` and the
+capability probe in `src/lib/webgl-detect.ts`, aligned with the authoritative
+`docs/ART_DIRECTION.md`.
 
-## Entry point
+## Entry point and robustness
 
-`SceneMount({ className? })` is the **only** scene import other agents use. It is a
-client component with no scene-specific props.
+`SceneMount({ className? })` is the only scene import used by other agents. It
+stays a client component with no scene-specific props; existing exports are
+unchanged (`SceneMount`, `SceneMountProps`, `SceneFallback`, `hasWebGL`).
 
 ```
 SceneMount
- ├─ next/dynamic(() => import("./CanvasScene"), { ssr: false })
- ├─ WebGL capability probe (hasWebGL)
- ├─ SceneErrorBoundary
- └─ SceneFallback (static CSS + SVG)
+  ├─ next/dynamic(() => import("./CanvasScene"), { ssr: false }, <SceneFallback/>)
+  ├─ hasWebGL() probe (deferred to a requestAnimationFrame)
+  ├─ SceneErrorBoundary
+  └─ SceneFallback (static SVG, no dependencies)
 ```
 
-- `SceneFallback` renders immediately during SSR and while the canvas chunk loads.
-- `hasWebGL()` is cached, SSR-safe, probes `webgl2` → `webgl` → experimental WebGL,
+- The fallback paints on the server and during canvas chunk loading. Every
+  computed SVG coordinate is quantised to two decimals (`q()`), so server and
+  client markup are byte-identical. There is no `Math.random`, clock or date
+  input anywhere in the scene folder.
+- `hasWebGL()` is cached, SSR-safe, probes `webgl2 → webgl → experimental-webgl`
   and releases its probe context with `WEBGL_lose_context`.
-- If WebGL is absent, or React/Three throws inside the canvas, the static fallback
-  remains. No essential content lives in the canvas, so the page stays usable.
-- `src/components/scene/index.ts` re-exports `SceneMount`, `SceneMountProps` and
-  `SceneFallback`.
+- Nothing essential is conveyed only by canvas; the static fallback is
+  `aria-hidden` and carries no critical facts.
 
-## Visual composition — "Aperture Assembly"
+## The Aperture Assembly (hero)
 
-The subject is a physical-looking measurement instrument, not a sphere or logo:
+`ApertureAssembly.tsx` builds a layered, asymmetric machined object from
+particular geometry, not repeated full circles:
 
-- **Offset concentric rings** at four radii (3.05, 2.48, 1.92, 2.72) on separate
-  depth planes with independent tilts. Brushed titanium bands, etched rims, and a
-  restrained interference ring.
-- **Distinct geometric planes** — two frosted translucent sheets at different
-  depths, one dark ceramic annulus, and three wireframe calibration frames.
-- **Central measurement probe** — collar, shaft, conical tip, lens and a dark
-  ceramic counterweight, all sharing the titanium/ceramic material set.
-- **Fine etched calibration markings** — 216 radial ticks (major every ninth),
-  a sparser inner scale, and datum axes, all in one `BufferGeometry`.
-- **Radial struts** tie the assembly into one engineered object.
-- **Surrounding contour field** — two layers of harmonic isolines on rear planes.
-- **Restricted particles** — a deterministic low-discrepancy point lattice behind
-  the instrument, capped by the media tier.
-- **Station apparatus** — three variants arranged around the aperture:
-  evidence-provenance node network, layered knowledge-engine planes, and thermal
-  isotherms. Hover/selection add a supplementary label (`drei <Html>`); no critical
-  information is conveyed there.
+| Element | Construction |
+|---|---|
+| Three gimbal bands | `createArcBandGeometry()` — a chamfered rectangular cross-section swept along 95–205°, 105–330° and 265–350°, each with its own centre offset, tilt and visible end caps. The dominant band starts near twelve o'clock so the upper-right quadrant stays open (C04). |
+| Three segmented inner arcs | radii 1.12 / 1.30 / 1.46, 40–70° sweeps at three depths, with etched 5°/30° ticks merged into one geometry (≤72 marks) |
+| Alloy truss | seven unequal `SegmentMesh` members; a thickened, bright dominant diagonal carrying the silhouette, tertiary braces, three bolt heads |
+| Core | matte ceramic drum (r 0.42, length 0.55) with a recessed collar, occluding rear arcs |
+| Probe | collar, shaft, conical tip and ceramic counterweight, aimed lower-right; one Glacier tip highlight and no emissive material |
+| Optical layer | dark lens disc with six aperture blades; a single controlled specular, no flare |
+| Measurement planes | two suspended frosted surfaces (1.6×2.4 vertical, 2.0×1.2 tilted horizontal), each with one datum rule and a corner registration mark |
+| Measurement volume | `ContourField` — 12–18 partial isolines inside a ~1 unit ellipsoid at the tip, vertex-colour faded to Void by ~72% radius, plus ≤24 deterministic sample points |
 
-Materials: `MeshStandardMaterial` for titanium/ceramic/probe, `MeshPhysicalMaterial`
-without transmission for frosted glass, `MeshBasicMaterial` for faint interference,
-`LineBasicMaterial` for etched and contour work. There is **no bloom, lens flare,
-chromatic aberration, fog, post-processing or sound**.
+`createContourVolumeGeometry()` deliberately uses partial sweeps with a gap.
+There is no full-frame wallpaper contour field and no drifting particle lattice.
 
-## Resources and allocation
+### Materials and lighting
 
-`resources.ts` creates one canvas-local `SceneResources` set:
+`resources.ts` allocates one canvas-local set shared by all objects. Alloy is
+metalness 0.62 / roughness 0.38 with a Frost-lifted Alloy colour; ceramic is
+0.06 / 0.86; frosted sheets are unlit-diffuse at 0.12–0.17 alpha; the lens is
+0.1 / 0.14. `color` values are derived only from `tokens`. No transmission,
+emissive, bloom, fog or post-processing.
 
-- shared `RingGeometry`, `TorusGeometry`, `SphereGeometry`, `CylinderGeometry`,
-  `ConeGeometry`, `PlaneGeometry` and `BoxGeometry`;
-- shared materials for every surface and line type;
-- an invisible `hitArea` material for stable pointer targets.
+Exactly three directional lights plus a low ambient: Frost key upper-left/front
+(1.75), Graphite fill from the right (0.46), and a Glacier rim from behind
+whose intensity GSAP raises to 0.55 only while a station or the aperture is
+engaged.
 
-All are allocated once with `useMemo` and disposed on unmount. Component-specific
-line geometries (calibration, contours, network edges, isotherms, frames) are also
-memoised and disposed by their owning component. Nothing is allocated in
-`useFrame`.
+## Three station environments
 
-## State and interaction
+`StationApparatus.tsx` places genuinely different apparatuses in world space
+so the research index reads as one instrument stage, and direct inspector
+routes can frame a single station without remounting geometry.
 
-All state comes from `useField()`; the scene never owns domain state.
+| Station | Geometry | Axis / behaviour |
+|---|---|---|
+| `parallm-pybamm` — Evidence Trace | five fanned source sheets with seeded abstract ruled lines, routed provenance polylines, stage discs and parameter nodes | near-profile oblique looking down ~15°; Alloy paths by default, Frost inspected sheet, Glacier only the selected path |
+| `cheme-llm` — Knowledge Engine | four separated horizontal strata (Graphite→Alloy steps), faceted icosahedral core with edge wireframe, branching retrieval paths from a query node | top-down oblique ~22°; the selected retrieval path is animated by GSAP on a cloned Glacier line material |
+| `battery-thermal` — Thermal Field | pouch-cell cross-section: casing, eight material strata, face plane and superelliptical isotherm bands, three selector discs | macro side elevation tilted ~6°; Frost→Alloy→Graphite contour steps, Glacier only for the selected documented metric |
 
-- Hover over the aperture or a station calls `setHovered(...)`.
-- Clicking a station calls `setActiveStation(id)` (which also selects it).
-- Clicking the aperture clears focus and closes the inspector.
-- `state.motion === "reduced"` stops all ambient drift, freezes contours and
-  particles, and shortens every GSAP tween to
-  `sceneConfig.reducedMotionDuration` (settled, not oscillating).
+No numeric results or temperature values are drawn in the canvas; all facts,
+caveats and `Data unavailable` states are DOM text owned by the research and
+interface agents. Interference is reserved for a documented throttle warning,
+so it is not used decoratively. `STATION_LAYOUT` and `stationOffset()` keep
+their exported signatures for camera choreography.
 
-## Camera choreography (GSAP only)
+Selection, hover and per-station detail controls use invisible hit meshes and
+GSAP/invalidate driven local visual state. `drei <Html>` tooltips were removed
+to keep the HUD bands clear (C15).
 
-`CameraRig` drives a plain `{px,py,pz,tx,ty,tz}` proxy with GSAP and applies it in
-`useFrame` via `camera.position.set` + `camera.lookAt`. GSAP touches **camera/scene
-only**; anime.js is never imported here.
+## Camera choreography
 
-Priority rules:
+`CameraRig.tsx` replaces the old discrete jump zones with a single continuous,
+reversible path:
 
-1. `sceneMode` presets come from `sceneConfig.camera` and always establish the base
-   framing. `inspector` and `stations` modes take priority over scroll movement.
-2. In `field` mode, `state.scrollProgress` (clamped, reversible) is **quantised**
-   into four zones (thresholds `0`, `0.3`, `0.58`, `0.84`). Only crossing a boundary
-   retargets the camera; between boundaries the camera deliberately pauses. Zone
-   offsets are small dolly/pan movements, applied with `power2.inOut` easing and
-   `overwrite: "auto"`, so reversing scroll reverses the movement.
-3. `selected`/`hovered` stations add a small focus bias in field/stations modes
-   (suppressed in inspector mode so it cannot fight the reading panel).
-4. Reduced motion keeps the same zone targets but settles instantly.
+1. `FIELD_WAYPOINTS` — wide establishing (from `sceneConfig.camera.field`),
+   oblique probe detail around `scrollProgress ≈ 0.5`, pullback near `1`.
+   Adjacent waypoints are mixed with smoothstep, so there are no thresholds,
+   hysteresis lockouts or jitter at boundaries.
+2. Scroll-target changes are followed by frame-rate-independent exponential
+   damping; mode/station changes are 900 ms `power2.inOut` GSAP tweens on the
+   camera proxy. Both write the same `{px,py,pz,tx,ty,tz,fov}` object, which is
+   the only place the camera is applied (`position.set` + `lookAt`).
+3. An optional fine-pointer bias is bounded to ~2° and damped; it is disabled
+   for touch and reduced motion.
+4. Intro moves z 8.4 → 7.2 once over 1.6 s. Reduced motion starts at the final
+   framing and uses `sceneConfig.reducedMotionDuration` for every tween, so the
+   still composition is identical.
+5. Station presets change axis deliberately (profile / top-down / side). The
+   overview pulls back far enough to hold all three separated apparatuses.
 
-`AssemblyRig` uses separate GSAP tweens for the assembly group's position and
-scale per `sceneMode` (inspector shifts and shrinks it; stations and quiet pull it
-back). It never animates DOM or interface properties.
+GSAP touches camera and scene objects only; anime.js is never imported here.
 
 ## Performance
 
-- `frameloop="demand"`. `DemandTicker` calls `invalidate()` at ~30 fps only when
-  motion is full, and once on mount/reduced-motion changes. GSAP tweens and pointer
-  handlers also invalidate.
-- DPR is capped from `sceneConfig.dpr` per media tier: desktop `[1,2]`, tablet
-  `[1,1.5]`, mobile `[1,1.25]`.
-- Particle and contour counts come from `sceneConfig.particles` and
-  `sceneConfig.contourLines`. Mobile uses 48 points and 9 near isolines.
-- `antialias` is disabled on mobile; `powerPreference: "high-performance"`.
-- The canvas chunk is lazy-loaded and client-only; the fallback is dependency-free.
-- All animation is bounded amplitude; no continuous particle regeneration.
+- `frameloop="demand"` is retained. The old always-on `DemandTicker` was
+  removed: frames are requested only by GSAP `onUpdate`, pointer input, state
+  changes and the damping loop while it is still converging.
+- DPR tiers come from `sceneConfig.dpr`; antialias is disabled on mobile.
+- Volume isolines use `sceneConfig.contourLines` (18/12/8) and sample points
+  use `sceneConfig.particles` (24/12/0). Mobile also reduces ruled-line rows
+  and isotherm bands.
+- Geometry and materials are created once in `useSceneResources()`; component-
+  specific buffers are memoised and disposed through `useDispose()`. Nothing is
+  allocated per frame and there is no continuous spin or drift.
 
 ## Contract compliance
 
-- Every critical fact is DOM text outside the canvas; the scene is decorative.
-- No fabricated data is rendered.
-- GSAP: camera/scene only. anime.js: not used in this folder.
-- Scene colours come from `tokens`; interface/CSS uses `var(--…)` custom properties.
-- No sound, no hover-only essential content, no keyboard focus traps (the canvas
-  is supplementary and the fallback is `aria-hidden`).
+- Critical facts stay in DOM text; the canvas is supplementary.
+- No fabricated data or decorative numeric plots.
+- Scene colours are derived from `tokens`; interface CSS uses `var(--…)`.
+- No sound, hover-only essential content, focus traps, bloom or glow.
 
 ## Known limitations
 
-- WebGL probing is cached per page session; a context loss after initial load is
-  handled by the error boundary only if React/Three throws, not by re-probing.
-- `drei <Html>` labels are supplementary DOM overlays; they are intentionally
-  small and pointer-inert.
-- The scene cannot be meaningfully unit-tested under jsdom; the static fallback is
-  the testable surface.
+- WebGL probing is cached per page session; a lost context is handled only if
+  React/Three throws, not by re-probing.
+- The single console warning seen under Playwright,
+  `THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.`,
+  originates from `@react-three/fiber`'s internal store (`new THREE.Clock()`),
+  not from this folder. No scene file constructs a `THREE.Clock`.
+- Scene objects are supplementary pointer targets; the accessible text lists
+  and inspector controls remain the primary interaction path.

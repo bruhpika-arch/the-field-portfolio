@@ -5,149 +5,204 @@ import * as THREE from "three";
 import { tokens } from "@/lib/tokens";
 
 /**
- * All scene geometry and materials are allocated once per canvas and shared
- * between every object. Nothing here is created inside a render loop.
+ * One canvas-local resource set. All geometry and materials are allocated once
+ * and shared by every object in the scene; nothing is created in a frame loop.
  */
 export interface SceneResources {
   geometries: {
-    annulus: THREE.RingGeometry;
-    torus: THREE.TorusGeometry;
-    sphere: THREE.SphereGeometry;
-    rod: THREE.CylinderGeometry;
-    cone: THREE.ConeGeometry;
     plane: THREE.PlaneGeometry;
     box: THREE.BoxGeometry;
+    rod: THREE.CylinderGeometry;
+    cone: THREE.ConeGeometry;
+    sphere: THREE.SphereGeometry;
+    torus: THREE.TorusGeometry;
+    disc: THREE.CylinderGeometry;
+    drum: THREE.CylinderGeometry;
+    icosa: THREE.IcosahedronGeometry;
   };
   materials: {
-    titanium: THREE.MeshStandardMaterial;
+    alloy: THREE.MeshStandardMaterial;
+    alloyDark: THREE.MeshStandardMaterial;
     ceramic: THREE.MeshStandardMaterial;
-    frost: THREE.MeshPhysicalMaterial;
-    etched: THREE.MeshStandardMaterial;
-    etchedActive: THREE.MeshStandardMaterial;
-    interference: THREE.MeshBasicMaterial;
-    probe: THREE.MeshStandardMaterial;
+    ceramicDark: THREE.MeshStandardMaterial;
+    frost: THREE.MeshStandardMaterial;
+    sheet: THREE.MeshStandardMaterial;
     lens: THREE.MeshStandardMaterial;
-    etchLines: THREE.LineBasicMaterial;
-    etchLinesActive: THREE.LineBasicMaterial;
-    contour: THREE.LineBasicMaterial;
-    contourFar: THREE.LineBasicMaterial;
-    network: THREE.LineBasicMaterial;
-    thermal: THREE.LineBasicMaterial;
-    particles: THREE.PointsMaterial;
+    probe: THREE.MeshStandardMaterial;
+    glacier: THREE.MeshStandardMaterial;
+    stratum0: THREE.MeshStandardMaterial;
+    stratum1: THREE.MeshStandardMaterial;
+    stratum2: THREE.MeshStandardMaterial;
+    stratum3: THREE.MeshStandardMaterial;
+    etch: THREE.LineBasicMaterial;
+    etchActive: THREE.LineBasicMaterial;
+    sheetLine: THREE.LineBasicMaterial;
+    contourVolume: THREE.LineBasicMaterial;
+    volumeSamples: THREE.PointsMaterial;
+    path: THREE.LineBasicMaterial;
+    pathActive: THREE.LineBasicMaterial;
+    thermalBand: THREE.LineBasicMaterial;
+    thermalActive: THREE.LineBasicMaterial;
+    facetEdge: THREE.LineBasicMaterial;
+    interference: THREE.MeshBasicMaterial;
     hitArea: THREE.MeshBasicMaterial;
   };
 }
 
+const colour = (from: string, to: string, amount: number) =>
+  new THREE.Color(from).lerp(new THREE.Color(to), amount);
+
+function stratum(order: number): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color: colour(tokens.graphite, tokens.alloy, 0.16 + order * 0.24),
+    metalness: 0.42 + order * 0.09,
+    roughness: 0.78 - order * 0.1,
+    side: THREE.DoubleSide,
+  });
+}
+
 export function createSceneResources(): SceneResources {
   const geometries = {
-    annulus: new THREE.RingGeometry(0.9, 0.925, 192),
-    torus: new THREE.TorusGeometry(1, 0.0035, 6, 192),
-    sphere: new THREE.SphereGeometry(1, 14, 10),
-    rod: new THREE.CylinderGeometry(1, 1, 1, 12),
-    cone: new THREE.ConeGeometry(1, 1, 12),
     plane: new THREE.PlaneGeometry(1, 1),
     box: new THREE.BoxGeometry(1, 1, 1),
+    rod: new THREE.CylinderGeometry(1, 1, 1, 12),
+    cone: new THREE.ConeGeometry(1, 1, 12),
+    sphere: new THREE.SphereGeometry(1, 14, 10),
+    torus: new THREE.TorusGeometry(1, 0.006, 6, 96),
+    disc: new THREE.CylinderGeometry(1, 1, 0.12, 24),
+    drum: new THREE.CylinderGeometry(1, 1, 1, 32),
+    icosa: new THREE.IcosahedronGeometry(1, 0),
   };
 
   const materials = {
-    titanium: new THREE.MeshStandardMaterial({
-      color: tokens.alloy,
-      metalness: 0.92,
-      roughness: 0.34,
+    alloy: new THREE.MeshStandardMaterial({
+      color: colour(tokens.alloy, tokens.frost, 0.22),
+      metalness: 0.62,
+      roughness: 0.38,
+      side: THREE.DoubleSide,
+    }),
+    alloyDark: new THREE.MeshStandardMaterial({
+      color: colour(tokens.alloy, tokens.graphite, 0.52),
+      metalness: 0.56,
+      roughness: 0.44,
       side: THREE.DoubleSide,
     }),
     ceramic: new THREE.MeshStandardMaterial({
       color: tokens.graphite,
-      metalness: 0.15,
+      metalness: 0.06,
       roughness: 0.86,
       side: THREE.DoubleSide,
     }),
-    frost: new THREE.MeshPhysicalMaterial({
+    ceramicDark: new THREE.MeshStandardMaterial({
+      color: colour(tokens.graphite, tokens.void, 0.62),
+      metalness: 0.04,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+    }),
+    frost: new THREE.MeshStandardMaterial({
       color: tokens.frost,
       metalness: 0,
-      roughness: 0.58,
+      roughness: 0.76,
       transparent: true,
-      opacity: 0.13,
+      opacity: 0.12,
       depthWrite: false,
       side: THREE.DoubleSide,
     }),
-    etched: new THREE.MeshStandardMaterial({
-      color: tokens.glacier,
-      emissive: tokens.glacier,
-      emissiveIntensity: 0.08,
-      metalness: 0.42,
-      roughness: 0.44,
-      side: THREE.DoubleSide,
-    }),
-    etchedActive: new THREE.MeshStandardMaterial({
+    sheet: new THREE.MeshStandardMaterial({
       color: tokens.frost,
-      emissive: tokens.glacier,
-      emissiveIntensity: 0.3,
-      metalness: 0.42,
-      roughness: 0.36,
+      metalness: 0,
+      roughness: 0.74,
+      transparent: true,
+      opacity: 0.17,
+      depthWrite: false,
       side: THREE.DoubleSide,
     }),
-    interference: new THREE.MeshBasicMaterial({
-      color: tokens.interference,
-      transparent: true,
-      opacity: 0.2,
-      depthWrite: false,
+    lens: new THREE.MeshStandardMaterial({
+      color: colour(tokens.graphite, tokens.void, 0.4),
+      metalness: 0.1,
+      roughness: 0.14,
       side: THREE.DoubleSide,
     }),
     probe: new THREE.MeshStandardMaterial({
       color: tokens.frost,
-      metalness: 0.86,
-      roughness: 0.24,
+      metalness: 0.7,
+      roughness: 0.27,
     }),
-    lens: new THREE.MeshStandardMaterial({
+    glacier: new THREE.MeshStandardMaterial({
       color: tokens.glacier,
-      emissive: tokens.glacier,
-      emissiveIntensity: 0.42,
-      metalness: 0.2,
-      roughness: 0.18,
+      metalness: 0.7,
+      roughness: 0.28,
     }),
-    etchLines: new THREE.LineBasicMaterial({
+    stratum0: stratum(0),
+    stratum1: stratum(1),
+    stratum2: stratum(2),
+    stratum3: stratum(3),
+    etch: new THREE.LineBasicMaterial({
+      color: tokens.alloy,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    }),
+    etchActive: new THREE.LineBasicMaterial({
+      color: tokens.frost,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    }),
+    sheetLine: new THREE.LineBasicMaterial({
       color: tokens.alloy,
       transparent: true,
       opacity: 0.42,
       depthWrite: false,
     }),
-    etchLinesActive: new THREE.LineBasicMaterial({
+    contourVolume: new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+    }),
+    volumeSamples: new THREE.PointsMaterial({
       color: tokens.frost,
-      transparent: true,
-      opacity: 0.82,
-      depthWrite: false,
-    }),
-    contour: new THREE.LineBasicMaterial({
-      color: tokens.glacier,
-      transparent: true,
-      opacity: 0.17,
-      depthWrite: false,
-    }),
-    contourFar: new THREE.LineBasicMaterial({
-      color: tokens.interference,
-      transparent: true,
-      opacity: 0.11,
-      depthWrite: false,
-    }),
-    network: new THREE.LineBasicMaterial({
-      color: tokens.glacier,
-      transparent: true,
-      opacity: 0.38,
-      depthWrite: false,
-    }),
-    thermal: new THREE.LineBasicMaterial({
-      color: tokens.interference,
-      transparent: true,
-      opacity: 0.5,
-      depthWrite: false,
-    }),
-    particles: new THREE.PointsMaterial({
-      color: tokens.frost,
-      size: 0.017,
+      size: 0.013,
       sizeAttenuation: true,
       transparent: true,
-      opacity: 0.46,
+      opacity: 0.26,
+      depthWrite: false,
+    }),
+    path: new THREE.LineBasicMaterial({
+      color: tokens.alloy,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+    }),
+    pathActive: new THREE.LineBasicMaterial({
+      color: tokens.glacier,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }),
+    thermalBand: new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+    }),
+    thermalActive: new THREE.LineBasicMaterial({
+      color: tokens.glacier,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    }),
+    facetEdge: new THREE.LineBasicMaterial({
+      color: tokens.alloy,
+      transparent: true,
+      opacity: 0.4,
+      depthWrite: false,
+    }),
+    interference: new THREE.MeshBasicMaterial({
+      color: tokens.interference,
+      transparent: true,
+      opacity: 0.36,
       depthWrite: false,
     }),
     hitArea: new THREE.MeshBasicMaterial({

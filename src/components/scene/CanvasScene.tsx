@@ -9,80 +9,64 @@ import { sceneConfig } from "@/lib/scene-config";
 import { tokens } from "@/lib/tokens";
 import { ApertureAssembly } from "./ApertureAssembly";
 import { CameraRig } from "./CameraRig";
-import { ContourField } from "./ContourField";
-import { ParticleField } from "./ParticleField";
 import { StationApparatus } from "./StationApparatus";
 import { useSceneResources } from "./resources";
 
-/** Demand rendering only advances when explicitly asked to. */
-function DemandTicker({ active }: { active: boolean }) {
-  const invalidate = useThree((s) => s.invalidate);
-
-  useEffect(() => {
-    invalidate();
-    if (!active) return;
-
-    let frame = 0;
-    let last = 0;
-    const tick = (time: number) => {
-      if (time - last >= 32) {
-        last = time;
-        invalidate();
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [active, invalidate]);
-
-  return null;
-}
-
-/** Scene-level framing changes are GSAP tweens, never DOM animation. */
+/** The pullback beats ease the hero scale down; GSAP touches scene only. */
 function AssemblyRig({ children }: { children: ReactNode }) {
   const groupRef = useRef<THREE.Group>(null);
   const invalidate = useThree((s) => s.invalidate);
   const { state } = useField();
+  const t = Math.min(1, Math.max(0, (state.scrollProgress - 0.55) / 0.45));
+  const eased = t * t * (3 - 2 * t);
+  const scale = state.sceneMode === "field" ? 0.88 - eased * 0.07 : 0.8;
 
   useEffect(() => {
     const group = groupRef.current;
     if (!group) return;
-
-    const framing =
-      state.sceneMode === "inspector"
-        ? { x: 0.42, scale: 0.82 }
-        : state.sceneMode === "stations"
-          ? { x: 0, scale: 0.76 }
-          : state.sceneMode === "quiet"
-            ? { x: 0, scale: 0.86 }
-            : { x: 0, scale: 1 };
-    const duration =
-      state.motion === "reduced" ? sceneConfig.reducedMotionDuration : 1.05;
-
-    const move = gsap.to(group.position, {
-      x: framing.x,
-      duration,
+    const tween = gsap.to(group.scale, {
+      x: scale,
+      y: scale,
+      z: scale,
+      duration: state.motion === "reduced" ? sceneConfig.reducedMotionDuration : 1.2,
       ease: "power2.inOut",
       overwrite: "auto",
       onUpdate: invalidate,
+      onComplete: invalidate,
     });
-    const size = gsap.to(group.scale, {
-      x: framing.scale,
-      y: framing.scale,
-      z: framing.scale,
-      duration,
-      ease: "power2.inOut",
-      overwrite: "auto",
-      onUpdate: invalidate,
-    });
-
     return () => {
-      move.kill();
-      size.kill();
+      tween.kill();
     };
-  }, [state.sceneMode, state.motion, invalidate]);
+  }, [scale, state.motion, invalidate]);
 
   return <group ref={groupRef}>{children}</group>;
+}
+
+/** Glacier rim is present only while a station or the aperture is engaged. */
+function RimLight() {
+  const lightRef = useRef<THREE.DirectionalLight>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  const { state } = useField();
+  const engaged =
+    state.hovered !== null || state.selected !== null || state.activeStation !== null;
+
+  useEffect(() => {
+    const light = lightRef.current;
+    if (!light) return;
+    const tween = gsap.to(light, {
+      intensity: engaged ? 0.55 : 0,
+      duration: state.motion === "reduced" ? sceneConfig.reducedMotionDuration : 0.4,
+      ease: "power2.inOut",
+      overwrite: "auto",
+      onUpdate: invalidate,
+      onComplete: invalidate,
+    });
+    return () => {
+      tween.kill();
+    };
+  }, [engaged, state.motion, invalidate]);
+
+  return <directionalLight ref={lightRef} position={[3, 3, -6]} intensity={0} color={tokens.glacier} />;
 }
 
 /** The actual WebGL canvas. Loaded only through SceneMount. */
@@ -105,19 +89,18 @@ export default function CanvasScene() {
     >
       <color attach="background" args={[tokens.void]} />
 
-      <ambientLight intensity={0.42} color={tokens.frost} />
-      <directionalLight position={[4, 6, 8]} intensity={1.1} color={tokens.frost} />
-      <pointLight position={[-5, -2, 3]} intensity={0.55} color={tokens.glacier} distance={18} />
-      <pointLight position={[0, 3, -4]} intensity={0.32} color={tokens.interference} distance={16} />
+      {/* Three lights maximum: Frost key, Graphite fill, conditional Glacier rim. */}
+      <ambientLight intensity={0.46} color={tokens.frost} />
+      <directionalLight position={[-4, 6, 7]} intensity={1.75} color={tokens.frost} />
+      <directionalLight position={[6, 1, 3]} intensity={0.46} color={tokens.graphite} />
+      <RimLight />
 
-      <DemandTicker active={state.motion === "full"} />
       <CameraRig />
-
-      <ContourField resources={resources} />
-      <ParticleField resources={resources} />
-      <AssemblyRig>
-        <ApertureAssembly resources={resources} />
-      </AssemblyRig>
+      <group visible={state.sceneMode === "field" || state.sceneMode === "quiet"}>
+        <AssemblyRig>
+          <ApertureAssembly resources={resources} />
+        </AssemblyRig>
+      </group>
       <StationApparatus resources={resources} />
     </Canvas>
   );

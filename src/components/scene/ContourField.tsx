@@ -1,39 +1,44 @@
 "use client";
 
-import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
-import * as THREE from "three";
-import { useField } from "@/components/field-provider";
+import { useMemo } from "react";
 import { sceneConfig } from "@/lib/scene-config";
-import { createContourGeometry } from "./geometry";
+import { useField } from "@/components/field-provider";
+import { createContourVolumeGeometry, createVolumeSamples } from "./geometry";
 import { useDispose, type SceneResources } from "./resources";
 
-/** A measured-looking isoline field behind the instrument. */
-export function ContourField({ resources }: { resources: SceneResources }) {
+/**
+ * A localized measurement volume around the probe tip. Isolines fade into the
+ * void before the ellipsoid edge; there is no full-frame contour wallpaper and
+ * no drifting particles. Counts are capped by the manager-owned media budget.
+ */
+export function ContourField({
+  resources,
+  tip,
+}: {
+  resources: SceneResources;
+  tip: [number, number, number];
+}) {
   const { state } = useField();
-  const groupRef = useRef<THREE.Group>(null);
-  const count = sceneConfig.contourLines[state.media];
+  const lines = sceneConfig.contourLines[state.media];
+  const samples = sceneConfig.particles[state.media];
+  const [tipX, tipY, tipZ] = tip;
 
-  const near = useMemo(() => createContourGeometry(count, -3.4, 0.35), [count]);
-  const far = useMemo(
-    () => createContourGeometry(Math.max(4, Math.round(count * 0.55)), -5.1, 1.2),
-    [count],
+  const contours = useMemo(
+    () => createContourVolumeGeometry(lines, [tipX, tipY, tipZ]),
+    [lines, tipX, tipY, tipZ],
+  );
+  const points = useMemo(
+    () => createVolumeSamples(samples, [tipX, tipY, tipZ]),
+    [samples, tipX, tipY, tipZ],
   );
 
-  useDispose(near);
-  useDispose(far);
-
-  useFrame(({ clock }) => {
-    if (state.motion === "reduced" || !groupRef.current) return;
-    // Slow, bounded depth drift only — the field never churns.
-    groupRef.current.rotation.z = Math.sin(clock.elapsedTime * 0.06) * 0.012;
-    groupRef.current.position.z = Math.sin(clock.elapsedTime * 0.09) * 0.06;
-  });
+  useDispose(contours);
+  useDispose(points);
 
   return (
-    <group ref={groupRef}>
-      <lineSegments geometry={far} material={resources.materials.contourFar} />
-      <lineSegments geometry={near} material={resources.materials.contour} />
+    <group>
+      <lineSegments geometry={contours} material={resources.materials.contourVolume} />
+      {samples > 0 && <points geometry={points} material={resources.materials.volumeSamples} />}
     </group>
   );
 }
