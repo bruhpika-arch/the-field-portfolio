@@ -4,34 +4,45 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 import type {
   FieldState,
+  MotionPreference,
   MotionSetting,
   ProjectSlug,
   Section,
   StationId,
 } from "@/types";
 import { useMediaMode, useReducedMotion } from "@/hooks/useEnvironment";
+import { createMotionBus, type MotionBus } from "@/lib/motion-bus";
+
+const PREF_KEY = "field:motion-preference";
 
 interface FieldContextValue {
   state: FieldState;
+  motionBus: MotionBus;
   setSection: (section: Section) => void;
   setActiveStation: (station: ProjectSlug | null) => void;
   setHovered: (station: StationId | null) => void;
   setSelected: (station: StationId | null) => void;
   setInspectorOpen: (open: boolean) => void;
   setMotion: (motion: MotionSetting) => void;
+  setMotionPreference: (preference: MotionPreference) => void;
   setCalibrationDone: (done: boolean) => void;
   setScrollProgress: (progress: number) => void;
+  skipArrival: () => void;
 }
 
 const FieldContext = createContext<FieldContextValue | null>(null);
 
-type InternalState = Omit<FieldState, "media" | "motion" | "sceneMode">;
+type InternalState = Omit<
+  FieldState,
+  "media" | "motion" | "motionPreference" | "sceneMode"
+>;
 
 const initialState: InternalState = {
   section: "field",
@@ -45,9 +56,71 @@ const initialState: InternalState = {
 
 export function FieldProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<InternalState>(initialState);
-  const [motionOverride, setMotionOverride] = useState<MotionSetting | null>(null);
+  const [motionBus] = useState(createMotionBus);
+  const [motionPreference, setMotionPreference] =
+    useState<MotionPreference>("auto");
+  const [preferenceHydrated, setPreferenceHydrated] = useState(false);
   const media = useMediaMode();
   const prefersReduced = useReducedMotion();
+
+  // AUTO follows the OS live; explicit choices override it and persist.
+  const motion: MotionSetting =
+    motionPreference === "auto"
+      ? prefersReduced
+        ? "reduced"
+        : "full"
+      : motionPreference;
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const stored = window.localStorage.getItem(PREF_KEY);
+        if (
+          stored === "auto" ||
+          stored === "full" ||
+          stored === "reduced"
+        ) {
+          setMotionPreference(stored);
+        }
+      } catch {
+        // Storage may be blocked; AUTO remains the safe default.
+      }
+      setPreferenceHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!preferenceHydrated) return;
+    try {
+      window.localStorage.setItem(PREF_KEY, motionPreference);
+    } catch {
+      // Non-fatal: the in-memory preference still applies for this visit.
+    }
+  }, [motionPreference, preferenceHydrated]);
+
+  // One global data attribute keeps CSS and JS motion states aligned.
+  useEffect(() => {
+    document.documentElement.dataset.motion = motion;
+  }, [motion]);
+
+  // A single passive pointer writer feeds the shared bus. Touch never drives
+  // parallax; touch interaction remains available through native controls.
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      motionBus.setPointer(
+        (event.clientX / window.innerWidth) * 2 - 1,
+        (event.clientY / window.innerHeight) * 2 - 1,
+      );
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onMove);
+  }, [motionBus]);
 
   const update = useCallback((patch: Partial<InternalState>) => {
     setState((prev) => ({ ...prev, ...patch }));
@@ -82,7 +155,15 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     (scrollProgress: number) => update({ scrollProgress }),
     [update],
   );
-  const setMotion = useCallback((motion: MotionSetting) => setMotionOverride(motion), []);
+  const skipArrival = useCallback(
+    () => update({ calibrationDone: true }),
+    [update],
+  );
+  // Backwards-compatible alias used by existing consumers and tests.
+  const setMotion = useCallback(
+    (next: MotionSetting) => setMotionPreference(next),
+    [],
+  );
 
   const value = useMemo<FieldContextValue>(() => {
     const sceneMode = state.inspectorOpen
@@ -96,31 +177,38 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       state: {
         ...state,
         media,
-        motion: motionOverride ?? (prefersReduced ? "reduced" : "full"),
+        motion,
+        motionPreference,
         sceneMode,
       },
+      motionBus,
       setSection,
       setActiveStation,
       setHovered,
       setSelected,
       setInspectorOpen,
       setMotion,
+      setMotionPreference,
       setCalibrationDone,
       setScrollProgress,
+      skipArrival,
     };
   }, [
     state,
     media,
-    prefersReduced,
-    motionOverride,
+    motion,
+    motionPreference,
+    motionBus,
     setSection,
     setActiveStation,
     setHovered,
     setSelected,
     setInspectorOpen,
     setMotion,
+    setMotionPreference,
     setCalibrationDone,
     setScrollProgress,
+    skipArrival,
   ]);
 
   return <FieldContext.Provider value={value}>{children}</FieldContext.Provider>;

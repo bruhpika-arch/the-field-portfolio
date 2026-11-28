@@ -4,7 +4,12 @@ export type Section = "field" | "research" | "profile" | "contact";
 export type ProjectSlug = "parallm-pybamm" | "cheme-llm" | "battery-thermal";
 export type StationId = ProjectSlug | "aperture";
 export type SceneMode = "field" | "stations" | "inspector" | "quiet";
+/** Effective motion state after the preference has been resolved. */
 export type MotionSetting = "full" | "reduced";
+/** User choice: follow the OS, or force one of the two explicit states. */
+export type MotionPreference = "auto" | "full" | "reduced";
+/** Scroll-narrative bands: THRESHOLD, OBSERVATION, CALIBRATION, STATIONS, PROFILE, SIGNAL. */
+export type MotionPhase = 0 | 1 | 2 | 3 | 4 | 5;
 export type MediaMode = "desktop" | "tablet" | "mobile";
 
 export interface ProjectLink {
@@ -60,7 +65,10 @@ export interface FieldState {
   hovered: StationId | null;
   selected: StationId | null;
   inspectorOpen: boolean;
+  /** Resolved setting consumed by renderers. */
   motion: MotionSetting;
+  /** The visitor's chosen AUTO/FULL/REDUCED preference. */
+  motionPreference: MotionPreference;
   media: MediaMode;
   calibrationDone: boolean;
   sceneMode: SceneMode;

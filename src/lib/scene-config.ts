@@ -13,5 +13,7 @@ export const sceneConfig = {
     quiet: { position: [0, 0, 12], target: [0, 0, 0] },
   } as Record<string, { position: [number, number, number]; target: [number, number, number] }>,
   contourLines: { desktop: 18, tablet: 12, mobile: 8 } as Record<MediaMode, number>,
+  /** One coordinated invalidation loop; active only in FULL motion while visible. */
+  ambientTicker: { desktopFps: 60, compactFps: 30 },
   reducedMotionDuration: 0.01,
 } as const;
