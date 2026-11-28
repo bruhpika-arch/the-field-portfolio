@@ -1,0 +1,161 @@
+# THE FIELD
+
+**An immersive computational research instrument for Harshith Bhardwaz Kenkari.**
+
+THE FIELD is a personal portfolio built as an experimental scientific installation rather than a conventional résumé site. Visitors enter an abstract measurement universe, inspect a monumental *Aperture Assembly*, and move through three research stations whose technical work is documented through a persistent spatial inspector.
+
+Repository: <https://github.com/bruhpika-arch/the-field-portfolio>
+
+---
+
+## Contents
+
+- [Design concept](#design-concept)
+- [Technology stack](#technology-stack)
+- [Setup](#setup)
+- [Environment variables](#environment-variables)
+- [Commands](#commands)
+- [Architecture](#architecture)
+- [Routes](#routes)
+- [Research content and scientific integrity](#research-content-and-scientific-integrity)
+- [Accessibility and performance](#accessibility-and-performance)
+- [Multi-agent build](#multi-agent-build)
+- [Testing and delivery](#testing-and-delivery)
+
+---
+
+## Design concept
+
+**Art direction:** *Hybrid Instrument × Cold Experimental.*
+
+- **Environment** — an abstract measurement universe combined with a monumental, physical-looking instrument: offset concentric rings, thin metallic structures, a central measurement probe, distinct planes, etched calibration markings, contour and particle fields.
+- **Navigation** — guided cinematic camera movement, interactive controls, direct section access and a persistent orientation rail. No game-like controls and no forced sequence.
+- **Density** — high, technical and research-oriented, but readable: editorial composition, fine technical dividers, aligned labels and restrained borders.
+- **Palette** — Void `#0A1013`, Graphite `#182125`, Frost `#E6ECEB`, Alloy `#A9B9BC`, Glacier `#91BEB4`, Interference `#89849F`. Glacier marks active states only; there is no constant glow, neon gradient or generic glass-card aesthetic.
+- **Typography** — three roles: display grotesk, interface sans-serif and instrument monospace.
+
+The visual language is original. It takes environmental storytelling and motion quality as inspiration, not layouts or source code from any existing site. The retired `harshithport.vercel.app` site was not used as a reference.
+
+## Technology stack
+
+| Layer | Choice |
+|---|---|
+| Framework | Next.js 16 (App Router), React 19, TypeScript 6 |
+| Styling | CSS custom properties, CSS Modules, component styles (no utility framework) |
+| 3D | Three.js 0.187, React Three Fiber 9, Drei 10 — procedural geometry, materials and restrained shader effects |
+| Motion | GSAP (camera/scene), anime.js (calibration sequence) — never the same property |
+| Charts | Apache ECharts 6 via `echarts-for-react` |
+| Quality | ESLint 9 flat config, Vitest, Testing Library, manual accessibility audit (QA report) |
+| Package manager | npm (single manager for the whole project) |
+
+## Setup
+
+Requires Node.js 22+ and npm.
+
+```bash
+git clone https://github.com/bruhpika-arch/the-field-portfolio.git
+cd the-field-portfolio
+npm install
+cp .env.example .env.local   # optional; no secrets required
+npm run dev
+```
+
+Open <http://localhost:3000>.
+
+## Environment variables
+
+No secrets are required to build or run this project. `.env.example` documents two optional public values:
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `NEXT_PUBLIC_CONTACT_EMAIL` | Published professional contact address | `harshithkenkary@gmail.com` |
+| `NEXT_PUBLIC_SITE_URL` | Canonical origin for metadata, sitemap and robots | Vercel URL in production, `http://localhost:3000` locally |
+
+Never commit `.env` files, credentials or private CV material.
+
+## Commands
+
+```bash
+npm run dev        # development server
+npm run build      # production build
+npm run start      # serve the production build
+npm run typecheck  # TypeScript, no emit
+npm run lint       # ESLint
+npm run test       # Vitest component tests
+npm run check      # typecheck + lint + test + build
+```
+
+## Architecture
+
+```
+src/
+  app/                 App Router routes, metadata, SEO endpoints, error/loading boundaries
+  components/
+    shell/             Header, lower rail, navigation index, calibration sequence, motion toggle
+    ui/                Reusable primitives: reticle, panel, tabs, action, status, skip link
+    scene/             Lazy 3D entry point, aperture assembly, fields, camera rig, fallbacks
+    inspector/         58/42 spatial project inspector
+    research/          Evidence network, knowledge engine, thermal environment, charts
+    profile|contact/   Operator record and signal archive
+    field-provider.tsx Global instrument state (section, station, selection, motion)
+  data/                Site identity and all research/project content
+  hooks/               Media tier and reduced-motion detection
+  lib/                 Shared tokens, scene budgets, utilities
+  types/               Shared domain contracts
+docs/                  Contracts, design tokens, scene architecture, research data, QA report
+.opencode/agents/      Reusable manager and specialist agent definitions
+```
+
+The 3D scene is loaded through `next/dynamic` with `ssr:false` behind an error boundary and a capability check. Text content is always rendered as real DOM outside the canvas, so the site remains usable without WebGL, with reduced motion, or with JavaScript interactions unavailable.
+
+See [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for shared interfaces and path ownership, and [`docs/AGENT_DECISIONS.md`](docs/AGENT_DECISIONS.md) for recorded build decisions.
+
+## Routes
+
+| Route | Experience |
+|---|---|
+| `/` | Main observation field and aperture assembly |
+| `/research` | Research station index with accessible list alternative |
+| `/research/parallm-pybamm` | ParaLLM-PyBaMM spatial inspector |
+| `/research/cheme-llm` | ChemE-LLM spatial inspector |
+| `/research/battery-thermal` | Battery thermal modelling inspector |
+| `/profile` | Operator record and print-ready web CV |
+| `/contact` | Open channel / signal archive |
+
+All routes work when loaded directly.
+
+## Research content and scientific integrity
+
+Content is drawn from the owner's actual repositories and CV:
+
+- [ParaLLM-PyBaMM](https://github.com/bruhpika/ParaLLM-PyBaMM) · [documentation](https://bruhpika.github.io/ParaLLM-PyBaMM/)
+- [ChemEng_finetuning (ChemE-LLM)](https://github.com/bruhpika/ChemEng_finetuning) · [model weights](https://huggingface.co/bruhpika/cheme-phi3-GGUF)
+- [Thermal_throttling_comparison](https://github.com/bruhpika/Thermal_throttling_comparison)
+- [GitHub profile](https://github.com/bruhpika)
+
+Rules applied throughout:
+
+- No invented results, metrics, datasets, training statistics or research claims.
+- PARALLM explicitly states **no experimental validation is claimed**; synthetic recovery is not experimental validation, and an optimisation result is not proof of identifiability. Its benchmark is shown with the exact evaluation caveat.
+- ChemE-LLM is presented as documented architecture, not a live service connected to this website.
+- Thermal graphs use only values documented in the repository. Where a time series or spatial field was not supplied, the interface shows a clearly labelled unavailable state instead of a decorative plot. The repository's placeholder DOI is omitted.
+- Private CV identifiers (roll number, phone number, student email) are excluded.
+
+Full sourcing notes are in [`docs/RESEARCH_DATA.md`](docs/RESEARCH_DATA.md).
+
+## Accessibility and performance
+
+- Semantic landmarks, heading hierarchy, skip link, keyboard navigation and visible focus states.
+- `prefers-reduced-motion` support and a manual motion toggle.
+- Native cursor restored on controls, links and text selection.
+- Distinct desktop, tablet and mobile treatments; no hover-only essential content.
+- Lazy 3D, demand-driven rendering, adaptive DPR, capped particle counts, simplified mobile tier, static WebGL fallback and route-level loading/error boundaries.
+- ECharts views are accompanied by readable text values and legends.
+
+## Multi-agent build
+
+The build used a manager agent plus Interface, 3D, Research/Visualization and QA specialists. A verified environment limitation prevented child sessions from spawning their own subagents, so the main session issued specialist launches directly and the manager authored contracts and performed integration review. This is documented in [`docs/AGENT_DECISIONS.md`](docs/AGENT_DECISIONS.md); no hierarchical nesting is claimed.
+
+## Testing and delivery
+
+Run `npm run check` before committing. QA findings are recorded in [`docs/QA_REPORT.md`](docs/QA_REPORT.md). Commits are grouped by feature area and the `main` branch is pushed to the public repository above without force-pushing.
