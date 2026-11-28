@@ -5,6 +5,48 @@
    owner only has to import this file.
    ========================================================================== */
 
+/* Self-hosted editorial type. No runtime font service; Inter Tight ships as a
+   variable face so every UI weight resolves from the one 400 file. */
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif-normal-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif-italic-400.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter Tight";
+  src: url("/fonts/inter-tight-normal-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-normal-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-normal-500.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
 
@@ -33,14 +75,14 @@
   --space-5: 1.5rem;
   --space-6: 2.5rem;
 
-  /* Three typographic roles. Layout may override these with next/font CSS
-     variables; the stacks below are the offline-safe fallbacks. */
-  --font-display: "Arial Narrow", "Helvetica Neue", "Liberation Sans Narrow",
-    "Roboto Condensed", system-ui, sans-serif;
-  --font-interface: system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  --font-instrument: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
-    "Liberation Mono", monospace;
+  /* Three typographic roles: editorial serif, interface sans, instrument
+     mono. Each self-hosted face is declared above; the stacks are fallbacks. */
+  --font-display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype",
+    Georgia, "Times New Roman", serif;
+  --font-interface: "Inter Tight", "Helvetica Neue", Arial, system-ui,
+    sans-serif;
+  --font-instrument: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo,
+    Consolas, monospace;
 
   /* Structural constants consumed by shell + route pages */
   --field-header-height: 56px;
@@ -141,19 +183,20 @@ canvas {
 
 .field-display {
   font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 0.96;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.02;
   text-transform: uppercase;
-  font-stretch: condensed;
 }
 
 .field-mono {
   font-family: var(--font-instrument);
-  font-size: 0.6875rem;
+  font-size: 0.6875rem; /* 11px */
+  font-weight: 400;
   letter-spacing: 0.13em;
   line-height: 1.5;
   text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
   color: var(--alloy);
 }
 
@@ -357,11 +400,11 @@ canvas {
 
 .field-reticle__mark {
   position: absolute;
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
   transform: translate(-50%, -50%);
-  border: 0 solid var(--glacier);
-  opacity: 0.85;
+  border: 0 solid color-mix(in srgb, var(--alloy) 72%, transparent);
+  opacity: 0.7;
 }
 
 .field-reticle__mark--tl {
@@ -456,7 +499,8 @@ canvas {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: 0 var(--field-gutter);
+  /* Right inset leaves a dedicated band for the fixed index control. */
+  padding: 0 calc(var(--field-gutter) + 4.75rem) 0 var(--field-gutter);
   background: var(--void);
   border-bottom: 1px solid var(--field-line);
 }
@@ -464,10 +508,12 @@ canvas {
 .field-header__brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
-  font-family: var(--font-instrument);
-  font-size: 0.6875rem;
-  letter-spacing: 0.16em;
+  gap: 0.625rem;
+  min-height: 44px;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem; /* 13px UI label */
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--frost);
   white-space: nowrap;
@@ -475,37 +521,26 @@ canvas {
 
 .field-header__mark {
   position: relative;
-  width: 12px;
-  height: 12px;
-  flex: 0 0 12px;
-  border: 1px solid var(--glacier);
-}
-
-.field-header__mark::before,
-.field-header__mark::after {
-  content: "";
-  position: absolute;
-  background: var(--glacier);
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border: 1px solid color-mix(in srgb, var(--alloy) 70%, transparent);
 }
 
 .field-header__mark::before {
-  left: 50%;
-  top: 2px;
-  bottom: 2px;
-  width: 1px;
-}
-
-.field-header__mark::after {
-  top: 50%;
+  content: "";
+  position: absolute;
   left: 2px;
   right: 2px;
+  bottom: 2px;
   height: 1px;
+  background: var(--alloy);
 }
 
 .field-header__nav {
   display: flex;
   align-items: center;
-  gap: clamp(0.75rem, 2vw, 2rem);
+  gap: clamp(0.75rem, 2.4vw, 2.25rem);
 }
 
 .field-header__link {
@@ -513,9 +548,10 @@ canvas {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
-  font-family: var(--font-instrument);
-  font-size: 0.6875rem;
-  letter-spacing: 0.14em;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--alloy);
   transition: color 160ms var(--field-ease);
@@ -524,7 +560,7 @@ canvas {
 .field-header__link::before {
   content: "";
   position: absolute;
-  left: -0.625rem;
+  left: -0.5rem;
   top: 50%;
   width: 3px;
   height: 3px;
@@ -538,7 +574,7 @@ canvas {
 }
 
 .field-header__link[aria-current="page"] {
-  color: var(--glacier);
+  color: var(--frost);
 }
 
 .field-header__link[aria-current="page"]::before {
@@ -555,10 +591,10 @@ canvas {
   z-index: 60;
   min-height: var(--field-rail-height);
   display: grid;
-  grid-template-columns: minmax(9rem, 1fr) minmax(12rem, 1.5fr) auto;
+  grid-template-columns: minmax(10rem, 0.9fr) minmax(12rem, 1.1fr) auto;
   align-items: center;
   gap: var(--space-4);
-  padding: 0.5rem var(--field-gutter);
+  padding: 0 var(--field-gutter);
   background: var(--void);
   border-top: 1px solid var(--field-line);
 }
@@ -583,8 +619,9 @@ canvas {
 .field-rail__value {
   font-family: var(--font-instrument);
   font-size: 0.6875rem;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
   color: var(--frost);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -624,6 +661,13 @@ canvas {
   background: var(--glacier);
 }
 
+/* The arrival sequence renders into this reserved slot, never over content. */
+.field-rail__calibration-slot {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
 .field-rail__shortcuts {
   display: flex;
   align-items: center;
@@ -634,11 +678,12 @@ canvas {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 0.5rem;
-  font-family: var(--font-instrument);
-  font-size: 0.625rem;
-  letter-spacing: 0.1em;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--alloy);
   transition: color 160ms var(--field-ease);
@@ -650,6 +695,8 @@ canvas {
 }
 
 .field-rail__shortcut-index {
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
   color: var(--field-ink-faint);
 }
 
@@ -657,12 +704,13 @@ canvas {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 0.625rem;
   border: 1px solid var(--field-line);
-  font-family: var(--font-instrument);
-  font-size: 0.625rem;
-  letter-spacing: 0.11em;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--alloy);
   transition: border-color 160ms var(--field-ease), color 160ms var(--field-ease);
@@ -688,32 +736,37 @@ canvas {
    Shell — navigation index overlay
    -------------------------------------------------------------------------- */
 
+/* The index trigger lives inside the fixed header band, never over the scene. */
 .field-index-trigger {
   position: fixed;
-  top: calc(var(--field-header-height) + 0.75rem);
+  top: 0;
   right: var(--field-gutter);
   z-index: 62;
-  min-height: 32px;
+  height: var(--field-header-height);
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0 0.625rem;
-  border: 1px solid var(--field-line);
+  padding: 0 0.75rem;
+  border: 0;
+  border-left: 1px solid var(--field-line);
   background: var(--void);
-  font-family: var(--font-instrument);
-  font-size: 0.625rem;
-  letter-spacing: 0.12em;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--alloy);
-  transition: color 160ms var(--field-ease), border-color 160ms var(--field-ease);
+  transition: color 160ms var(--field-ease);
 }
 
 .field-index-trigger:hover {
-  color: var(--glacier);
-  border-color: var(--field-line-strong);
+  color: var(--frost);
 }
 
 .field-index-trigger__key {
+  font-family: var(--font-instrument);
+  font-size: 0.6875rem;
   color: var(--field-ink-faint);
 }
 
@@ -724,12 +777,12 @@ canvas {
   display: grid;
   place-items: center;
   padding: var(--field-gutter);
-  background: color-mix(in srgb, var(--void) 94%, transparent);
+  background: color-mix(in srgb, var(--void) 96%, transparent);
 }
 
 .field-index__dialog {
-  width: min(46rem, 100%);
-  max-height: min(42rem, calc(100vh - 2 * var(--field-gutter)));
+  width: min(44rem, 100%);
+  max-height: calc(100svh - 2 * var(--field-gutter));
   overflow-y: auto;
   padding: clamp(1.5rem, 4vw, 3rem);
   background: var(--void);
@@ -751,10 +804,10 @@ canvas {
 
 .field-index__title {
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 5vw, 2.75rem);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1;
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.02;
   text-transform: uppercase;
 }
 
@@ -764,9 +817,10 @@ canvas {
   display: grid;
   place-items: center;
   border: 1px solid var(--field-line);
-  font-family: var(--font-instrument);
-  font-size: 0.6875rem;
-  letter-spacing: 0.1em;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   color: var(--alloy);
 }
 
@@ -799,13 +853,15 @@ canvas {
 }
 
 .field-index__number {
+  font-family: var(--font-instrument);
+  font-size: 0.6875rem;
   color: var(--field-ink-faint);
 }
 
 .field-index__name {
   font-family: var(--font-display);
-  font-size: clamp(1.125rem, 3vw, 1.5rem);
-  font-weight: 600;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 400;
   letter-spacing: -0.01em;
   text-transform: uppercase;
 }
@@ -817,9 +873,16 @@ canvas {
 .field-index__note {
   display: block;
   margin-top: 0.25rem;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--alloy);
 }
 
 .field-index__path {
+  font-family: var(--font-instrument);
+  font-size: 0.6875rem;
   color: var(--field-ink-faint);
 }
 
@@ -834,44 +897,32 @@ canvas {
    Shell — arrival calibration
    -------------------------------------------------------------------------- */
 
+/* Arrival readout is mounted into the rail's reserved slot (see LowerRail),
+   so it never floats over the scene or editorial content. */
 .field-calibration {
-  position: fixed;
-  left: var(--field-gutter);
-  bottom: calc(var(--field-rail-height) + 1rem);
-  z-index: 100;
-  width: min(21rem, calc(100vw - 2 * var(--field-gutter)));
-  padding: 0.875rem 1rem 1rem;
-  background: var(--void);
-  border-left: 2px solid var(--glacier);
-  pointer-events: none;
-}
-
-.field-calibration__row {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: 0.625rem;
+  min-width: 0;
 }
 
-.field-calibration__system {
-  color: var(--frost);
-}
-
-.field-calibration__status {
-  color: var(--glacier);
-}
-
-.field-calibration__message {
-  margin-top: 0.625rem;
-  font-family: var(--font-instrument);
-  font-size: 0.6875rem;
-  letter-spacing: 0.12em;
+.field-calibration__label {
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--alloy);
+  color: var(--frost);
+  white-space: nowrap;
+}
+
+.field-calibration__label--short {
+  display: none;
 }
 
 .field-calibration__track {
-  margin-top: 0.75rem;
+  position: relative;
+  width: 4rem;
   height: 2px;
   background: var(--field-line);
   overflow: hidden;
@@ -884,32 +935,25 @@ canvas {
   background: var(--glacier);
   transform: scaleX(0);
   transform-origin: left center;
-  /* Interface sequence is driven by anime.js in CalibrationSequence;
-     no CSS keyframes here to avoid two systems animating the same property. */
+  /* Driven by anime.js in CalibrationSequence only — no CSS keyframes on
+     the same property. */
 }
 
 .field-calibration__skip {
-  pointer-events: auto;
-  min-height: 32px;
-  margin-top: 0.75rem;
+  min-height: 44px;
   padding: 0 0.5rem;
   border: 1px solid var(--field-line);
-  font-family: var(--font-instrument);
-  font-size: 0.625rem;
-  letter-spacing: 0.12em;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--alloy);
 }
 
 .field-calibration__skip:hover {
-  color: var(--frost);
+  color: var(--glacier);
   border-color: var(--field-line-strong);
-}
-
-@keyframes field-scan {
-  to {
-    transform: scaleX(1);
-  }
 }
 
 /* --------------------------------------------------------------------------
@@ -937,7 +981,7 @@ canvas {
 }
 
 .field-page__title {
-  font-size: clamp(2.75rem, 8vw, 6.5rem);
+  font-size: clamp(2.25rem, 4.4vw, 3.5rem);
 }
 
 .field-page__meta {
@@ -986,10 +1030,10 @@ canvas {
 }
 
 .field-record-block__heading {
-  font-family: var(--font-instrument);
-  font-size: 0.6875rem;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--frost);
 }
@@ -1004,15 +1048,26 @@ canvas {
 
 .field-record__name {
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 3.5vw, 2.25rem);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.1;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .field-record__text {
   color: var(--field-ink-muted);
+}
+
+/* Editorial pull line — the serif voice against technical labels. */
+.field-pull {
+  max-width: 44ch;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--frost);
 }
 
 .field-inline-links {
@@ -1026,9 +1081,10 @@ canvas {
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-  font-family: var(--font-instrument);
-  font-size: 0.6875rem;
-  letter-spacing: 0.1em;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--alloy);
   border-bottom: 1px solid var(--field-line-strong);
@@ -1036,7 +1092,7 @@ canvas {
 
 .field-inline-link::after {
   content: "↗";
-  color: var(--glacier);
+  color: var(--alloy);
 }
 
 .field-inline-link:hover {
@@ -1081,10 +1137,10 @@ canvas {
 
 .field-exp__org {
   font-family: var(--font-display);
-  font-size: clamp(1.0625rem, 2.4vw, 1.375rem);
-  font-weight: 600;
+  font-size: clamp(1.125rem, 2.4vw, 1.5rem);
+  font-weight: 400;
   letter-spacing: -0.01em;
-  text-transform: uppercase;
+  text-transform: none;
   transition: color 160ms var(--field-ease);
 }
 
@@ -1100,7 +1156,7 @@ canvas {
   justify-self: end;
   font-family: var(--font-instrument);
   font-size: 0.875rem;
-  color: var(--glacier);
+  color: var(--alloy);
 }
 
 .field-exp[open] .field-exp__toggle {
@@ -1131,7 +1187,7 @@ canvas {
   content: "—";
   position: absolute;
   left: 0;
-  color: var(--glacier);
+  color: var(--alloy);
 }
 
 .field-tags {
@@ -1154,24 +1210,22 @@ canvas {
 .field-cap-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-4) var(--space-5);
 }
 
+/* Ruled editorial columns, not bordered cards. */
 .field-cap-group {
-  padding: var(--space-4);
-  border: 1px solid var(--field-line);
-  background: var(--void);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--field-line-strong);
 }
 
 .field-cap-group__title {
-  font-family: var(--font-instrument);
-  font-size: 0.6875rem;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--frost);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--field-line);
 }
 
 .field-cap-group__description {
@@ -1207,27 +1261,26 @@ canvas {
 
 .field-interest::before {
   content: "+";
-  color: var(--glacier);
+  color: var(--alloy);
 }
 
 .field-work-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .field-work-item {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  min-height: 7.5rem;
-  padding: var(--space-4);
-  border: 1px solid var(--field-line);
-  transition: border-color 160ms var(--field-ease);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--field-line-strong);
+  transition: color 160ms var(--field-ease);
 }
 
 .field-work-item:hover {
-  border-color: var(--glacier);
+  color: var(--glacier);
 }
 
 .field-work-item__index {
@@ -1236,10 +1289,10 @@ canvas {
 
 .field-work-item__title {
   font-family: var(--font-display);
-  font-size: 1.0625rem;
-  font-weight: 600;
+  font-size: 1.25rem;
+  font-weight: 400;
   letter-spacing: -0.01em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .field-work-item__note {
@@ -1266,8 +1319,8 @@ canvas {
 
 .field-cv-print__title {
   font-family: var(--font-display);
-  font-size: clamp(1.25rem, 3vw, 1.75rem);
-  font-weight: 600;
+  font-size: clamp(1.25rem, 2.4vw, 1.75rem);
+  font-weight: 400;
   letter-spacing: -0.01em;
   text-transform: uppercase;
 }
@@ -1318,17 +1371,15 @@ canvas {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4) var(--space-5);
-  padding: var(--space-4);
-  border: 1px solid var(--field-line);
 }
 
 .field-cv-section__title {
   font-family: var(--font-instrument);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
-  color: var(--glacier);
+  color: var(--alloy);
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--field-line);
 }
@@ -1363,13 +1414,13 @@ canvas {
 }
 
 .field-channel__lede {
-  max-width: 30ch;
+  max-width: 32ch;
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 5vw, 3.5rem);
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.12;
-  text-transform: uppercase;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-transform: none;
   color: var(--frost);
 }
 
@@ -1402,27 +1453,6 @@ canvas {
   border-radius: 50%;
 }
 
-.field-transmission {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.field-transmission__node {
-  font-family: var(--font-instrument);
-  font-size: 0.625rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--alloy);
-}
-
-.field-transmission__link {
-  width: clamp(1.5rem, 5vw, 3.5rem);
-  height: 1px;
-  background: var(--field-line-strong);
-}
-
 .field-channel__actions {
   display: grid;
   gap: var(--space-5);
@@ -1440,13 +1470,17 @@ canvas {
   align-items: baseline;
   gap: 0.75rem;
   padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--glacier);
+  border-bottom: 1px solid var(--field-line-strong);
   font-family: var(--font-display);
-  font-size: clamp(1.125rem, 3vw, 1.75rem);
-  font-weight: 500;
+  font-size: clamp(1.25rem, 2.5vw, 1.75rem);
+  font-weight: 400;
   letter-spacing: -0.01em;
   word-break: break-word;
-  transition: color 160ms var(--field-ease);
+  transition: color 160ms var(--field-ease), border-color 160ms var(--field-ease);
+}
+
+.field-channel__address:hover {
+  border-color: var(--glacier);
 }
 
 .field-channel__address:hover {
@@ -1471,11 +1505,12 @@ canvas {
   min-height: 48px;
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--field-line);
-  font-family: var(--font-instrument);
-  font-size: 0.6875rem;
-  letter-spacing: 0.1em;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--alloy);
+  color: var(--frost);
   transition: color 160ms var(--field-ease);
 }
 
@@ -1545,59 +1580,87 @@ canvas {
 @media (max-width: 720px) {
   :root {
     --field-header-height: 52px;
-    --field-rail-height: 152px;
+    --field-rail-height: 56px;
   }
 
   .field-header__nav {
     display: none;
   }
 
-  .field-index-trigger {
-    top: 0.375rem;
+  .field-header {
+    padding-right: calc(var(--field-gutter) + 3.75rem);
   }
 
+  .field-index-trigger {
+    padding: 0 0.625rem;
+  }
+
+  .field-index-trigger__key {
+    display: none;
+  }
+
+  /* One compact, opaque band. No stacked shortcuts over the copy. */
   .field-rail {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: center;
-    gap: 0.5rem;
-    padding: 0.625rem var(--field-gutter);
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--space-2);
+    padding: 0 var(--field-gutter);
   }
 
   .field-rail__cell--progress {
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 0.5rem;
   }
 
   .field-rail__bar {
-    width: 5rem;
+    width: 3rem;
   }
 
-  .field-rail__shortcuts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-
-  .field-rail__shortcut {
-    min-height: 44px;
-    padding: 0 0.625rem;
-  }
-
-  .field-motion-toggle {
-    min-height: 44px;
-  }
-
+  .field-rail__station,
+  .field-rail__shortcuts,
   .field-rail__ticks {
     display: none;
   }
 
+  .field-motion-toggle {
+    min-height: 44px;
+    padding: 0 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  .field-motion-toggle__dot {
+    display: none;
+  }
+
+  .field-rail:has(.field-calibration) .field-motion-toggle,
+  .field-rail:has(.field-calibration) .field-rail__bar {
+    display: none;
+  }
+
+  .field-calibration__label--long {
+    display: none;
+  }
+
+  .field-calibration__label--short {
+    display: inline;
+  }
+
+  .field-calibration__track {
+    width: 2.5rem;
+  }
+
+  .field-calibration__skip {
+    padding: 0 0.375rem;
+    font-size: 0.75rem;
+  }
+
   .field-page {
-    padding-top: calc(var(--field-header-height) + var(--space-5));
+    padding-top: calc(var(--field-header-height) + var(--space-4));
   }
 
   .field-page__title {
-    font-size: clamp(2.5rem, 13vw, 4rem);
+    font-size: clamp(2rem, 8.5vw, 2.25rem);
   }
 
   .field-record-block {
@@ -1639,10 +1702,6 @@ canvas {
 
   .field-index__path {
     grid-column: 2;
-  }
-
-  .field-calibration {
-    bottom: calc(var(--field-rail-height) + 0.75rem);
   }
 
   .field-channel__signal {

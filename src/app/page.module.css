@@ -1,6 +1,10 @@
+/* Home — a gallery label in the lower-left of a dominant measurement volume.
+   The apparatus owns the frame; typography is subordinate and never opaque. */
+
 .field {
   position: relative;
-  min-height: 100svh;
+  margin-top: var(--field-header-height);
+  min-height: calc(100svh - var(--field-header-height) - var(--field-rail-height));
   overflow: hidden;
   background: var(--void);
   isolation: isolate;
@@ -18,334 +22,215 @@
   height: 100%;
 }
 
-.frame {
+/* One vertical scale on the left edge (right on mobile). Decorative only. */
+.scale {
   position: absolute;
-  inset: clamp(72px, 9vh, 104px) clamp(20px, 4vw, 68px) clamp(96px, 12vh, 132px);
-  z-index: 1;
+  z-index: 2;
+  left: var(--field-gutter);
+  top: 15%;
+  height: 36%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   pointer-events: none;
 }
 
-.frameTop,
-.frameLeft {
-  position: absolute;
-  background: color-mix(in srgb, var(--alloy) 26%, transparent);
+.scaleMark {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 10px;
 }
 
-.frameTop {
-  top: 0;
-  left: 0;
-  right: 0;
+.scaleLeader {
+  width: 14px;
   height: 1px;
+  background: color-mix(in srgb, var(--alloy) 48%, transparent);
 }
 
-.frameLeft {
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 1px;
+.scaleValue {
+  font-family: var(--font-instrument);
+  font-size: 0.625rem; /* 10px */
+  font-weight: 400;
+  letter-spacing: 0.13em;
+  font-variant-numeric: tabular-nums;
+  color: var(--alloy);
 }
 
-.editorial {
-  position: relative;
+.label {
+  position: absolute;
   z-index: 2;
-  width: min(100%, 1440px);
-  margin: 0 auto;
-  padding: clamp(110px, 16vh, 190px) clamp(24px, 6vw, 96px) clamp(150px, 20vh, 220px);
+  left: var(--field-gutter);
+  bottom: clamp(2rem, 7vh, 4.5rem);
+  width: min(26rem, calc(100% - 2 * var(--field-gutter)));
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  align-content: center;
 }
 
 .kicker {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 clamp(28px, 4vh, 48px);
+  margin: 0 0 1.25rem;
   font-family: var(--font-instrument);
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  color: var(--alloy);
+  font-size: 0.625rem;
+  font-weight: 400;
+  letter-spacing: 0.13em;
+  line-height: 1.5;
   text-transform: uppercase;
-}
-
-.pulse {
-  width: 6px;
-  height: 6px;
-  border: 1px solid var(--glacier);
-  background: var(--glacier);
-  opacity: 0.85;
+  color: var(--alloy);
 }
 
 .title {
   margin: 0;
-  max-width: 15ch;
+  max-width: 22ch;
   font-family: var(--font-display);
-  font-weight: 500;
-  font-size: clamp(3.4rem, 8.2vw, 8.4rem);
-  line-height: 0.92;
-  letter-spacing: -0.045em;
+  font-weight: 400;
+  font-size: clamp(1.75rem, 2.8vw, 2.5rem); /* 28–40px */
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
   color: var(--frost);
-  text-wrap: balance;
 }
 
 .title span {
   display: block;
 }
 
-.titleOffset {
-  padding-left: clamp(0px, 8vw, 130px);
-  color: color-mix(in srgb, var(--frost) 82%, var(--alloy));
-}
-
-.rule {
-  position: relative;
-  width: min(460px, 80vw);
-  margin: clamp(30px, 5vh, 56px) 0 clamp(26px, 4vh, 44px);
-  border-top: 1px solid color-mix(in srgb, var(--alloy) 40%, transparent);
-}
-
-.ruleLabel {
-  position: absolute;
-  top: -8px;
-  left: 0;
-  padding-right: 12px;
-  background: var(--void);
-  font-family: var(--font-instrument);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  color: var(--alloy);
-}
-
 .discipline {
-  margin: 0 0 14px;
+  margin: 1.125rem 0 0;
+  max-width: 26rem;
   font-family: var(--font-interface);
-  font-size: clamp(0.95rem, 1.3vw, 1.1rem);
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 500;
+  letter-spacing: 0.1em;
   line-height: 1.5;
-  color: var(--frost);
-  max-width: 56ch;
-}
-
-.introduction {
-  margin: 0 0 clamp(34px, 5vh, 56px);
-  max-width: 48ch;
-  font-family: var(--font-interface);
-  font-size: clamp(0.88rem, 1.1vw, 1rem);
-  line-height: 1.7;
+  text-transform: uppercase;
   color: var(--alloy);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+.description {
+  margin: 0.75rem 0 0;
+  max-width: 34ch;
+  font-family: var(--font-interface);
+  font-size: 0.9375rem; /* 15px */
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--alloy);
 }
 
-.primary,
-.secondary {
+.cta {
   display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 48px;
-  padding: 0 20px;
+  align-items: baseline;
+  gap: 0.75rem;
+  min-height: 44px;
+  margin-top: 1.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--field-line-strong);
   font-family: var(--font-interface);
-  font-size: 0.82rem;
-  letter-spacing: 0.04em;
+  font-size: 0.9375rem; /* 15px */
+  font-weight: 500;
+  color: var(--frost);
   text-decoration: none;
-  border: 1px solid var(--alloy);
-  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+  transition: color 160ms var(--field-ease), border-color 160ms var(--field-ease);
 }
 
-.primary {
-  color: var(--void);
-  background: var(--glacier);
-  border-color: var(--glacier);
-}
-
-.secondary {
-  color: var(--frost);
-  background: transparent;
-}
-
-.primary:hover,
-.secondary:hover {
-  border-color: var(--glacier);
+.cta:hover {
   color: var(--glacier);
+  border-bottom-color: var(--glacier);
 }
 
-.primary:hover {
-  color: var(--void);
-}
-
-.actionIndex {
+.ctaIndex {
   font-family: var(--font-instrument);
-  font-size: 10px;
-  opacity: 0.7;
-}
-
-.readout {
-  position: absolute;
-  z-index: 2;
-  right: clamp(24px, 5vw, 84px);
-  top: 50%;
-  transform: translateY(-50%);
-  display: grid;
-  gap: 18px;
-  min-width: 190px;
-  pointer-events: none;
-}
-
-.readoutBlock {
-  display: grid;
-  gap: 4px;
-  padding-left: 12px;
-  border-left: 1px solid color-mix(in srgb, var(--alloy) 35%, transparent);
-}
-
-.readoutKey,
-.readoutValue {
-  font-family: var(--font-instrument);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-}
-
-.readoutKey {
+  font-size: 0.6875rem;
+  letter-spacing: 0.13em;
   color: var(--alloy);
 }
 
-.readoutValue {
-  color: var(--frost);
+.ctaArrow {
+  font-size: 0.85em;
+  line-height: 1;
 }
 
-.scrollHint {
-  position: absolute;
-  z-index: 2;
-  bottom: clamp(112px, 14vh, 148px);
-  left: 50%;
-  transform: translateX(-50%);
-  margin: 0;
-  font-family: var(--font-instrument);
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  color: var(--alloy);
-  pointer-events: none;
-}
-
-.scrollHint span {
-  display: inline-block;
-  margin-left: 8px;
-  color: var(--glacier);
-}
-
-@media (max-width: 1100px) {
-  .readout {
-    display: none;
-  }
-}
-
-@media (max-width: 720px) {
-  .editorial {
-    padding-top: 120px;
-    padding-bottom: 160px;
-  }
-
-  .title {
-    font-size: clamp(2.7rem, 12vw, 4.4rem);
-  }
-
-  .titleOffset {
-    padding-left: 0;
-  }
-
-  .actions {
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
-  }
-
-  .primary,
-  .secondary {
-    justify-content: space-between;
-  }
-
-  .scrollHint {
-    display: none;
-  }
-}
+/* --------------------------------------------------------------------------
+   Research stations — an editorial list, not a card grid
+   -------------------------------------------------------------------------- */
 
 .traverse {
   position: relative;
   z-index: 2;
   background: var(--graphite);
-  border-top: 1px solid color-mix(in srgb, var(--alloy) 25%, transparent);
+  border-top: 1px solid var(--field-line);
 }
 
 .traverseInner {
-  width: min(100%, 1440px);
+  width: min(100%, 76rem);
   margin: 0 auto;
-  padding: clamp(80px, 12vh, 150px) clamp(24px, 6vw, 96px) clamp(100px, 16vh, 180px);
+  padding: clamp(3.5rem, 8vh, 6rem) var(--field-gutter) clamp(4rem, 9vh, 7rem);
   display: grid;
-  gap: clamp(48px, 8vh, 90px);
+  gap: clamp(2.5rem, 6vh, 4.5rem);
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
 }
 
 .traverseHead h2 {
-  margin: 24px 0 20px;
+  margin: 0 0 1.125rem;
   font-family: var(--font-display);
-  font-weight: 500;
-  font-size: clamp(1.8rem, 3.4vw, 3.2rem);
-  line-height: 1.08;
-  letter-spacing: -0.03em;
+  font-weight: 400;
+  font-size: clamp(2rem, 3vw, 2.75rem);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
   color: var(--frost);
 }
 
 .traverseHead > p:last-child {
   margin: 0;
-  max-width: 46ch;
+  max-width: 52ch;
+  font-family: var(--font-interface);
+  font-size: 0.9375rem;
+  line-height: 1.55;
   color: var(--alloy);
-  line-height: 1.7;
-  font-size: 0.92rem;
 }
 
 .stationList {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid color-mix(in srgb, var(--alloy) 30%, transparent);
+  border-top: 1px solid var(--field-line-strong);
 }
 
 .stationList li {
-  border-bottom: 1px solid color-mix(in srgb, var(--alloy) 30%, transparent);
+  border-bottom: 1px solid var(--field-line);
 }
 
 .stationList a {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) auto 24px;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto 1rem;
   align-items: baseline;
-  gap: 16px;
-  padding: clamp(20px, 3vh, 32px) 0;
+  gap: 1rem;
+  padding: 1.25rem 0;
   color: var(--frost);
-  text-decoration: none;
   font-family: var(--font-interface);
+  text-decoration: none;
+  transition: color 160ms var(--field-ease);
 }
 
-.stationList a > span:first-child {
+.stationIndex {
   font-family: var(--font-instrument);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  color: var(--glacier);
+  font-size: 0.6875rem;
+  letter-spacing: 0.13em;
+  color: var(--alloy);
 }
 
 .stationName {
   font-family: var(--font-display);
-  font-size: clamp(1.1rem, 2vw, 1.6rem);
-  letter-spacing: -0.02em;
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
 }
 
 .stationNote {
-  font-family: var(--font-instrument);
-  font-size: 10px;
-  letter-spacing: 0.1em;
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--alloy);
 }
@@ -358,27 +243,70 @@
   grid-column: 1 / -1;
   justify-self: start;
   display: inline-flex;
-  gap: 12px;
+  gap: 0.75rem;
   align-items: center;
-  font-family: var(--font-instrument);
-  font-size: 11px;
-  letter-spacing: 0.14em;
+  min-height: 44px;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--field-line-strong);
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--frost);
   text-decoration: none;
-  border-bottom: 1px solid var(--glacier);
-  padding-bottom: 6px;
+  transition: color 160ms var(--field-ease), border-color 160ms var(--field-ease);
 }
 
-@media (max-width: 900px) {
+.indexLink:hover {
+  color: var(--glacier);
+  border-bottom-color: var(--glacier);
+}
+
+@media (max-width: 1100px) {
   .traverseInner {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 720px) {
+  /* Lift and slightly reduce the apparatus so the gallery label stays clear. */
+  .sceneLayer {
+    transform: translateY(-8%) scale(0.92);
+    transform-origin: 50% 45%;
+  }
+
+  .scale {
+    left: auto;
+    right: var(--field-gutter);
+    top: 14%;
+    height: 34%;
+  }
+
+  .scaleMark:nth-child(even) {
+    flex-direction: row-reverse;
+  }
+
+  .scaleLeader {
+    width: 10px;
+  }
+
+  .label {
+    bottom: 2rem;
+    width: calc(100% - 2 * var(--field-gutter));
+  }
+
+  .title {
+    font-size: 1.75rem; /* 28px */
+  }
+
+  .discipline {
+    font-size: 0.75rem;
+  }
+
   .stationList a {
-    grid-template-columns: 30px minmax(0, 1fr) 20px;
-    gap: 10px;
+    grid-template-columns: 2rem minmax(0, 1fr) 1rem;
+    gap: 0.625rem;
   }
 
   .stationNote {
@@ -387,8 +315,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .primary,
-  .secondary {
+  .cta,
+  .indexLink {
     transition: none;
   }
 }

@@ -41,14 +41,6 @@ export function ChannelPanel() {
 
           <div className="field-channel__signal" aria-hidden="true" />
 
-          <ol className="field-transmission" aria-label="Transmission structure">
-            <li className="field-transmission__node">01 / INQUIRY</li>
-            <li className="field-transmission__link" aria-hidden="true" />
-            <li className="field-transmission__node">02 / CHANNEL</li>
-            <li className="field-transmission__link" aria-hidden="true" />
-            <li className="field-transmission__node">03 / RESPONSE</li>
-          </ol>
-
           <div className="field-channel__actions">
             <div>
               <p className="field-mono field-channel__address-label">

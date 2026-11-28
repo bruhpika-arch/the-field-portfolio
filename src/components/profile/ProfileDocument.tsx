@@ -95,9 +95,10 @@ export function ProfileDocument() {
 
       <RecordBlock index="01" heading="IDENTITY" headingId="profile-identity">
         <p className="field-record__name">{site.owner}</p>
+        <p className="field-pull">{site.introduction}</p>
         <p className="field-record__text">
-          {site.introduction} Work spans process engineering, electrochemical
-          modelling and applied machine learning.
+          Work spans process engineering, electrochemical modelling and applied
+          machine learning.
         </p>
         <div className="field-inline-links">
           <Link className="field-inline-link" href="/contact">

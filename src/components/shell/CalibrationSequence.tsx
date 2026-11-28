@@ -1,18 +1,25 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { animate } from "animejs";
 import { useField } from "@/components/field-provider";
 
 /**
- * Brief arrival readout. It is deliberately non-modal: no scroll lock, no
- * focus trap and pointer-events only on the Skip control, so the underlying
- * content stays reachable throughout. Reduced motion resolves immediately.
+ * Brief arrival readout (900 ms). It is portalled into the lower rail's
+ * reserved slot, so it is non-modal, never traps focus or scroll and never
+ * overlaps the scene or editorial copy. It is skipped outright for reduced
+ * motion and can be dismissed at any time with the Skip control.
  */
 export function CalibrationSequence() {
   const { state, setCalibrationDone } = useField();
   const scanRef = useRef<HTMLSpanElement>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const suppressed = state.calibrationDone || state.motion === "reduced";
+
+  useEffect(() => {
+    setSlot(document.getElementById("field-calibration-slot"));
+  }, []);
 
   useEffect(() => {
     if (suppressed) {
@@ -21,34 +28,34 @@ export function CalibrationSequence() {
     }
     const scan = scanRef.current;
     const sequence = scan
-      ? animate(scan, { scaleX: [0, 1], duration: 1500, easing: "linear" })
+      ? animate(scan, { scaleX: [0, 1], duration: 900, easing: "linear" })
       : null;
-    const timer = window.setTimeout(() => setCalibrationDone(true), 1500);
+    const timer = window.setTimeout(() => setCalibrationDone(true), 900);
     return () => {
       window.clearTimeout(timer);
       sequence?.pause();
     };
-  }, [suppressed, state.calibrationDone, setCalibrationDone]);
+  }, [suppressed, state.calibrationDone, setCalibrationDone, slot]);
 
-  if (suppressed) return null;
+  if (suppressed || !slot) return null;
 
-  return (
-    <div className="field-calibration" role="status" aria-live="polite">
-      <div className="field-calibration__row">
-        <span className="field-mono field-calibration__system">FIELD SYSTEM / HBK</span>
-        <span className="field-mono field-calibration__status">●</span>
-      </div>
-      <p className="field-calibration__message">INITIALISING OBSERVATION FIELD</p>
-      <div className="field-calibration__track" aria-hidden="true">
+  return createPortal(
+    <span className="field-calibration" role="status" aria-live="polite">
+      <span className="field-calibration__label">
+        <span className="field-calibration__label--long">CALIBRATING</span>
+        <span className="field-calibration__label--short">CAL</span>
+      </span>
+      <span className="field-calibration__track" aria-hidden="true">
         <span className="field-calibration__scan" ref={scanRef} />
-      </div>
+      </span>
       <button
         type="button"
         className="field-calibration__skip"
         onClick={() => setCalibrationDone(true)}
       >
-        SKIP SEQUENCE
+        SKIP
       </button>
-    </div>
+    </span>,
+    slot,
   );
 }

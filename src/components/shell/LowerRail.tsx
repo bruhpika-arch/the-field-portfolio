@@ -5,7 +5,8 @@ import { useField } from "@/components/field-provider";
 import { site } from "@/data/site";
 import { MotionToggle } from "./MotionToggle";
 
-/** Persistent status rail: section, station, progress, shortcuts, motion. */
+/** Quiet status rail: section, station, shortcuts and motion in one reserved
+ *  band. The arrival sequence mounts into its own slot, never over content. */
 export function LowerRail() {
   const { state } = useField();
 
@@ -15,6 +16,8 @@ export function LowerRail() {
   );
   const current = site.nav[sectionIndex] ?? site.nav[0];
   const station = state.activeStation?.replaceAll("-", " ").toUpperCase() ?? null;
+  const quiet = state.sceneMode === "quiet";
+  const stationValue = station ?? (quiet ? "QUIET FIELD" : "UNASSIGNED");
   const total = site.nav.length;
 
   return (
@@ -43,21 +46,30 @@ export function LowerRail() {
       </div>
 
       <div className="field-rail__cell">
-        <span className="field-mono field-rail__label">STATION</span>
-        <span
-          className={`field-rail__value${station ? " field-rail__value--signal" : ""}`}
-        >
-          {station ?? "UNASSIGNED"}
-        </span>
-        <div className="field-rail__ticks" aria-hidden="true">
-          {site.nav.map((item, index) => (
+        {state.calibrationDone && (
+          <span className="field-rail__station">
+            <span className="field-mono field-rail__label">STATION</span>
             <span
-              key={item.href}
-              className="field-rail__tick"
-              data-active={index === sectionIndex}
-            />
-          ))}
-        </div>
+              className={`field-rail__value${station ? " field-rail__value--signal" : ""}`}
+            >
+              {stationValue}
+            </span>
+            <span className="field-rail__ticks" aria-hidden="true">
+              {site.nav.map((item, index) => (
+                <span
+                  key={item.href}
+                  className="field-rail__tick"
+                  data-active={index === sectionIndex}
+                />
+              ))}
+            </span>
+          </span>
+        )}
+        <div
+          className="field-rail__calibration-slot"
+          id="field-calibration-slot"
+          aria-live="polite"
+        />
       </div>
 
       <div className="field-rail__cell">

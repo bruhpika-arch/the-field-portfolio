@@ -57,12 +57,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <FieldProvider>
           <SkipLink />
-          <CalibrationSequence />
-          <Reticle />
           <Header />
           <main id="main-content">{children}</main>
           <LowerRail />
           <NavigationIndex />
+          <CalibrationSequence />
+          <Reticle />
         </FieldProvider>
       </body>
     </html>
