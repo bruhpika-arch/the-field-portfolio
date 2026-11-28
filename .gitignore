@@ -1,0 +1,39 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# next / build artifacts
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# testing / caches
+coverage/
+.vitest/
+.eslintcache
+
+# environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# local data / temp datasets
+data/tmp/
+tmp/
+.cache/
+*.log
+
+# editor / OS
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# private source material (never publish raw CV)
+private/
