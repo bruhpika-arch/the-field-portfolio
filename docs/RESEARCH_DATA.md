@@ -1,0 +1,107 @@
+# RESEARCH DATA — sources and integrity notes
+
+This file is the audit trail for everything rendered by the research routes. No result, metric, dataset,
+query transcript or link in the interface is invented. Where a source does not supply a value, the UI
+renders an explicit **unavailable** state.
+
+## Source ledger
+
+| Station | Source | Used for |
+|---|---|---|
+| 01 EVIDENCE TRACE / ParaLLM-PyBaMM | `https://github.com/bruhpika/ParaLLM-PyBaMM` (README) | Workflow stages, CLI commands, role of the LLM, deterministic decision paths, caveats, licence |
+| 01 | `https://bruhpika.github.io/ParaLLM-PyBaMM/` | Project documentation / demo link |
+| 01 | Owner's CV | Benchmark figures and their evaluation caveat |
+| 02 KNOWLEDGE ENGINE / ChemE-LLM | `https://github.com/bruhpika/ChemEng_finetuning` (README) | Architecture stages, chunk counts, SFT/QLoRA/RAG stack, Phase 5 status, quickstart figure |
+| 02 | `https://huggingface.co/bruhpika/cheme-phi3-GGUF` | Published GGUF builds and sizes |
+| 02 | Owner's CV | 763 validated chunks figure |
+| 03 THERMAL FIELD / Battery thermal modelling | `https://github.com/bruhpika/Thermal_throttling_comparison` (README) | Material properties, numerical setup, heat load, cooling scenarios, throttle threshold and example console output |
+| 03 | Owner's CV | Related, ongoing battery-aging project (kept separate) |
+
+## 01 — ParaLLM-PyBaMM
+
+- Repository README names the system **PARALLM: "Provenance-grounded parameter assembly for PyBaMM"**.
+  The station display title is **ParaLLM-PyBaMM** and the subtitle is
+  "Evidence-grounded parameterisation for lithium-ion battery models".
+- Released prototype: **v0.1.0-beta.1**; **v0.2 in progress**. MIT licence.
+- The LLM is an **evidence interpreter and workflow orchestrator**, never an oracle for electrochemical
+  constants. All numeric decision paths are deterministic.
+- Documented workflow: ingestion (real BM25 retrieval over the full store, or probe-based oracle-located
+  path) → extraction with value, unit, verbatim quote, locator and stated experimental conditions →
+  candidate validation → V2.1 applicability/conflict assembly (auditable hand-set rubric, fired rules
+  recorded, no learned weights) → V2.2 nine-field dossier and human approval gate with approved-only
+  PyBaMM export (no gate file ⇒ empty export) → V2.3 CALIBRATE/FIX/MEASURE from recorded P2
+  sensitivity/FIM/Sobol artifacts → V2.4 synthetic end-to-end validation on deliberately mismatched data.
+- **V2.6 closed loop has NOT started** and is gated on V2.1–V2.4. It is labelled as not started.
+- Benchmark, reproduced verbatim in substance with its caveat:
+  "In a 37-item benchmark across six documents (three runs), the oracle-located LLM arm achieved 94.6%
+  value-extraction and 92.8% provenance accuracy; evaluation used supplied evidence windows rather than
+  end-to-end retrieval." Source: **CV / repository documentation**.
+- **No experimental validation is claimed.** An optimization result is never proof of identifiability;
+  synthetic recovery is never experimental validation.
+- No public example parameter name or unit was supplied. The evidence-network information panel marks
+  those fields **Unavailable** instead of showing illustrative values.
+
+## 02 — ChemE-LLM
+
+- Repository README: enterprise-grade open-source assistant for chemical engineering simulation
+  environments, currently **DWSIM and MATLAB**. Documented status: **Phase 5 complete**. MIT licence.
+- Architecture: Data Ingestion (Track A PDFs/HTML, Track B media/video) → automated parsing and entity
+  extraction (Blackboard pattern, autonomous agents, key-cycler for API rate limits) → knowledge-base
+  synthesis (deduplication, schema validation, conflict resolution; structured JSON chunks) → SFT with
+  synthetic QA (~5,300 pairs), QLoRA fine-tuning of Phi-3-mini, ChromaDB with all-MiniLM-L6-v2 →
+  FastAPI backend and Next.js frontend.
+- README badge and CV: **763 validated chunks** (DWSIM 296, MATLAB 461+). Another part of the README
+  quickstart says **"774 Domain Chunks"**. Both figures are published in the UI and the discrepancy is
+  recorded here; **no resolution is invented**.
+- GGUF builds on Hugging Face: Q4_K_M 2.40 GB, Q5_K_M 2.76 GB, Q8_0 4.06 GB, F16 7.64 GB; usable with
+  Ollama.
+- No recorded query example was supplied. The knowledge engine renders a labelled placeholder rather
+  than a fabricated transcript.
+- This portfolio is a **static presentation**; it does not connect to a live LLM.
+
+## 03 — Battery thermal modelling
+
+- Repository README: NTGK (Newman–Tiedemann–Gu–Kim) multiscale thermal framework coupled with the
+  Explicit Finite Difference Method (EFDM); 1D transverse conduction through an **8 mm** pouch cell slab;
+  volumetric heat generation (ohmic + irreversible + entropic); convective boundary cooling.
+- Documented material properties:
+
+  | Material | Diffusivity (approx.) | Specific heat | Conductivity |
+  |---|---|---|---|
+  | Si-C | 2.38 × 10⁻⁶ m²/s | 900 J/(kg·K) | 4.5 W/(m·K) |
+  | Graphite | 3.24 × 10⁻⁶ m²/s | 700 J/(kg·K) | 5.0 W/(m·K) |
+
+- Numerical setup: N = 20 nodes, dz = 0.4211 mm, dt = 0.001892 s, Fo = 0.4 (≤ 0.5 stability); timestep
+  set by the faster-diffusing material.
+- Heat load: 100 W fast charge, I = 10 A (4C–5C on 2500 mAh/cell × 2), R_int ≈ 0.05 Ω, q_ohm = 5 W,
+  ~7 W total thermal load, q_nominal = 100,000 W/m³.
+- Cooling: h = 2.5 W/(m²·K) natural convection in a sealed chassis; h ≥ 6.0 W/(m²·K) forced airflow /
+  vapour chamber. Throttle threshold **45 °C**.
+- **Repository-documented example console output (not experimental data):**
+  Si-C at h = 2.5 W/(m²·K): throttle ON at t = 72.34 s, T_core = 45.01 °C. Graphite at h = 2.5
+  W/(m²·K): throttle ON at t = 58.12 s, T_core = 45.03 °C.
+- The README contains only a placeholder DOI (a Zenodo identifier with `XXXXX` in place of the real
+  number). It is **omitted** entirely rather than presented as a citation.
+- The CV also describes an ongoing related project, "Battery Aging Simulation: Si-C vs Graphite Anodes
+  (PyBaMM)" (Jul 2026–present), using DFN, SEI ageing, an explicit finite-difference thermal solver and
+  BMS Schmitt-trigger feedback. It is a **separate** project and is not conflated with this repository.
+
+### Chart provenance
+
+Only two categories of values are plotted, each with provenance displayed beside the chart and in an
+accompanying data table:
+
+1. Documented material properties (`src/data/thermal.ts`: diffusivity, specific heat, conductivity).
+2. Documented example console output (throttle onset times at h = 2.5 W/(m²·K)).
+
+No temperature-versus-time series, spatial temperature field, or forced-cooling onset time was supplied.
+Those views render `DataUnavailable` with an explanation instead of a decorative or extrapolated curve.
+
+## Integrity rules applied
+
+- Every nonzero numeric value rendered in a chart has a committed source in the data files above.
+- Text in the DOM (reading panel, instrument, data tables) carries all critical facts; the 3D canvas is
+  atmosphere, never the sole carrier of information.
+- Unsupported fields are labelled "Unavailable" or "not supplied"; no plausible substitutes are used.
+- Model output from a repository example is never described as measurement or experimental validation.
+- Tab changes in the inspector never move the camera; the scene settles in inspector mode.
