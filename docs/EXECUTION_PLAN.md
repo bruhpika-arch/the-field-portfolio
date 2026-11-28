@@ -80,6 +80,6 @@ the report records rerun results.
 
 Final `npm run check`, inspect the staged diff for secrets before committing, keep commits meaningful,
 and hand off with a short report of known limitations (including the flattened-delegation constraint).
-Ship the sanitized print-ready web CV at `/profile`; no PDF is produced.
+Ship the sanitized print-ready web CV at `/profile`; later generate a sanitized PDF from that print view once the CV source is supplied (raw LaTeX stays outside the repo).
 
 **Gate:** clean check run, secret-free diff, complete QA report, and documented limitations.

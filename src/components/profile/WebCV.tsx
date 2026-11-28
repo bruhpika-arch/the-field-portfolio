@@ -9,7 +9,16 @@ export function WebCV() {
         <h2 className="field-cv-print__title" id="field-cv-title">
           WEB CV / PRINT VIEW
         </h2>
-        <PrintControl />
+        <div className="field-cv-actions">
+          <a
+            className="field-cv-download"
+            href="/cv/harshith-bhardwaz-kenkari-cv.pdf"
+            download="Harshith-Bhardwaz-Kenkari-CV.pdf"
+          >
+            Download PDF
+          </a>
+          <PrintControl />
+        </div>
       </div>
 
       <div className="field-cv-print__doc">

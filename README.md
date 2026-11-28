@@ -119,10 +119,14 @@ See [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for shared interfaces and path owne
 | `/research/parallm-pybamm` | ParaLLM-PyBaMM spatial inspector |
 | `/research/cheme-llm` | ChemE-LLM spatial inspector |
 | `/research/battery-thermal` | Battery thermal modelling inspector |
-| `/profile` | Operator record and print-ready web CV |
+| `/profile` | Operator record, print-ready web CV and downloadable PDF CV |
 | `/contact` | Open channel / signal archive |
 
 All routes work when loaded directly.
+
+A sanitized PDF CV is available at `/cv/harshith-bhardwaz-kenkari-cv.pdf`, linked from `/profile`. It is
+generated from the print stylesheet, not from the raw LaTeX source, and contains no private identifiers.
+The source file is intentionally not committed.
 
 ## Research content and scientific integrity
 

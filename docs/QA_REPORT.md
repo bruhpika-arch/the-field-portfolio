@@ -69,3 +69,11 @@ None.
 | m4 / m5 — optional performance items | Deferred; tab panels are hidden (not removed) to preserve focus behaviour, and the demand ticker keeps ambient motion intentional | Tracked as follow-ups, not launch blockers |
 
 Re-ran `npm run check` after remediation: typecheck, ESLint, 9/9 tests and production build all pass; 13 routes generated; browser console clean.
+
+## Post-delivery CV artifact (owner-supplied source)
+
+The owner supplied the LaTeX CV source after the initial delivery. It was **not** committed. A sanitized
+one-page PDF was generated from the `/profile` print view with headless Chromium and committed at
+`public/cv/harshith-bhardwaz-kenkari-cv.pdf`. Verified: HTTP 200, valid PDF, extracted text contains the
+expected education/experience/contact content and **no** roll number, phone number, student email or
+"WEB CV / PRINT VIEW" label. A download link was added to the visible web CV and hidden in print.

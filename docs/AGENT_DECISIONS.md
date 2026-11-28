@@ -79,5 +79,9 @@ re-checked during integration and QA secret scanning.
 
 ## 6. CV / profile delivery format `[Manager]`
 
-The CV has no PDF and no LaTeX toolchain exists. Ship a **sanitized, print-ready web CV on `/profile`**
-using the interface engineer's print stylesheet; do not generate or promise a PDF artifact.
+No LaTeX toolchain exists and no PDF was originally supplied. Ship a **sanitized, print-ready web CV on
+`/profile`** using the interface engineer's print stylesheet. After the owner supplied the LaTeX CV
+source, a sanitized PDF was generated from that print view with headless Chromium and committed at
+`public/cv/harshith-bhardwaz-kenkari-cv.pdf`. The raw LaTeX source (which contains private identifiers)
+is deliberately kept outside the repository; the PDF's extracted text was scanned and contains no roll
+number, phone number or student email.

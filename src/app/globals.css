@@ -1272,6 +1272,32 @@ canvas {
   text-transform: uppercase;
 }
 
+.field-cv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.field-cv-download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--glacier);
+  color: var(--glacier);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.field-cv-download:hover {
+  background: var(--glacier);
+  color: var(--void);
+}
+
 .field-print-trigger {
   min-height: 44px;
   padding: 0 1rem;
@@ -1697,6 +1723,10 @@ canvas {
     margin: 0 !important;
     padding: 0 !important;
     border: 0 !important;
+  }
+
+  .field-cv-print__head {
+    display: none !important;
   }
 
   .field-cv-print__doc {
