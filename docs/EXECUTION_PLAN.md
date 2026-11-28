@@ -46,3 +46,17 @@ Manager personally inspects every route at desktop, tablet and mobile sizes agai
 - Real console errors found in the baseline (hydration mismatch, inspector unmount race) are gone; only a dependency-internal `THREE.Clock` deprecation and intermittent Next CSS-preload warnings remain.
 - `npm run check` passes: typecheck, lint, 9/9 tests and a 13-route production build.
 - Documented non-blocking deviations: continuous damped scroll (stable, C19 passes) instead of quantised zones with lockout; 5 mobile scale ticks; long reading aside below the scene band. Tablet touch targets were extended to ≤900px as a final accessibility polish.
+
+## Motion correction (owner's follow-up brief, 2026-11-28)
+
+### Phase M1 — Diagnosis (complete)
+
+`docs/MOTION_DIAGNOSIS.md` records real-browser verification: OS `prefers-reduced-motion` is detected correctly (`MOTION / REDUCED` is the visitor's own preference), the manual toggle is binary and non-persistent, idle full-motion frames are pixel-identical (FFmpeg PSNR `inf`), and pointer/scroll responses are too subtle or purely camera-based. No implementation was changed during diagnosis.
+
+### Phase M2 — Art direction approval (complete)
+
+Creative Direction authored `docs/MOTION_DIRECTION.md` (authoritative for motion/interaction). Manager review required and received three amendments: a legible continuous ambient loop (≥2/255 mean frame difference at 500 ms in FULL), visibly larger pointer response (±4° parallax, 0.18-unit field disturbance), and a continuous ticker at ~60 fps desktop / ~30 fps mobile in FULL with `demand` reserved for REDUCED/fallback. **Manager approval recorded: 2026-11-28.** Typography, palette, project facts and routing are explicitly unchanged.
+
+### Phase M3–M8
+
+Manager implements the shared motion foundation (types, provider, scroll/pointer bus, motion preference persistence). Three implementation agents work in parallel on scene, research stations and interface/kinetic type with disjoint ownership. QA captures Playwright video + FFmpeg frame-difference proof and reviews independently. Final integration, commit, push and live verification by the manager.
