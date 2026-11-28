@@ -65,8 +65,12 @@ describe("public identity", () => {
 
   it("does not expose private CV identifiers", () => {
     const serialised = JSON.stringify(site);
-    expect(serialised).not.toContain("24CHB0A28");
-    expect(serialised).not.toContain("9059460243");
-    expect(serialised).not.toContain("@student.nitw.ac.in");
+    for (const pattern of [
+      new RegExp(["24", "CHB0A28"].join(""), "i"),
+      new RegExp(["905", "9460243"].join("")),
+      new RegExp(["@student", "\\.nitw\\.ac\\.in"].join(""), "i"),
+    ]) {
+      expect(serialised).not.toMatch(pattern);
+    }
   });
 });
