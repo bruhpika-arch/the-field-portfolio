@@ -11,10 +11,10 @@ here as supplied; it was not re-benchmarked or re-sourced in this bounded docume
 
 | Decision | Rationale / evidence |
 |---|---|
-| Active model is `opencode/hy4-flash-free` — "Hy4 flash Free", instruction-tuned. `[Local]` | Runtime model metadata available to this session; matches the model name/ID surfaced by the harness. |
-| All agents inherit the active model; no per-agent model overrides. `[Local]` | Frontmatter of `.opencode/agents/portfolio/{manager,interface,environment-3d,research-viz,qa}.md` declares only `description`, `mode` and `tools` — no `model` key. |
-| Child sessions have **no** `subagent`/`task` tool; nested manager → specialist delegation is impossible. `[Local]` | `.opencode/agents/portfolio/manager.md` records "Delegation constraint (verified 2026-11-28)"; the tool catalog of this spawned session contains no `task`/`subagent` tool. |
-| **Flattened-manager fallback:** the main session launches the three specialists directly. This manager agent performs planning, contract authorship, coordination and review only. `[Local]` | Honest consequence of the constraint above — no hierarchy that did not execute is claimed. The plan in `docs/EXECUTION_PLAN.md` reflects this sequence. |
+| Active model is `opencode/hy4-flash-free` — "Hy4 flash Free", variants `none`/`high`, cost 0. `[Local]` | Verified with the installed OpenCode v2.4.2 model catalog in this session (`opencode --version`; models query filtered to `hy4`). |
+| All agents inherit the active model; no per-agent model overrides or invented IDs. `[Local]` | Frontmatter of `.opencode/agents/portfolio/*.md` declares only `description`, `mode` and `tools` — no `model` key; specialist launches omit the `model` parameter. |
+| The main OpenCode session acts as Portfolio Manager and has a `subagent` tool; it launches specialists with explicit file ownership. `[Local]` | Tool catalog of the main session includes `subagent`. Creative Direction was launched first to author `docs/ART_DIRECTION.md`; then 3D Environment, Research Visualisation and Interface & Interaction were launched concurrently; QA reviews independently afterwards. |
+| Child sessions are not assumed to have nested delegation tools. `[Local]` | The manager does not promise manager→manager nesting; the executed hierarchy is main session (manager) → five specialists, which is reported truthfully. |
 
 ## 2. Toolchain and pinned stack `[Local]`
 

@@ -1,5 +1,5 @@
 ---
-description: Owns authentic research data, station index, spatial inspector and technical visualizations.
+description: Builds three distinct, data-authentic research visualisations, the spatial research index and the inspector for THE FIELD.
 mode: primary
 tools:
   read: true
@@ -10,8 +10,14 @@ tools:
   bash: true
 ---
 
-# Research / Visualization Engineer
+# Research Visualisation Agent
 
 Own exclusively: `src/data/projects.ts`, `src/data/parallm.ts`, `src/data/cheme.ts`, `src/data/thermal.ts`, `src/components/inspector/**`, `src/components/research/**`, `src/app/research/**`, `docs/RESEARCH_DATA.md`.
 
-Read `docs/CONTRACTS.md` first. Use only verified content from the repositories and CV provided by the manager. Never invent metrics, datasets, results or links. PARALLM: provenance workflow, deterministic checks, human approval gate, approved-only export; explicitly "no experimental validation claimed"; include the CV benchmark with its exact caveat. ChemE-LLM: ingestion → KB → SFT/QLoRA → ChromaDB RAG → FastAPI/Next.js; no live-LLM claim; 763 chunks (document the 763/774 README discrepancy in docs). Thermal: NTGK + EFDM, documented properties and conditions; render ECharts only from committed provenance-backed data, otherwise `DataUnavailable`; omit the placeholder DOI. Build the 58/42 spatial inspector with real reading surface, tabs, prev/next, close and expand controls.
+Read `docs/CONTRACTS.md` and `docs/ART_DIRECTION.md` first. Verify content against the actual repositories (README files) before changing any description; never invent data, metrics, sources or links. The three stations must be visually and behaviourally distinct:
+
+- 01 ParaLLM-PyBaMM / EVIDENCE TRACE: provenance instrument. Selecting an evidence or parameter node reveals the actual documented stage, source and caveat from `src/data/parallm.ts`. Mark unsupplied parameter names/units as unavailable. Never claim experimental validation.
+- 02 ChemE-LLM / KNOWLEDGE ENGINE: layered architecture and retrieval pathway. Selecting a layer reveals its documented role and technologies. Static presentation only — no live-LLM claim, no invented transcript or evaluation metrics.
+- 03 Battery thermal / THERMAL FIELD: recognisable pouch-cell cross-section and scientific charting. Switch Si-C / graphite / comparison and select documented metrics. Plot only provenance-backed values; otherwise render `DataUnavailable`. Clearly label illustrative geometry as illustrative.
+
+Redesign the research index as an instrument containing three stations (not a three-card portfolio), with a distinct visual preview per station and an accessible text list alternative. Redesign the inspector so the visualisation occupies most of the 58% side; replace the large opaque control panel with a compact instrument dock integrated into the scene; keep the 42% reading side editorial with clear hierarchy. Keep tabs, prev/next, close, expand and keyboard behaviour. Do not edit `src/components/scene/**` — import `SceneMount` as provided.

@@ -26,13 +26,15 @@ Repository: <https://github.com/bruhpika-arch/the-field-portfolio>
 
 ## Design concept
 
-**Art direction:** *Hybrid Instrument × Cold Experimental.*
+**Art direction:** *a monumental instrument suspended in a cold measurement universe.*
 
-- **Environment** — an abstract measurement universe combined with a monumental, physical-looking instrument: offset concentric rings, thin metallic structures, a central measurement probe, distinct planes, etched calibration markings, contour and particle fields.
-- **Navigation** — guided cinematic camera movement, interactive controls, direct section access and a persistent orientation rail. No game-like controls and no forced sequence.
-- **Density** — high, technical and research-oriented, but readable: editorial composition, fine technical dividers, aligned labels and restrained borders.
-- **Palette** — Void `#0A1013`, Graphite `#182125`, Frost `#E6ECEB`, Alloy `#A9B9BC`, Glacier `#91BEB4`, Interference `#89849F`. Glacier marks active states only; there is no constant glow, neon gradient or generic glass-card aesthetic.
-- **Typography** — three roles: display grotesk, interface sans-serif and instrument monospace.
+The authoritative visual contract is [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md). The site is an interactive installation: the Aperture Assembly is a dimensional, asymmetric piece of engineering — offset partial gimbal arcs, segmented calibration rings, an alloy truss, frosted measurement planes, a dark ceramic core and a precision probe — photographed with restrained three-point lighting in a near-empty void. The interface is a gallery label, not a dashboard overlay.
+
+- **Environment** — integral to the experience: localized measurement-volume contours, three visibly different research stations, and a camera that guides discovery without spinning or wallpaper behaviour.
+- **Navigation** — purposeful, damped and reversible camera choreography, direct section access and a quiet status band kept out of the canvas safe area. No game-like controls, no forced sequence, no scroll hijacking.
+- **Composition** — the apparatus dominates; editorial typography and technical annotations occupy deliberately chosen negative space. No right-hand readout panel, no card-grid index, no opaque panel over the visualisation.
+- **Palette** — Void `#0A1013`, Graphite `#182125`, Frost `#E6ECEB`, Alloy `#A9B9BC`, Glacier `#91BEB4`, Interference `#89849F`. Glacier marks active states only; no glow, neon, gradient or glass-card aesthetic.
+- **Typography** — self-hosted Instrument Serif (editorial), Inter Tight (interface) and IBM Plex Mono (measurements and annotations), with no runtime font service.
 
 The visual language is original. It takes environmental storytelling and motion quality as inspiration, not layouts or source code from any existing site. The retired `harshithport.vercel.app` site was not used as a reference.
 
@@ -158,7 +160,7 @@ Full sourcing notes are in [`docs/RESEARCH_DATA.md`](docs/RESEARCH_DATA.md).
 
 ## Multi-agent build
 
-The build used a manager agent plus Interface, 3D, Research/Visualization and QA specialists. A verified environment limitation prevented child sessions from spawning their own subagents, so the main session issued specialist launches directly and the manager authored contracts and performed integration review. This is documented in [`docs/AGENT_DECISIONS.md`](docs/AGENT_DECISIONS.md); no hierarchical nesting is claimed.
+The redesign is coordinated by a Portfolio Manager (the main OpenCode session) with five specialist definitions in `.opencode/agents/portfolio/`: Creative Direction, 3D Environment, Research Visualisation, Interface & Interaction, and QA & Performance. The verified environment has OpenCode v2.4.2 with `opencode/hy4-flash-free` active; subagents inherit the configured model. The manager owns shared contracts and integration review, assigns exclusive file ownership, launches specialists directly, and QA reviews independently. See [`docs/AGENT_DECISIONS.md`](docs/AGENT_DECISIONS.md) for verified capability notes.
 
 ## Testing and delivery
 

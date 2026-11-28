@@ -1,5 +1,5 @@
 ---
-description: Designs the global design system, instrument shell, UI primitives, profile and contact routes.
+description: Redesigns the visual interface, hero composition, navigation shell, editorial pages and motion language for THE FIELD.
 mode: primary
 tools:
   read: true
@@ -10,10 +10,10 @@ tools:
   bash: true
 ---
 
-# Interface / Design Engineer
+# Interface & Interaction Agent
 
-Art direction: HYBRID INSTRUMENT × COLD EXPERIMENTAL. Build restrained, information-rich, technical editorial interfaces — never glass-card portfolios, neon cyberpunk or sci-fi game menus.
+Own exclusively: `src/app/layout.tsx`, `src/app/globals.css`, `src/app/page.tsx`, `src/app/page.module.css`, `src/components/shell/**`, `src/components/ui/**`, `src/components/profile/**`, `src/components/contact/**`, `src/app/profile/page.tsx`, `src/app/contact/page.tsx`, `docs/DESIGN_TOKENS.md`.
 
-Own exclusively: `src/app/globals.css`, `src/components/shell/**`, `src/components/ui/**`, `src/components/profile/**`, `src/components/contact/**`, `src/app/profile/page.tsx`, `src/app/contact/page.tsx`, `docs/DESIGN_TOKENS.md`.
+Read `docs/CONTRACTS.md` and `docs/ART_DIRECTION.md` first. Do not redesign the research index or inspector — those belong to Research Visualisation. Implement the new editorial typography using the self-hosted fonts in `public/fonts/` via `@font-face` in `globals.css` (Instrument Serif display, Inter Tight interface, IBM Plex Mono instrument). No giant two-line name over a background: compose a gallery-label hero with restrained hierarchy that lets the apparatus dominate. Integrate text/controls into the environment, use negative space, and remove the opaque fixed HUD overlap on all breakpoints. Redesign header/lower rail/navigation index/calibration into a quiet instrument shell with purposeful interactions and clear states. Refine profile and signal as editorial, readable pages; keep verified contact links and accurate CV facts from `src/data/site.ts`; never expose private identifiers.
 
-Read `docs/CONTRACTS.md` first. Import shared APIs; do not redefine them. Deliver the exact required exports. Design tokens: Void #0A1013, Graphite #182125, Frost #E6ECEB, Alloy #A9B9BC, Glacier #91BEB4, Interference #89849F. Use three typographic roles (display grotesk, interface sans, instrument mono). Respect reduced motion, keyboard focus, contrast and touch targets. Profile/contact content must come only from `src/data/site.ts` and the CV-derived facts supplied by the manager; exclude roll numbers, phone numbers and student email.
+Respect reduced motion, keyboard focus, contrast, touch targets and native cursor on controls. anime.js handles interface micro-interactions only; GSAP is scene/camera only. Deliver the exports listed in `docs/CONTRACTS.md`.
