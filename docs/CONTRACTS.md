@@ -22,6 +22,10 @@ Do not edit files outside your assigned ownership table.
 - `@/lib/scene-config` — `sceneConfig` with `particles`, `dpr`, `camera`, `contourLines`, `reducedMotionDuration`.
 - `@/data/site` — `site` (identity, nav, verified links, env-overridable email).
 - `@/components/section-sync` — `<SectionSync section="…" projectSlug={…} />`; every route renders it so the global instrument layer knows where it is.
+- `@/components/scroll-probe` — `<ScrollProbe />`; mounted on `/` to map page scroll to `state.scrollProgress` (clamped 0–1, reversible) for guided camera movement.
+- `FieldState.scrollProgress` is available for camera choreography; keep it damped and reversible.
+
+**Ownership exception:** `src/lib/webgl-detect.ts` is authored by the 3D engineer despite `src/lib/**` otherwise belonging to the manager.
 
 ## Required exports
 

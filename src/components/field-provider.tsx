@@ -4,7 +4,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -27,38 +26,63 @@ interface FieldContextValue {
   setInspectorOpen: (open: boolean) => void;
   setMotion: (motion: MotionSetting) => void;
   setCalibrationDone: (done: boolean) => void;
+  setScrollProgress: (progress: number) => void;
 }
 
 const FieldContext = createContext<FieldContextValue | null>(null);
 
-const initialState: FieldState = {
+type InternalState = Omit<FieldState, "media" | "motion" | "sceneMode">;
+
+const initialState: InternalState = {
   section: "field",
   activeStation: null,
   hovered: null,
   selected: null,
   inspectorOpen: false,
-  motion: "full",
-  media: "desktop",
   calibrationDone: false,
-  sceneMode: "field",
+  scrollProgress: 0,
 };
 
 export function FieldProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<FieldState>(initialState);
+  const [state, setState] = useState<InternalState>(initialState);
+  const [motionOverride, setMotionOverride] = useState<MotionSetting | null>(null);
   const media = useMediaMode();
   const prefersReduced = useReducedMotion();
 
-  useEffect(() => {
-    setState((prev) => ({
-      ...prev,
-      media,
-      motion: prefersReduced ? "reduced" : prev.motion,
-    }));
-  }, [media, prefersReduced]);
-
-  const update = useCallback((patch: Partial<FieldState>) => {
+  const update = useCallback((patch: Partial<InternalState>) => {
     setState((prev) => ({ ...prev, ...patch }));
   }, []);
+
+  const setSection = useCallback(
+    (section: Section) =>
+      update({ section, inspectorOpen: false, activeStation: null, selected: null }),
+    [update],
+  );
+  const setActiveStation = useCallback(
+    (activeStation: ProjectSlug | null) => update({ activeStation, selected: activeStation }),
+    [update],
+  );
+  const setHovered = useCallback(
+    (hovered: StationId | null) => update({ hovered }),
+    [update],
+  );
+  const setSelected = useCallback(
+    (selected: StationId | null) => update({ selected }),
+    [update],
+  );
+  const setInspectorOpen = useCallback(
+    (inspectorOpen: boolean) => update({ inspectorOpen }),
+    [update],
+  );
+  const setCalibrationDone = useCallback(
+    (calibrationDone: boolean) => update({ calibrationDone }),
+    [update],
+  );
+  const setScrollProgress = useCallback(
+    (scrollProgress: number) => update({ scrollProgress }),
+    [update],
+  );
+  const setMotion = useCallback((motion: MotionSetting) => setMotionOverride(motion), []);
 
   const value = useMemo<FieldContextValue>(() => {
     const sceneMode = state.inspectorOpen
@@ -69,17 +93,35 @@ export function FieldProvider({ children }: { children: ReactNode }) {
           ? "field"
           : "quiet";
     return {
-      state: { ...state, sceneMode },
-      setSection: (section) =>
-        update({ section, inspectorOpen: false, activeStation: null, selected: null }),
-      setActiveStation: (activeStation) => update({ activeStation, selected: activeStation }),
-      setHovered: (hovered) => update({ hovered }),
-      setSelected: (selected) => update({ selected }),
-      setInspectorOpen: (inspectorOpen) => update({ inspectorOpen }),
-      setMotion: (motion) => update({ motion }),
-      setCalibrationDone: (calibrationDone) => update({ calibrationDone }),
+      state: {
+        ...state,
+        media,
+        motion: motionOverride ?? (prefersReduced ? "reduced" : "full"),
+        sceneMode,
+      },
+      setSection,
+      setActiveStation,
+      setHovered,
+      setSelected,
+      setInspectorOpen,
+      setMotion,
+      setCalibrationDone,
+      setScrollProgress,
     };
-  }, [state, update]);
+  }, [
+    state,
+    media,
+    prefersReduced,
+    motionOverride,
+    setSection,
+    setActiveStation,
+    setHovered,
+    setSelected,
+    setInspectorOpen,
+    setMotion,
+    setCalibrationDone,
+    setScrollProgress,
+  ]);
 
   return <FieldContext.Provider value={value}>{children}</FieldContext.Provider>;
 }

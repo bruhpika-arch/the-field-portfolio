@@ -64,4 +64,5 @@ export interface FieldState {
   media: MediaMode;
   calibrationDone: boolean;
   sceneMode: SceneMode;
+  scrollProgress: number;
 }
