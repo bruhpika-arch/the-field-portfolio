@@ -1,0 +1,43 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
+import { hasWebGL } from "@/lib/webgl-detect";
+import SceneFallback from "./SceneFallback";
+import { SceneErrorBoundary } from "./SceneErrorBoundary";
+
+/** The canvas is client-only and lazy so the surrounding DOM always renders first. */
+const CanvasScene = dynamic(() => import("./CanvasScene"), {
+  ssr: false,
+  loading: () => <SceneFallback />,
+});
+
+export interface SceneMountProps {
+  className?: string;
+}
+
+/**
+ * The single scene entry point used by the rest of the application.
+ * The canvas is decorative; all critical information exists as DOM text.
+ */
+export default function SceneMount({ className }: SceneMountProps) {
+  const [supported, setSupported] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    // Deferred so the static fallback paints first and React can batch the swap.
+    const frame = requestAnimationFrame(() => setSupported(hasWebGL()));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  return (
+    <div
+      className={className}
+      style={{ position: "relative", width: "100%", height: "100%", minHeight: 240 }}
+      data-scene-mount="true"
+    >
+      <SceneErrorBoundary>
+        {supported ? <CanvasScene /> : <SceneFallback />}
+      </SceneErrorBoundary>
+    </div>
+  );
+}
