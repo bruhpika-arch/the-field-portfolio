@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { tokens } from "@/lib/tokens";
 import { useReducedMotion } from "@/hooks/useEnvironment";
 import type { ThermalBarDataset } from "@/data/thermal";
@@ -28,6 +28,25 @@ export interface ThermalChartProps {
  */
 export function ThermalChart({ dataset, labels, height = 210 }: ThermalChartProps) {
   const reducedMotion = useReducedMotion();
+
+  /**
+   * The chart is mounted only after the page has settled. ECharts manages its
+   * own DOM node, so mounting it during the initial commit could dispose it
+   * while React is still rendering (React 19 reports a synchronous root
+   * unmount). The data table below renders immediately as the text alternative.
+   */
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let secondFrame = 0;
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => setReady(true));
+    });
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      cancelAnimationFrame(secondFrame);
+    };
+  }, []);
+
   const rows = useMemo(
     () =>
       labels
@@ -93,13 +112,17 @@ export function ThermalChart({ dataset, labels, height = 210 }: ThermalChartProp
   return (
     <div className={styles.chartFrame}>
       <h4 className={styles.chartTitle}>{dataset.title}</h4>
-      <ReactECharts
-        option={option}
-        opts={{ renderer: "svg" }}
-        style={{ height: `${height}px`, width: "100%" }}
-        aria-label={`${dataset.title}. Values in ${dataset.unit}. See the accompanying table.`}
-        role="img"
-      />
+      {ready ? (
+        <ReactECharts
+          option={option}
+          opts={{ renderer: "svg" }}
+          style={{ height: `${height}px`, width: "100%" }}
+          aria-label={`${dataset.title}. Values in ${dataset.unit}. See the accompanying table.`}
+          role="img"
+        />
+      ) : (
+        <p className={styles.chartPending}>Preparing chart… see the documented values in the table below.</p>
+      )}
       <table className={styles.chartTable}>
         <caption>
           {dataset.title} — {dataset.unit}

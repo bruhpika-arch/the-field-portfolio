@@ -1,17 +1,48 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { evidenceEdges, evidenceNodes } from "@/data/parallm";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import {
+  evidenceEdges,
+  evidenceNodes,
+  parallmStatus,
+  type EvidenceNode,
+} from "@/data/parallm";
 import styles from "./research.module.css";
 
 /**
- * Selectable evidence workflow. Selecting a node highlights the connected
- * path and reveals only the detail that the documented sources actually
- * support; missing fields are marked unavailable rather than filled in.
+ * EVIDENCE TRACE — a provenance instrument.
+ *
+ * The planes, routed polylines and machined discs are illustrative geometry;
+ * every label, field and caveat comes from src/data/parallm.ts. Selecting a
+ * stage highlights only the documented edges touching it and reveals the
+ * supported detail, including explicit "Unavailable" fields.
  */
-export function EvidenceNetwork() {
+export interface EvidenceNetworkProps {
+  onStageChange?: (label: string) => void;
+}
+
+const nodeX = (index: number) => 96 + index * 142;
+const nodeY = 234;
+
+function edgePoints(from: string, to: string): string {
+  const fromIndex = evidenceNodes.findIndex((node) => node.id === from);
+  const toIndex = evidenceNodes.findIndex((node) => node.id === to);
+  const x1 = nodeX(fromIndex);
+  const x2 = nodeX(toIndex);
+  return toIndex > fromIndex
+    ? `${x1},${nodeY - 8} ${x1},${nodeY - 30} ${x2},${nodeY - 30} ${x2},${nodeY - 8}`
+    : `${x1},${nodeY + 8} ${x1},${nodeY + 36} ${x2},${nodeY + 36} ${x2},${nodeY + 8}`;
+}
+
+export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
   const [selectedId, setSelectedId] = useState(evidenceNodes[0].id);
   const selected = evidenceNodes.find((node) => node.id === selectedId) ?? evidenceNodes[0];
+  const selectedIndex = evidenceNodes.findIndex((node) => node.id === selectedId);
+  const documentIndex = selectedIndex % evidenceNodes.length;
+
+  useEffect(() => {
+    onStageChange?.(selected.stage);
+  }, [onStageChange, selected.stage]);
 
   const related = useMemo(() => {
     const nodes = new Set<string>([selectedId]);
@@ -25,61 +56,151 @@ export function EvidenceNetwork() {
     return { nodes, edges };
   }, [selectedId]);
 
-  const edgeBetween = (from: string, to: string) =>
-    evidenceEdges.find((edge) => edge.source === from && edge.target === to);
+  const select = (node: EvidenceNode) => setSelectedId(node.id);
+
+  const onNodeKeyDown = (event: KeyboardEvent<SVGGElement>, node: EvidenceNode) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      select(node);
+    }
+  };
 
   return (
-    <div className={styles.network}>
+    <div className={styles.viz}>
       <div className={styles.vizHeader}>
-        <span className={styles.vizKicker}>Evidence network / workflow</span>
-        <h3 className={styles.vizTitle}>ParaLLM-PyBaMM: documented evidence path</h3>
+        <span className={styles.vizKicker}>01 / Evidence trace — provenance graph</span>
+        <h3 className={styles.vizTitle}>Documented evidence path</h3>
         <p className={styles.vizNote}>
-          Select a stage to inspect its supported detail. The LLM interprets evidence and orchestrates the
-          workflow; numeric decisions are deterministic.
+          {parallmStatus.llmRole}. {parallmStatus.numericPaths}. {parallmStatus.release};{" "}
+          {parallmStatus.inProgress}.
         </p>
       </div>
 
-      <div className={styles.networkFlow} role="group" aria-label="Evidence workflow stages">
-        {evidenceNodes.map((node, index) => {
-          const isActive = node.id === selectedId;
-          const isRelated = related.nodes.has(node.id);
-          return (
-            <button
-              key={node.id}
-              type="button"
-              id={`evidence-node-${node.id}`}
-              className={`${styles.node} ${isActive ? styles.nodeActive : ""} ${isRelated && !isActive ? styles.nodeRelated : ""}`}
-              aria-pressed={isActive}
-              onClick={() => setSelectedId(node.id)}
-            >
-              <span className={styles.nodeIndex}>{String(index + 1).padStart(2, "0")}</span>
-              <span className={styles.nodeLabel}>{node.label}</span>
-            </button>
-          );
-        })}
+      <div className={styles.evidenceDiagram}>
+        <svg
+          className={styles.diagramSvg}
+          viewBox="0 0 760 292"
+          role="img"
+          aria-label="Schematic provenance graph: five fanned source-document planes feed five workflow stages through routed evidence paths. The selected path is highlighted."
+        >
+          <defs>
+            <marker id="evidence-arrow-alloy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path className={styles.arrowAlloy} d="M 0 1 L 9 5 L 0 9 z" />
+            </marker>
+            <marker id="evidence-arrow-frost" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path className={styles.arrowFrost} d="M 0 1 L 9 5 L 0 9 z" />
+            </marker>
+            <marker id="evidence-arrow-glacier" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path className={styles.arrowGlacier} d="M 0 1 L 9 5 L 0 9 z" />
+            </marker>
+          </defs>
+
+          {/* Five abstract source-document planes: ruled lines, no fake glyphs. */}
+          {evidenceNodes.map((node, index) => {
+            const x = 46 + index * 142;
+            const y = 34 + (index % 2) * 6;
+            const isDocument = index === documentIndex;
+            return (
+              <g
+                key={`plane-${node.id}`}
+                className={`${styles.plane} ${isDocument ? styles.planeActive : ""}`}
+                transform={isDocument ? "translate(-5 -6)" : undefined}
+                aria-hidden="true"
+              >
+                <path
+                  d={`M ${x} ${y} L ${x + 104} ${y - 12} L ${x + 104} ${y + 110} L ${x} ${y + 122} Z`}
+                />
+                {[0, 1, 2, 3, 4].map((line) => (
+                  <line
+                    key={line}
+                    x1={x + 13}
+                    y1={y + 18 + line * 18}
+                    x2={x + 91}
+                    y2={y + 8 + line * 18}
+                  />
+                ))}
+              </g>
+            );
+          })}
+
+          {/* Documented edges: upper route forward, lower route feedback. */}
+          {evidenceEdges.map((edge) => {
+            const active = related.edges.includes(edge);
+            const touches = edge.source === selectedId || edge.target === selectedId;
+            const marker = active
+              ? "evidence-arrow-glacier"
+              : touches
+                ? "evidence-arrow-frost"
+                : "evidence-arrow-alloy";
+            return (
+              <polyline
+                key={`${edge.source}-${edge.target}`}
+                className={`${styles.edgePath} ${active ? styles.edgePathActive : touches ? styles.edgePathRelated : ""}`}
+                points={edgePoints(edge.source, edge.target)}
+                markerEnd={`url(#${marker})`}
+                aria-hidden="true"
+              />
+            );
+          })}
+
+          {/* Stage discs — also operable from the real button row below. */}
+          {evidenceNodes.map((node, index) => {
+            const active = node.id === selectedId;
+            const relatedNode = related.nodes.has(node.id) && !active;
+            return (
+              <g
+                key={node.id}
+                className={`${styles.disc} ${active ? styles.discActive : ""} ${relatedNode ? styles.discRelated : ""}`}
+                role="button"
+                tabIndex={0}
+                aria-pressed={active}
+                aria-label={`${String(index + 1).padStart(2, "0")} ${node.label}. Show documented stage detail.`}
+                onClick={() => select(node)}
+                onKeyDown={(event) => onNodeKeyDown(event, node)}
+              >
+                <line x1={nodeX(index)} y1={122} x2={nodeX(index)} y2={nodeY - 15} aria-hidden="true" />
+                <circle cx={nodeX(index)} cy={nodeY} r={active ? 13 : 10} />
+                <circle className={styles.discInner} cx={nodeX(index)} cy={nodeY} r={active ? 4 : 3} />
+                <text x={nodeX(index)} y={nodeY + 28} textAnchor="middle">
+                  {String(index + 1).padStart(2, "0")}
+                </text>
+              </g>
+            );
+          })}
+
+          <text className={styles.warningMark} x={16} y={284}>
+            {parallmStatus.validation}
+          </text>
+        </svg>
       </div>
 
-      <div className={styles.networkPath} role="group" aria-label="Highlighted path">
-        {evidenceNodes.map((node, index) => {
-          const edge = index < evidenceNodes.length - 1 ? edgeBetween(node.id, evidenceNodes[index + 1].id) : undefined;
-          const edgeActive = Boolean(edge && related.edges.some((item) => item === edge));
-          return (
-            <span key={node.id} className={styles.networkPathItem}>
-              <span className={edgeActive ? styles.edgeActive : styles.edge}>{node.label}</span>
-              {edge ? (
-                <span className={edgeActive ? styles.edgeActive : styles.edge} aria-hidden="true">
-                  {" → "}
-                </span>
-              ) : null}
-            </span>
-          );
-        })}
+      <p className={styles.illustrativeNote}>
+        Schematic geometry: planes, stems and routed paths are illustrative; stage names, fields and
+        caveats are documented. No experimental validation is claimed.
+      </p>
+
+      <div className={styles.stageButtonRow} role="group" aria-label="Documented workflow stages">
+        {evidenceNodes.map((node, index) => (
+          <button
+            key={node.id}
+            type="button"
+            className={`${styles.stageButton} ${node.id === selectedId ? styles.stageButtonActive : ""}`}
+            aria-pressed={node.id === selectedId}
+            onClick={() => select(node)}
+          >
+            <span className={styles.monoIndex}>{String(index + 1).padStart(2, "0")}</span>
+            <span>{node.label}</span>
+          </button>
+        ))}
       </div>
 
-      <section className={styles.infoPanel} aria-live="polite" aria-labelledby="evidence-detail-title">
-        <span className={styles.badge}>{selected.stage}</span>
-        <h4 id="evidence-detail-title">{selected.label}</h4>
-        <p>{selected.detail}</p>
+      <section className={styles.evidenceDetail} aria-live="polite" aria-labelledby="evidence-detail-title">
+        <div className={styles.detailMain}>
+          <span className={styles.badge}>{selected.stage}</span>
+          <h4 id="evidence-detail-title">{selected.label}</h4>
+          <p>{selected.detail}</p>
+          {selected.caveat ? <p className={styles.caveat}>{selected.caveat}</p> : null}
+        </div>
         <dl className={styles.fieldList}>
           {selected.fields.map((field) => (
             <div className={styles.fieldRow} key={field.label}>
@@ -93,7 +214,6 @@ export function EvidenceNetwork() {
             </div>
           ))}
         </dl>
-        {selected.caveat ? <p className={styles.caveat}>{selected.caveat}</p> : null}
       </section>
     </div>
   );

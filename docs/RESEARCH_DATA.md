@@ -97,6 +97,28 @@ accompanying data table:
 No temperature-versus-time series, spatial temperature field, or forced-cooling onset time was supplied.
 Those views render `DataUnavailable` with an explanation instead of a decorative or extrapolated curve.
 
+## Visual systems (redesign)
+
+The three routes use three different DOM/SVG instruments, not three skins of one diagram. Their
+geometry is explicitly labelled illustrative; no geometric spacing, layer thickness or contour
+position is presented as a measured result.
+
+| Station | Instrument | Geometry (illustrative) | Selection behaviour |
+|---|---|---|---|
+| 01 ParaLLM-PyBaMM | `EvidenceNetwork` | Five fanned ruled document planes, routed provenance polylines, five machined stage discs | Select a stage (disc or real button): its document comes forward, touching edges turn Glacier, and the DOM panel shows the documented stage, fields and caveat. Parameter name/unit remain `Unavailable`. |
+| 02 ChemE-LLM | `KnowledgeEngine` | Four separated oblique strata in Graphite→Alloy tonal steps, faceted polyhedral core, branching retrieval paths from a query node | Select a layer: one retrieval path turns Glacier and the DOM panel shows its purpose, technologies, evidence and caveat. Status is `Phase 5 complete`; no query transcript or live inference is shown. |
+| 03 Battery thermal | `ThermalEnvironment` | Pouch-cell side elevation with material strata, 20 node marks, confined isotherm schematic, 8 mm dimension, convection arrows and a 45 °C throttle marker | Si-C / graphite / comparison switch and documented-metric selection; only committed property and console-output datasets are plotted (ECharts + table). Temperature-time, spatial-field and forced-onset views render `DataUnavailable`. |
+
+The research index (`ResearchIndex`) is one measurement stage: three spatially separated apparatus
+previews (left/near, centre/raised, right/receded) share one horizontal rail. Hover/focus changes the
+active station and is mirrored by `aria-current`; a semantic text list is the complete alternative.
+All preview geometry is labelled schematic.
+
+The inspector (`SpatialInspector`) keeps the 58/42 desktop split, stacks on small screens, and uses a
+44 px low-alpha dock (station id + current stage + expand) instead of an opaque control panel. Only
+the active tab panel is mounted. The ECharts component is mounted after the page settles (`ThermalChart`),
+so no chart root is disposed during a React render.
+
 ## Integrity rules applied
 
 - Every nonzero numeric value rendered in a chart has a committed source in the data files above.

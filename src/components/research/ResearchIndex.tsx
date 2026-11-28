@@ -1,97 +1,147 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { SceneMount } from "@/components/scene";
 import { useField } from "@/components/field-provider";
 import { projects } from "@/data/projects";
+import type { ProjectSlug } from "@/types";
+import { StationPreview, type PreviewVariant } from "./StationPreview";
 import styles from "./research.module.css";
 
+const variants: PreviewVariant[] = ["evidence", "knowledge", "thermal"];
+const railTicks = ["0.00", "0.25", "0.50", "0.75", "1.00"];
+
 /**
- * Wide station index. The DOM apparatus layer carries every critical fact so
- * that nothing exists only inside the 3D canvas; the list below is the
- * conventional, keyboard-first alternative.
+ * One measurement stage with three spatially separated apparatuses, not a card
+ * grid. Hover or focus changes the active station; the text list below is the
+ * complete keyboard/screen-reader equivalent and mirrors the same selection.
  */
 export function ResearchIndex() {
-  const { state, setHovered, setActiveStation } = useField();
+  const { setHovered, setActiveStation, setInspectorOpen } = useField();
+  const [active, setActive] = useState<ProjectSlug>(projects[0].slug);
+
+  const activate = (slug: ProjectSlug) => {
+    setActive(slug);
+    setHovered(slug);
+    setActiveStation(slug);
+  };
 
   return (
     <section className={styles.index} aria-label="Research station index">
       <SceneMount className={styles.indexScene} />
-      <div className={styles.indexContent}>
-        <header className={styles.indexHeading}>
-          <span className={styles.vizKicker}>Research / three stations</span>
-          <h1>THE FIELD — research instrument</h1>
+      <div className={styles.indexBody}>
+        <header className={styles.indexMasthead}>
+          <span className={styles.vizKicker}>Research / instrument 03 / three stations</span>
+          <h1>Research instrument</h1>
           <p>
-            Three documented apparatuses: an evidence trace for battery parameterisation, a knowledge
-            engine for chemical engineering, and a thermal field comparison. Select an apparatus to open
-            its inspector, or use the research list below.
+            Three documented apparatuses occupy one measurement stage: an evidence trace left and near,
+            a knowledge engine raised at centre, and a thermal field right and receded. Select a station
+            to open its inspector, or use the station index beneath the stage.
           </p>
         </header>
 
-        <div className={styles.apparatusGrid} role="group" aria-label="Apparatuses">
-          {projects.map((project) => {
-            const highlighted = state.hovered === project.slug || state.selected === project.slug;
-            return (
-              <Link
-                key={project.slug}
-                href={`/research/${project.slug}`}
-                className={`${styles.apparatus} ${highlighted ? styles.apparatusHovered : ""}`}
-                onMouseEnter={() => setHovered(project.slug)}
-                onMouseLeave={() => setHovered(null)}
-                onFocus={() => setHovered(project.slug)}
-                onBlur={() => setHovered(null)}
-                onClick={() => {
-                  setActiveStation(project.slug);
-                  setHovered(null);
-                }}
-                aria-label={`${project.index} ${project.station}: ${project.title}. Open inspector.`}
-              >
-                <span className={styles.apparatusIndex}>
-                  {project.index} / {project.station}
-                </span>
-                <h2 className={styles.apparatusTitle}>{project.title}</h2>
-                <p className={styles.apparatusSubtitle}>{project.subtitle}</p>
-                <p className={styles.apparatusAnnotation}>
-                  <span className={highlighted ? styles.apparatusAnnotationVisible : undefined}>
-                    {project.summary}
+        <div className={styles.instrumentStage} role="group" aria-label="Three spatial research stations">
+          <div className={styles.railTop} aria-hidden="true">
+            <span>Station rail / 01—03</span>
+            <span>Illustrative previews</span>
+          </div>
+
+          <div className={styles.stationField}>
+            {projects.map((project, index) => {
+              const isActive = active === project.slug;
+              return (
+                <Link
+                  key={project.slug}
+                  href={`/research/${project.slug}`}
+                  className={`${styles.station} ${isActive ? styles.stationActive : ""}`}
+                  data-variant={variants[index]}
+                  aria-current={isActive ? "true" : undefined}
+                  aria-label={`Station ${project.index}, ${project.station}. ${project.title}. ${project.subtitle} Open inspector.`}
+                  onMouseEnter={() => activate(project.slug)}
+                  onMouseLeave={() => setHovered(null)}
+                  onFocus={() => activate(project.slug)}
+                  onBlur={() => setHovered(null)}
+                  onClick={() => {
+                    setActive(project.slug);
+                    setActiveStation(project.slug);
+                    setInspectorOpen(true);
+                    setHovered(null);
+                  }}
+                >
+                  <span className={styles.stationPreview}>
+                    <StationPreview variant={variants[index]} />
+                    {(["tl", "tr", "bl", "br"] as const).map((corner) => (
+                      <span
+                        key={corner}
+                        className={styles.cornerMark}
+                        data-corner={corner}
+                        aria-hidden="true"
+                      />
+                    ))}
+                    <span className={styles.stationSchematic}>Schematic</span>
                   </span>
-                </p>
-              </Link>
-            );
-          })}
+                  <span className={styles.stationLeader} aria-hidden="true" />
+                  <span className={styles.stationLabel}>
+                    <span className={styles.stationNumber}>{project.index}</span>
+                    <span className={styles.stationCategory}>{project.station}</span>
+                    <span className={styles.stationTitle}>{project.title}</span>
+                    <span className={styles.stationDescription}>{project.subtitle}</span>
+                    <span className={styles.stationCta}>Inspect station {project.index} ↗</span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className={styles.stageRail} aria-hidden="true">
+            {railTicks.map((tick, index) => (
+              <span className={styles.railTick} key={tick}>
+                <span className={styles.railMark} data-active={index === projects.findIndex((p) => p.slug === active)} />
+                <span className={styles.railValue}>{tick}</span>
+              </span>
+            ))}
+          </div>
         </div>
 
-        <section aria-labelledby="research-list-title">
-          <h2 id="research-list-title" className={styles.vizTitle}>
-            Research list
-          </h2>
-          <p className={styles.vizNote}>
-            A conventional text view of the same three stations, provided as an accessible alternative to
-            the spatial scene.
-          </p>
-          <ul className={styles.researchList}>
+        <section className={styles.textIndex} aria-labelledby="research-list-title">
+          <div className={styles.textIndexHead}>
+            <h2 id="research-list-title">Station index</h2>
+            <p>A complete text view of the three stations, usable without the spatial stage.</p>
+          </div>
+          <ol className={styles.researchList}>
             {projects.map((project) => (
               <li key={project.slug} className={styles.researchListItem}>
                 <span className={styles.listMeta}>
                   {project.index} / {project.station}
                 </span>
                 <h3>
-                  <Link className={styles.link} href={`/research/${project.slug}`}>
+                  <Link
+                    className={`${styles.link} ${active === project.slug ? styles.linkActive : ""}`}
+                    href={`/research/${project.slug}`}
+                    aria-current={active === project.slug ? "true" : undefined}
+                    onFocus={() => activate(project.slug)}
+                    onClick={() => {
+                      setActive(project.slug);
+                      setActiveStation(project.slug);
+                      setInspectorOpen(true);
+                    }}
+                  >
                     {project.title}
                   </Link>
                 </h3>
                 <p>{project.subtitle}</p>
                 <p>{project.summary}</p>
-                <p>
+                <p className={styles.listTags}>
                   {project.tags.map((tag) => (
                     <span className={styles.tag} key={tag}>
-                      {tag}{" "}
+                      {tag}
                     </span>
                   ))}
                 </p>
               </li>
             ))}
-          </ul>
+          </ol>
         </section>
       </div>
     </section>

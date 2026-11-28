@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { SceneMount } from "@/components/scene";
 import { useField } from "@/components/field-provider";
 import {
@@ -29,9 +29,10 @@ const tabs: { id: TabId; label: string }[] = [
 ];
 
 /**
- * Split inspector: a settled 3D scene on the left (58%) and an independently
- * scrollable reading panel on the right (42%). Tab changes update reading
- * content only — the camera is never moved on a tab change.
+ * Split inspector: 58% instrument scene / 42% editorial reading side at
+ * desktop. The scene keeps its full area; a compact dock sits on its lower
+ * edge. Only the active tab panel is mounted, so no hidden chart tree is
+ * disposed during a render.
  */
 export function SpatialInspector({ project }: { project: Project }) {
   const { setInspectorOpen, setActiveStation, setSelected } = useField();
@@ -39,10 +40,34 @@ export function SpatialInspector({ project }: { project: Project }) {
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("overview");
   const [expanded, setExpanded] = useState(false);
+  const [stageLabel, setStageLabel] = useState(project.stages[0].label);
+
+  /**
+   * Project identity is derived state: reset the reading UI during render when
+   * the route changes to a different station, rather than in a cascading
+   * effect. React re-runs the render immediately with the reset values.
+   */
+  const [projectKey, setProjectKey] = useState(project.slug);
+  if (projectKey !== project.slug) {
+    setProjectKey(project.slug);
+    setTab("overview");
+    setExpanded(false);
+  }
 
   const position = projects.findIndex((item) => item.slug === project.slug);
   const previous = projects[(position - 1 + projects.length) % projects.length];
   const next = projects[(position + 1) % projects.length];
+
+  /** Context/field state is an external system: synchronise it off-render. */
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setInspectorOpen(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [project.slug, setInspectorOpen]);
 
   const close = () => {
     setInspectorOpen(false);
@@ -52,6 +77,7 @@ export function SpatialInspector({ project }: { project: Project }) {
 
   const navigate = (slug: (typeof projects)[number]["slug"]) => {
     setActiveStation(slug);
+    setInspectorOpen(true);
     setExpanded(false);
   };
 
@@ -72,11 +98,11 @@ export function SpatialInspector({ project }: { project: Project }) {
   const instrument = (() => {
     switch (project.visualizer) {
       case "evidence-network":
-        return <EvidenceNetwork />;
+        return <EvidenceNetwork onStageChange={setStageLabel} />;
       case "knowledge-engine":
-        return <KnowledgeEngine />;
+        return <KnowledgeEngine onStageChange={setStageLabel} />;
       case "thermal-field":
-        return <ThermalEnvironment />;
+        return <ThermalEnvironment onStageChange={setStageLabel} />;
     }
   })();
 
@@ -85,8 +111,7 @@ export function SpatialInspector({ project }: { project: Project }) {
       case "overview":
         return (
           <div className={styles.tabPanel}>
-            <h2>{project.station} — {project.title}</h2>
-            <p className={styles.prose}>{project.subtitle}</p>
+            <p className={styles.lede}>{project.subtitle}</p>
             {project.overview.map((paragraph) => (
               <p className={styles.prose} key={paragraph}>
                 {paragraph}
@@ -103,15 +128,14 @@ export function SpatialInspector({ project }: { project: Project }) {
               </ul>
             </section>
             <p className={styles.resultSource}>
-              The interactive instrument is mounted in the scene at left. Use “Expand visualization” for a
-              larger working view.
+              The instrument occupies the stage at left. Its dock carries the station identifier, the
+              current stage and an expand control.
             </p>
           </div>
         );
       case "method":
         return (
           <div className={styles.tabPanel}>
-            <h2>Method</h2>
             {project.methodology.map((paragraph) => (
               <p className={styles.prose} key={paragraph}>
                 {paragraph}
@@ -123,9 +147,7 @@ export function SpatialInspector({ project }: { project: Project }) {
                 <article className={styles.stageEntry} key={stage.id}>
                   <p className={styles.stageEntryLabel}>{stage.label}</p>
                   <p className={styles.prose}>{stage.purpose}</p>
-                  {stage.implementation ? (
-                    <p className={styles.prose}>{stage.implementation}</p>
-                  ) : null}
+                  {stage.implementation ? <p className={styles.prose}>{stage.implementation}</p> : null}
                   {stage.technologies ? (
                     <ul className={styles.tagList}>
                       {stage.technologies.map((technology) => (
@@ -135,12 +157,8 @@ export function SpatialInspector({ project }: { project: Project }) {
                       ))}
                     </ul>
                   ) : null}
-                  {stage.evidence ? (
-                    <p className={styles.resultSource}>Evidence: {stage.evidence}</p>
-                  ) : null}
-                  {stage.caveat ? (
-                    <p className={styles.stageEntryCaveat}>Caveat: {stage.caveat}</p>
-                  ) : null}
+                  {stage.evidence ? <p className={styles.resultSource}>Evidence: {stage.evidence}</p> : null}
+                  {stage.caveat ? <p className={styles.stageEntryCaveat}>Caveat: {stage.caveat}</p> : null}
                 </article>
               ))}
             </section>
@@ -159,7 +177,6 @@ export function SpatialInspector({ project }: { project: Project }) {
       case "evidence":
         return (
           <div className={styles.tabPanel}>
-            <h2>Evidence & provenance</h2>
             <p className={styles.resultSource}>Status: {project.dataProvenance.status}</p>
             <p className={styles.prose}>{project.dataProvenance.note}</p>
             {project.dataProvenance.sourceUrl ? (
@@ -169,13 +186,6 @@ export function SpatialInspector({ project }: { project: Project }) {
                 </a>
               </p>
             ) : null}
-            <button
-              type="button"
-              className={styles.focusButton}
-              onClick={() => setExpanded(true)}
-            >
-              Focus the visual instrument
-            </button>
             {project.slug === "battery-thermal" ? (
               <section aria-labelledby="evidence-conditions">
                 <h3 id="evidence-conditions">Plot integrity</h3>
@@ -184,12 +194,7 @@ export function SpatialInspector({ project }: { project: Project }) {
                   The following series were not supplied and are shown as unavailable in the instrument:
                 </p>
                 {unavailableThermalSeries.map((item) => (
-                  <DataUnavailable
-                    key={item.id}
-                    title={item.title}
-                    reason={item.reason}
-                    compact
-                  />
+                  <DataUnavailable key={item.id} title={item.title} reason={item.reason} compact />
                 ))}
               </section>
             ) : null}
@@ -200,7 +205,8 @@ export function SpatialInspector({ project }: { project: Project }) {
             ) : null}
             {project.slug === "parallm-pybamm" ? (
               <p className={styles.stageEntryCaveat}>
-                Benchmark evaluation used supplied evidence windows, not end-to-end retrieval.
+                Benchmark evaluation used supplied evidence windows, not end-to-end retrieval. No
+                experimental validation is claimed.
               </p>
             ) : null}
           </div>
@@ -208,34 +214,25 @@ export function SpatialInspector({ project }: { project: Project }) {
       case "results":
         return (
           <div className={styles.tabPanel}>
-            <h2>Results</h2>
             {project.results.map((result) => (
               <article className={styles.resultCard} key={result.statement}>
                 <p className={styles.prose}>{result.statement}</p>
                 <p className={styles.resultSource}>Source: {result.source}</p>
-                {result.caveat ? (
-                  <p className={styles.resultCaveat}>Caveat: {result.caveat}</p>
-                ) : null}
+                {result.caveat ? <p className={styles.resultCaveat}>Caveat: {result.caveat}</p> : null}
               </article>
             ))}
             <p className={styles.resultSource}>
-              Charts at left are drawn only from committed, provenance-bearing datasets.
+              Charts are drawn only from committed, provenance-bearing datasets.
             </p>
           </div>
         );
       case "artifacts":
         return (
           <div className={styles.tabPanel}>
-            <h2>Artifacts & links</h2>
             <ul className={styles.linkList}>
               {project.links.map((link) => (
                 <li key={link.href}>
-                  <a
-                    className={styles.link}
-                    href={link.href}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <a className={styles.link} href={link.href} target="_blank" rel="noreferrer">
                     {link.label} — {link.href}
                   </a>
                 </li>
@@ -300,40 +297,46 @@ export function SpatialInspector({ project }: { project: Project }) {
     <section className={styles.inspector} aria-label={`${project.title} inspector`}>
       <div className={styles.stage}>
         <SceneMount className={styles.scene} />
-        <div className={styles.stageBadge}>
-          <span className={styles.stageBadgeIndex}>
-            {project.index} / {project.station}
-          </span>
-          <span className={styles.stageBadgeTitle}>{project.title}</span>
+        <div className={styles.stageKicker} aria-hidden="true">
+          Instrument / {project.visualizer}
         </div>
+
         <div
-          className={`${styles.visualizer} ${expanded ? styles.visualizerExpanded : ""}`}
+          key={project.slug}
+          className={`${styles.instrument} ${expanded ? styles.instrumentExpanded : ""}`}
           role="group"
           aria-label="Interactive visual instrument"
         >
-          <div className={styles.visualizerTop}>
-            <span className={styles.visualizerKicker}>Instrument / {project.visualizer}</span>
-            <button
-              type="button"
-              className={styles.expandButton}
-              aria-pressed={expanded}
-              onClick={() => setExpanded((value) => !value)}
-            >
-              {expanded ? "Collapse visualization" : "Expand visualization"}
-            </button>
-          </div>
           {instrument}
+        </div>
+
+        <div className={styles.dock} role="group" aria-label="Instrument dock">
+          <span className={styles.dockId}>
+            {project.index} / {project.station}
+          </span>
+          <span className={styles.dockDivider} aria-hidden="true" />
+          <span className={styles.dockStage} title="Current documented stage">
+            {stageLabel}
+          </span>
+          <button
+            type="button"
+            className={styles.expandButton}
+            aria-pressed={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? "Collapse" : "Expand"}
+          </button>
         </div>
       </div>
 
       <aside className={styles.panel} aria-label="Reading panel">
         <header className={styles.panelHeader}>
-          <div>
+          <div className={styles.panelHeaderText}>
             <span className={styles.panelMeta}>
               Station {project.index} / {project.station}
             </span>
             <h1>{project.title}</h1>
-            <p>{project.subtitle}</p>
+            <p className={styles.summary}>{project.subtitle}</p>
           </div>
           <button type="button" className={styles.closeButton} onClick={close} aria-label="Close inspector">
             ×
@@ -360,18 +363,15 @@ export function SpatialInspector({ project }: { project: Project }) {
         </div>
 
         <div className={styles.panelScroll}>
-          {tabs.map((item) => (
-            <div
-              key={item.id}
-              id={`inspector-panel-${item.id}`}
-              role="tabpanel"
-              aria-labelledby={`inspector-tab-${item.id}`}
-              tabIndex={0}
-              hidden={tab !== item.id}
-            >
-              {renderPanel(item.id)}
-            </div>
-          ))}
+          <div
+            key={tab}
+            id={`inspector-panel-${tab}`}
+            role="tabpanel"
+            aria-labelledby={`inspector-tab-${tab}`}
+            tabIndex={0}
+          >
+            {renderPanel(tab)}
+          </div>
         </div>
 
         <footer className={styles.panelFooter}>
@@ -389,7 +389,7 @@ export function SpatialInspector({ project }: { project: Project }) {
               href="/research"
               onClick={() => setInspectorOpen(false)}
             >
-              Return to index
+              Index
             </Link>
             <Link
               className={styles.navButton}

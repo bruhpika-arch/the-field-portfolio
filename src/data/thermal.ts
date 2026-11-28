@@ -215,6 +215,25 @@ export const unavailableThermalSeries: UnavailableThermalSeries[] = [
 ];
 
 /**
+ * Documented values used as annotations on the illustrative cross-section.
+ * The drawing itself is schematic; none of these fields is a measured spatial
+ * temperature field or a fabricated contour value.
+ */
+export const thermalGeometryAnnotations = {
+  slab: "8 mm pouch cell slab",
+  nodes: "N = 20 nodes",
+  spacing: "dz = 0.4211 mm",
+  timestep: "dt = 0.001892 s",
+  fourier: "Fo = 0.4 (≤ 0.5 stability)",
+  heatLoad: "100 W fast charge · I = 10 A",
+  threshold: "45 °C throttle threshold",
+  convectionNatural: "h = 2.5 W/(m²·K)",
+  convectionForced: "h ≥ 6.0 W/(m²·K)",
+  illustrativeNote:
+    "Cross-section strata, node marks and contour lines are illustrative geometry. No spatial temperature-field data was supplied; no contour value is asserted.",
+} as const;
+
+/**
  * Related ongoing work — deliberately kept separate from this repository route.
  */
 export const relatedAgingProject = {

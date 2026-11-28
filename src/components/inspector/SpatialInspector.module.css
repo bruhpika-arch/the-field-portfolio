@@ -1,118 +1,133 @@
-/* Scoped layout for the inspector split: 58% scene / 42% reading panel. */
+/* Inspector: 58% instrument stage / 42% editorial reading side. The stage is
+   a layout boundary, not a panel over the scene; only a compact dock touches
+   the lower edge of the visualisation. */
 
 .inspector {
   display: grid;
   grid-template-columns: 58% 42%;
   min-height: 100svh;
   padding-top: var(--field-header-height);
+  padding-bottom: var(--field-rail-height);
   color: var(--frost);
   font-family: var(--font-interface);
   background: var(--void);
+  animation: inspector-in 260ms var(--field-ease) both;
+}
+
+@keyframes inspector-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .stage {
   position: relative;
+  min-width: 0;
   min-height: calc(100svh - var(--field-header-height) - var(--field-rail-height));
   overflow: hidden;
-  border-right: 1px solid var(--alloy);
+  border-right: 1px solid var(--field-line-strong);
 }
 
 .scene {
   position: absolute;
   inset: 0;
+  /* The canvas is atmosphere; the DOM instrument is the readable subject. */
+  opacity: 0.26;
 }
 
-.stageBadge {
+.stageKicker {
   position: absolute;
   top: var(--space-3);
   left: var(--space-3);
   z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  color: var(--frost);
-  background: color-mix(in srgb, var(--void) 80%, transparent);
-  border: 1px solid var(--alloy);
-  border-radius: 2px;
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   pointer-events: none;
 }
 
-.stageBadgeIndex {
-  font-family: var(--font-instrument);
-  font-size: 0.62rem;
-  letter-spacing: 0.16em;
-  color: var(--glacier);
-}
-
-.stageBadgeTitle {
-  font-family: var(--font-display);
-  font-size: 1.1rem;
-  font-weight: 500;
-}
-
-.visualizer {
+.instrument {
   position: absolute;
-  right: var(--space-3);
-  bottom: var(--space-3);
-  left: var(--space-3);
+  inset: 3.25rem var(--space-4) 5rem;
+  min-width: 0;
   z-index: 3;
-  max-height: 56%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-3);
-  background: color-mix(in srgb, var(--void) 88%, transparent);
-  border: 1px solid var(--alloy);
-  border-radius: 2px;
-  transition: max-height 180ms ease;
+  padding: 0 var(--space-1) var(--space-4);
+  scrollbar-width: thin;
+  transition: inset 240ms var(--field-ease);
 }
 
-.visualizerExpanded {
-  top: var(--space-3);
-  max-height: none;
+.instrumentExpanded {
+  inset: var(--space-2) var(--space-2) 4.25rem;
 }
 
-.visualizerTop {
+.dock {
+  position: absolute;
+  bottom: var(--space-3);
+  left: var(--space-3);
+  z-index: 4;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
-  margin-bottom: var(--space-3);
+  width: max-content;
+  max-width: 60%;
+  height: 44px;
+  padding: 0 var(--space-3);
+  background: color-mix(in srgb, var(--graphite) 70%, transparent);
+  border: 1px solid var(--field-line);
 }
 
-.visualizerKicker {
-  font-family: var(--font-instrument);
-  font-size: 0.62rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.dockId {
+  flex: 0 0 auto;
   color: var(--glacier);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dockDivider {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 18px;
+  background: var(--field-line-strong);
+}
+
+.dockStage {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--frost);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .expandButton,
 .closeButton,
-.navButton,
-.focusButton {
-  padding: 0.35rem 0.6rem;
+.navButton {
+  min-height: 32px;
+  padding: 0 var(--space-2);
   color: var(--frost);
   background: transparent;
-  border: 1px solid var(--alloy);
-  border-radius: 2px;
-  font-family: var(--font-interface);
-  font-size: 0.72rem;
+  border: 1px solid var(--field-line-strong);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
   cursor: pointer;
+  transition: border-color 160ms var(--field-ease), color 160ms var(--field-ease);
 }
+
+.expandButton { flex: 0 0 auto; }
 
 .expandButton:hover,
 .closeButton:hover,
-.navButton:hover,
-.focusButton:hover {
+.navButton:hover {
+  color: var(--glacier);
   border-color: var(--glacier);
-}
-
-.closeButton {
-  font-size: 1rem;
-  line-height: 1;
 }
 
 .panel {
@@ -120,102 +135,140 @@
   flex-direction: column;
   min-height: calc(100svh - var(--field-header-height) - var(--field-rail-height));
   max-height: calc(100svh - var(--field-header-height) - var(--field-rail-height));
-  background: var(--graphite);
+  background: var(--void);
 }
 
 .panelHeader {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--alloy);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-3);
+  border-bottom: 1px solid var(--field-line);
+}
+
+.panelHeaderText { min-width: 0; }
+
+.panelMeta {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--glacier);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .panelHeader h1 {
-  margin: 0 0 var(--space-1);
+  margin: 0 0 var(--space-2);
   font-family: var(--font-display);
-  font-size: 1.4rem;
-  font-weight: 500;
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
 }
 
-.panelHeader p {
+.summary {
   margin: 0;
   color: var(--alloy);
-  font-size: 0.8rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
 }
 
-.panelMeta {
-  font-family: var(--font-instrument);
-  font-size: 0.62rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--glacier);
+.closeButton {
+  flex: 0 0 40px;
+  min-width: 40px;
+  min-height: 40px;
+  font-size: 1rem;
+  line-height: 1;
 }
 
 .tabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3) 0;
-  border-bottom: 1px solid var(--alloy);
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--field-line);
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .tab {
-  padding: 0.45rem 0.6rem;
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0.55rem 0.5rem;
   color: var(--alloy);
-  background: transparent;
-  border: 1px solid transparent;
-  border-bottom: none;
-  border-radius: 2px 2px 0 0;
-  font-family: var(--font-interface);
-  font-size: 0.74rem;
-  cursor: pointer;
+  font-family: var(--font-instrument);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color 160ms var(--field-ease);
 }
 
-.tab:hover {
-  color: var(--frost);
+.tab::after {
+  content: "";
+  position: absolute;
+  right: 0.5rem;
+  bottom: -1px;
+  left: 0.5rem;
+  height: 1px;
+  background: var(--glacier);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 160ms var(--field-ease);
 }
 
-.tabActive {
-  color: var(--frost);
-  border-color: var(--alloy);
-  background: var(--void);
-}
+.tab:hover { color: var(--frost); }
+.tabActive { color: var(--glacier); }
+.tabActive::after { transform: scaleX(1); }
 
 .panelScroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  scrollbar-width: thin;
+}
+
+.panelScroll > div {
+  max-width: 62ch;
 }
 
 .tabPanel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
-.tabPanel h2 {
+.lede {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 500;
+  font-size: 1.375rem;
+  font-style: italic;
+  line-height: 1.25;
+  color: var(--frost);
 }
 
 .tabPanel h3 {
-  margin: 0 0 var(--space-1);
-  font-family: var(--font-display);
-  font-size: 0.9rem;
-  font-weight: 500;
+  margin: 0 0 var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--field-line);
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
 }
 
 .prose {
   margin: 0;
-  color: var(--alloy);
-  font-size: 0.82rem;
-  line-height: 1.65;
+  color: color-mix(in srgb, var(--frost) 82%, var(--graphite));
+  font-size: 0.9375rem;
+  line-height: 1.55;
 }
 
 .tagList {
@@ -228,13 +281,12 @@
 }
 
 .tag {
-  padding: 0.1rem 0.4rem;
-  border: 1px solid color-mix(in srgb, var(--alloy) 55%, transparent);
-  border-radius: 2px;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--field-line-strong);
   color: var(--alloy);
   font-family: var(--font-instrument);
-  font-size: 0.58rem;
-  letter-spacing: 0.06em;
+  font-size: 0.5625rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -242,18 +294,17 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border-left: 2px solid var(--glacier);
-  background: color-mix(in srgb, var(--void) 55%, transparent);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--field-line-strong);
 }
 
 .stageEntryLabel {
   margin: 0;
+  color: var(--alloy);
   font-family: var(--font-instrument);
-  font-size: 0.64rem;
-  letter-spacing: 0.1em;
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--glacier);
 }
 
 .stageEntryCaveat,
@@ -261,22 +312,22 @@
 .resultSource {
   margin: 0;
   color: var(--alloy);
-  font-size: 0.74rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
 
 .resultCard {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--alloy);
-  border-radius: 2px;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--field-line);
 }
 
 .linkList {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -287,35 +338,34 @@
   text-underline-offset: 0.2em;
 }
 
+.link:hover { color: var(--frost); }
+
 .monospaceList {
   margin: 0;
-  padding-left: 1.1rem;
+  padding-left: 1rem;
   color: var(--alloy);
   font-family: var(--font-instrument);
-  font-size: 0.74rem;
-  line-height: 1.7;
+  font-size: 0.75rem;
+  line-height: 1.75;
 }
 
 .panelFooter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--alloy);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--field-line);
 }
 
 .navGroup {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
-.navButton[aria-disabled="true"] {
+.navGroup .navButton {
+  min-height: 40px;
   color: var(--alloy);
-  opacity: 0.6;
 }
+
+.navGroup .navButton:hover { color: var(--glacier); }
 
 .srOnly {
   position: absolute;
@@ -329,34 +379,80 @@
   border: 0;
 }
 
-@media (max-width: 1000px) {
+/* Tablet keeps the split; small screens stack the scene above readable text. */
+@media (max-width: 900px) {
   .inspector {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .stage {
-    min-height: 36vh;
+    min-height: 0;
+    overflow: visible;
     border-right: none;
-    border-bottom: 1px solid var(--alloy);
+    border-bottom: 1px solid var(--field-line-strong);
   }
 
-  .visualizer {
+  .scene {
+    /* SceneMount sets inline position/height; override both so the 3D band is
+       out of flow and the instrument copy begins immediately beneath it. */
+    position: absolute !important;
+    top: 0;
+    right: 0;
+    bottom: auto;
+    left: 0;
+    height: 104px !important;
+    min-height: 104px !important;
+    overflow: hidden;
+    opacity: 0.14;
+  }
+
+  .stageKicker {
+    top: var(--space-2);
+  }
+
+  .instrument,
+  .instrumentExpanded {
     position: relative;
     inset: auto;
+    min-width: 0;
     max-height: none;
-    margin: var(--space-3);
+    overflow: visible;
+    padding: calc(104px + var(--space-2)) var(--space-3) var(--space-5);
   }
 
-  .visualizerExpanded {
-    top: auto;
+  .dock {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    width: auto;
+    max-width: none;
+    margin: 0 var(--space-3) var(--space-3);
   }
 
   .panel {
-    min-height: auto;
+    min-height: 0;
     max-height: none;
   }
 
-  .panelScroll {
-    max-height: 70vh;
+  .panelHeader,
+  .tabs,
+  .panelScroll,
+  .panelFooter {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
   }
+
+  .panelScroll { overflow: visible; }
+
+  .panelFooter {
+    padding-bottom: calc(var(--space-4) + 1rem);
+  }
+}
+
+@media (max-width: 620px) {
+  .panelHeader h1 { font-size: 1.75rem; }
+  .dock { height: 48px; }
+  .expandButton,
+  .closeButton,
+  .navButton { min-height: 44px; }
 }

@@ -1,12 +1,15 @@
-/* Scoped styles for research instruments. Colour comes only from CSS variables. */
+/* Scoped styles for the three research instruments and the spatial index.
+   All colour is routed through the shared CSS variables. SVG geometry is
+   illustrative; every numeric annotation is copied from src/data/*.ts. */
 
 .viz {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  min-width: 0;
+  gap: clamp(0.55rem, 1.4vh, 1rem);
   color: var(--frost);
   font-family: var(--font-interface);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -17,26 +20,46 @@
 }
 
 .vizKicker,
-.badge {
+.badge,
+.controlLabel,
+.monoIndex {
   font-family: var(--font-instrument);
-  font-size: 0.62rem;
-  letter-spacing: 0.16em;
+  font-size: 0.6875rem;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--glacier);
+}
+
+.badge,
+.controlLabel {
+  color: var(--alloy);
 }
 
 .vizTitle {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  font-size: 1.375rem;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
 }
 
-.vizNote {
+.vizNote,
+.illustrativeNote,
+.chartCaption {
   margin: 0;
   color: var(--alloy);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.illustrativeNote {
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--field-line);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .link {
@@ -45,230 +68,331 @@
   text-underline-offset: 0.2em;
 }
 
-.link:hover {
+.link:hover,
+.linkActive {
   color: var(--frost);
 }
 
-/* Evidence network */
+/* --------------------------------------------------------------------------
+   Shared SVG diagram language
+   -------------------------------------------------------------------------- */
 
-.network {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+.evidenceDiagram,
+.engineDiagram,
+.thermalDiagram {
+  width: 100%;
+  border-top: 1px solid var(--field-line);
+  border-bottom: 1px solid var(--field-line);
 }
 
-.networkFlow {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-2);
-  align-items: stretch;
+.diagramSvg {
+  width: 100%;
+  height: auto;
+  display: block;
 }
 
-.node {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-height: 5.4rem;
-  padding: var(--space-2);
-  text-align: left;
-  font-family: var(--font-interface);
-  color: var(--frost);
-  background: var(--graphite);
-  border: 1px solid var(--alloy);
-  border-radius: 2px;
-  cursor: pointer;
-  transition: border-color 160ms ease, background 160ms ease;
-}
-
-.node:hover {
-  border-color: var(--glacier);
-}
-
-.nodeRelated {
-  border-color: var(--interference);
-}
-
-.nodeActive {
-  border-color: var(--glacier);
-  background: color-mix(in srgb, var(--glacier) 16%, var(--graphite));
-}
-
-.nodeIndex {
+.diagramSvg text {
   font-family: var(--font-instrument);
-  font-size: 0.6rem;
-  letter-spacing: 0.12em;
-  color: var(--alloy);
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  fill: var(--alloy);
 }
 
-.nodeLabel {
-  font-size: 0.78rem;
-  line-height: 1.25;
+/* Evidence trace — fanned planes, routed paths, stage discs */
+.plane path {
+  fill: color-mix(in srgb, var(--graphite) 66%, transparent);
+  stroke: var(--field-line-strong);
+  stroke-width: 1;
 }
 
-.networkPathItem {
-  display: inline-flex;
-  align-items: center;
+.plane line {
+  stroke: color-mix(in srgb, var(--alloy) 38%, transparent);
+  stroke-width: 1;
 }
 
-.networkPath {
+.planeActive path {
+  fill: color-mix(in srgb, var(--graphite) 82%, transparent);
+  stroke: var(--frost);
+}
+
+.planeActive line {
+  stroke: color-mix(in srgb, var(--frost) 55%, transparent);
+}
+
+.edgePath {
+  fill: none;
+  stroke: color-mix(in srgb, var(--alloy) 26%, transparent);
+  stroke-width: 1;
+}
+
+.edgePathRelated {
+  stroke: color-mix(in srgb, var(--frost) 65%, transparent);
+  stroke-width: 1.2;
+}
+
+.edgePathActive {
+  stroke: var(--glacier);
+  stroke-width: 1.6;
+}
+
+.arrowAlloy { fill: color-mix(in srgb, var(--alloy) 40%, transparent); }
+.arrowFrost { fill: var(--frost); }
+.arrowGlacier { fill: var(--glacier); }
+
+.disc {
+  cursor: pointer;
+}
+
+.disc line {
+  stroke: color-mix(in srgb, var(--alloy) 34%, transparent);
+  stroke-width: 1;
+}
+
+.disc > circle:first-of-type {
+  fill: var(--void);
+  stroke: var(--alloy);
+  stroke-width: 1.2;
+}
+
+.discInner {
+  fill: color-mix(in srgb, var(--alloy) 65%, transparent);
+}
+
+.discRelated > circle:first-of-type {
+  stroke: var(--frost);
+}
+
+.discActive > circle:first-of-type {
+  fill: color-mix(in srgb, var(--glacier) 14%, var(--void));
+  stroke: var(--glacier);
+  stroke-width: 1.8;
+}
+
+.discActive .discInner {
+  fill: var(--glacier);
+}
+
+.disc:focus-visible,
+.stratum:focus-visible {
+  outline: 2px solid var(--glacier);
+  outline-offset: 2px;
+}
+
+.disc:focus-visible > circle:first-of-type,
+.stratum:focus-visible path {
+  stroke: var(--glacier);
+  stroke-width: 2;
+}
+
+.warningMark {
+  fill: var(--interference) !important;
+}
+
+/* Knowledge engine — tonal strata, faceted core, retrieval branches */
+.retrievalPath {
+  fill: none;
+  stroke: color-mix(in srgb, var(--alloy) 22%, transparent);
+  stroke-width: 1;
+}
+
+.retrievalPathActive {
+  stroke: var(--glacier);
+  stroke-width: 1.6;
+}
+
+.stratum {
+  cursor: pointer;
+}
+
+.stratum path {
+  stroke: var(--field-line-strong);
+  stroke-width: 1;
+}
+
+.stratum text {
+  font-family: var(--font-interface);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  fill: var(--frost);
+}
+
+.stratumTone1 path { fill: var(--graphite); }
+.stratumTone2 path { fill: color-mix(in srgb, var(--graphite) 78%, var(--alloy)); }
+.stratumTone3 path { fill: color-mix(in srgb, var(--graphite) 52%, var(--alloy)); }
+.stratumTone4 path { fill: color-mix(in srgb, var(--graphite) 52%, var(--alloy)); }
+
+.stratumActive path {
+  fill: color-mix(in srgb, var(--glacier) 14%, var(--graphite));
+  stroke: var(--glacier);
+  stroke-width: 1.6;
+}
+
+.core path {
+  fill: var(--graphite);
+  stroke: var(--alloy);
+  stroke-width: 1;
+}
+
+.coreFacetA { fill: color-mix(in srgb, var(--alloy) 28%, var(--graphite)) !important; }
+.coreFacetB { fill: color-mix(in srgb, var(--frost) 16%, var(--graphite)) !important; }
+.coreFacetC { fill: color-mix(in srgb, var(--void) 55%, var(--graphite)) !important; }
+
+.queryNode circle {
+  fill: var(--void);
+  stroke: var(--alloy);
+  stroke-width: 1;
+}
+
+.queryNode text {
+  font-family: var(--font-instrument);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  fill: var(--alloy);
+}
+
+/* Thermal field — pouch cross-section */
+.cellCasing {
+  fill: color-mix(in srgb, var(--graphite) 75%, var(--void));
+  stroke: var(--alloy);
+  stroke-width: 1.2;
+}
+
+.cellStratum { stroke: none; }
+.cellStratumFrost { fill: color-mix(in srgb, var(--frost) 26%, transparent); }
+.cellStratumAlloy { fill: color-mix(in srgb, var(--alloy) 24%, transparent); }
+
+.cellAxis {
+  stroke: color-mix(in srgb, var(--frost) 48%, transparent);
+  stroke-width: 1;
+}
+
+.nodeTick {
+  stroke: color-mix(in srgb, var(--alloy) 55%, transparent);
+  stroke-width: 1;
+}
+
+.isotherm {
+  fill: none;
+  stroke-width: 1.2;
+}
+
+.isothermFrost { stroke: color-mix(in srgb, var(--frost) 65%, transparent); }
+.isothermAlloy { stroke: color-mix(in srgb, var(--alloy) 60%, transparent); }
+.isothermGraphite { stroke: var(--graphite); }
+
+.dimension,
+.convectionArrow line,
+.convectionArrow path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--alloy) 62%, transparent);
+  stroke-width: 1;
+}
+
+.svgMeasurement {
+  font-family: var(--font-instrument) !important;
+  font-size: 12px !important;
+  fill: var(--frost) !important;
+}
+
+.svgAnnotation {
+  font-family: var(--font-instrument) !important;
+  font-size: 9px !important;
+  letter-spacing: 0.08em;
+  fill: var(--alloy) !important;
+}
+
+.throttleMarker rect,
+.throttleMarker line {
+  fill: none;
+  stroke: var(--interference);
+  stroke-width: 1.2;
+}
+
+.throttleMarker text {
+  font-family: var(--font-instrument);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  fill: var(--interference);
+}
+
+.callout text {
+  font-family: var(--font-interface);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  fill: var(--alloy);
+}
+
+.calloutActive text { fill: var(--frost); }
+
+.calloutValue {
+  font-family: var(--font-instrument) !important;
+  font-size: 9px !important;
+  letter-spacing: 0.04em;
+}
+
+/* --------------------------------------------------------------------------
+   Evidence detail, knowledge detail, data tables
+   -------------------------------------------------------------------------- */
+
+.stageButtonRow,
+.layerList {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border: 1px solid var(--alloy);
-  border-radius: 2px;
-}
-
-.edge {
-  font-family: var(--font-instrument);
-  font-size: 0.6rem;
-  letter-spacing: 0.06em;
-  color: var(--alloy);
-}
-
-.edgeActive {
-  color: var(--glacier);
-}
-
-.infoPanel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--alloy);
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--void) 55%, transparent);
-}
-
-.infoPanel h4 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  font-weight: 500;
-}
-
-.infoPanel p {
-  margin: 0;
-}
-
-.fieldList {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-}
-
-.fieldRow {
-  display: grid;
-  grid-template-columns: minmax(6rem, 0.6fr) 1.4fr;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid color-mix(in srgb, var(--alloy) 45%, transparent);
-}
-
-.fieldLabel {
-  color: var(--alloy);
-  font-family: var(--font-instrument);
-  font-size: 0.64rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.fieldValue {
-  margin: 0;
-}
-
-.unavailableTag {
-  display: inline-block;
-  margin-left: var(--space-1);
-  padding: 0 0.35rem;
-  border: 1px solid var(--interference);
-  color: var(--interference);
-  font-family: var(--font-instrument);
-  font-size: 0.56rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.caveat {
-  padding-left: var(--space-2);
-  border-left: 2px solid var(--interference);
-  color: var(--alloy);
-  font-size: 0.74rem;
-}
-
-/* Knowledge engine */
-
-.engine {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: var(--space-3);
-}
-
-.stageList {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .stageButton {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  width: 100%;
-  padding: var(--space-2);
-  text-align: left;
-  font-family: var(--font-interface);
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding: 0.4rem 0.55rem;
   color: var(--alloy);
-  background: transparent;
-  border: 1px solid color-mix(in srgb, var(--alloy) 45%, transparent);
-  border-radius: 2px;
-  cursor: pointer;
+  font-family: var(--font-interface);
+  font-size: 0.75rem;
+  text-align: left;
+  border: 1px solid var(--field-line);
+  transition: border-color 160ms var(--field-ease), color 160ms var(--field-ease);
 }
 
-.stageButton:hover {
-  color: var(--frost);
-  border-color: var(--glacier);
-}
+.stageButton:hover { color: var(--frost); border-color: var(--field-line-strong); }
 
 .stageButtonActive {
   color: var(--frost);
   border-color: var(--glacier);
-  background: color-mix(in srgb, var(--glacier) 14%, transparent);
+  background: var(--field-glacier-wash);
 }
 
-.stageButtonLabel {
-  font-size: 0.76rem;
+.stageButtonActive .monoIndex { color: var(--glacier); }
+
+.evidenceDetail,
+.engineDetail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--field-line);
 }
 
-.stageButtonHint {
-  font-family: var(--font-instrument);
-  font-size: 0.58rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.stageDetail {
+.detailMain,
+.engineDetail {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--alloy);
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--void) 55%, transparent);
 }
 
-.stageDetail h4 {
+.evidenceDetail h4,
+.engineDetail h4,
+.infoPanel h4 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 0.95rem;
-  font-weight: 500;
+  font-size: 1.125rem;
+  font-weight: 400;
 }
 
-.stageDetail p {
+.evidenceDetail p,
+.engineDetail p,
+.infoPanel p {
   margin: 0;
 }
 
@@ -283,75 +407,125 @@
 
 .tag {
   padding: 0.1rem 0.4rem;
-  border: 1px solid color-mix(in srgb, var(--alloy) 55%, transparent);
-  border-radius: 2px;
+  border: 1px solid var(--field-line-strong);
   color: var(--alloy);
   font-family: var(--font-instrument);
-  font-size: 0.58rem;
-  letter-spacing: 0.06em;
+  font-size: 0.5625rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.fieldList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  align-content: start;
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: minmax(6rem, 0.55fr) 1.45fr;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--field-line);
+}
+
+.fieldLabel {
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fieldValue { margin: 0; }
+
+.unavailableTag {
+  display: inline-block;
+  margin-left: var(--space-1);
+  padding: 0 0.35rem;
+  border: 1px solid var(--interference);
+  color: var(--interference);
+  font-family: var(--font-instrument);
+  font-size: 0.5625rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.caveat {
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--interference);
+  color: var(--alloy);
+  font-size: 0.75rem;
 }
 
 .engineFooter {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
-.dataTable {
+.infoPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--field-line);
+}
+
+.unavailableGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.dataTable,
+.chartTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
-.dataTable caption {
+.dataTable caption,
+.chartTable caption {
   padding-bottom: var(--space-1);
   text-align: left;
   color: var(--alloy);
   font-family: var(--font-instrument);
-  font-size: 0.6rem;
+  font-size: 0.625rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .dataTable th,
-.dataTable td {
-  padding: 0.3rem 0.4rem;
+.dataTable td,
+.chartTable th,
+.chartTable td {
+  padding: 0.25rem 0.35rem;
   text-align: left;
-  border-bottom: 1px solid color-mix(in srgb, var(--alloy) 35%, transparent);
+  border-bottom: 1px solid var(--field-line);
 }
 
-.dataTable th {
+.dataTable th,
+.chartTable th {
   color: var(--alloy);
   font-weight: 400;
 }
 
-/* Thermal field */
-
-.thermal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
+/* --------------------------------------------------------------------------
+   Thermal controls, chart and unavailable states
+   -------------------------------------------------------------------------- */
 
 .controls {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .controlGroup {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-}
-
-.controlLabel {
-  color: var(--alloy);
-  font-family: var(--font-instrument);
-  font-size: 0.6rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .segmented {
@@ -361,21 +535,16 @@
 }
 
 .segment {
+  min-height: 32px;
   padding: 0.3rem 0.55rem;
-  font-family: var(--font-interface);
   color: var(--alloy);
-  background: transparent;
-  border: 1px solid color-mix(in srgb, var(--alloy) 50%, transparent);
-  border-radius: 2px;
   font-family: var(--font-interface);
-  font-size: 0.72rem;
-  cursor: pointer;
+  font-size: 0.75rem;
+  border: 1px solid var(--field-line-strong);
+  transition: border-color 160ms var(--field-ease), color 160ms var(--field-ease);
 }
 
-.segment:hover {
-  color: var(--frost);
-  border-color: var(--glacier);
-}
+.segment:hover { color: var(--frost); border-color: var(--glacier); }
 
 .segmentActive {
   color: var(--void);
@@ -387,58 +556,41 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--alloy);
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--void) 55%, transparent);
+  min-width: 0;
+  /* Keep ECharts' measured width from feeding back into intrinsic sizing. */
+  contain: inline-size;
+  overflow: hidden;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--field-line);
 }
 
 .chartTitle {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 0.88rem;
-  font-weight: 500;
+  font-size: 1.125rem;
+  font-weight: 400;
 }
 
-.chartCaption {
+.chartPending {
   margin: 0;
-  color: var(--alloy);
-  font-size: 0.72rem;
-}
-
-.chartTable {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.72rem;
-}
-
-.chartTable caption {
-  text-align: left;
-  padding-top: var(--space-1);
+  padding: var(--space-3) 0;
   color: var(--alloy);
   font-family: var(--font-instrument);
-  font-size: 0.58rem;
-  letter-spacing: 0.1em;
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-.chartTable th,
-.chartTable td {
-  padding: 0.2rem 0.35rem;
-  text-align: left;
-  border-bottom: 1px solid color-mix(in srgb, var(--alloy) 30%, transparent);
-}
+.chartTable caption { padding-top: var(--space-2); }
 
 .conditionList {
   margin: 0;
-  padding-left: 1.1rem;
+  padding-left: 1rem;
   color: var(--alloy);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
 }
 
-.conditionList li + li {
-  margin-top: var(--space-1);
-}
+.conditionList li + li { margin-top: var(--space-1); }
 
 .unavailableCard {
   display: flex;
@@ -446,24 +598,20 @@
   gap: var(--space-1);
   padding: var(--space-2);
   border: 1px dashed var(--interference);
-  border-radius: 2px;
 }
 
-.unavailableCardCompact {
-  padding: var(--space-1) var(--space-2);
-}
+.unavailableCardCompact { padding: var(--space-1) var(--space-2); }
 
 .unavailableCard h4 {
-  margin: 0;
   font-family: var(--font-interface);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
 .unavailableCard p {
   margin: 0;
   color: var(--alloy);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .console {
@@ -471,19 +619,24 @@
   padding: var(--space-2);
   overflow-x: auto;
   color: var(--frost);
-  background: var(--graphite);
+  background: color-mix(in srgb, var(--graphite) 55%, transparent);
   border-left: 2px solid var(--glacier);
   font-family: var(--font-instrument);
-  font-size: 0.7rem;
-  line-height: 1.6;
+  font-size: 0.6875rem;
+  line-height: 1.7;
   white-space: pre-wrap;
 }
 
-/* Index */
+/* --------------------------------------------------------------------------
+   Research index — one instrument stage, three spatial stations
+   -------------------------------------------------------------------------- */
 
 .index {
   position: relative;
-  min-height: 100vh;
+  min-height: 100svh;
+  padding: calc(var(--field-header-height) + var(--space-4)) var(--field-gutter)
+    calc(var(--field-rail-height) + var(--space-5));
+  background: var(--void);
   color: var(--frost);
   font-family: var(--font-interface);
 }
@@ -492,131 +645,369 @@
   position: absolute;
   inset: 0;
   z-index: 0;
+  opacity: 0.18;
   pointer-events: none;
 }
 
-.indexContent {
+.indexBody {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-6) var(--space-5) var(--space-6);
+  gap: clamp(1.5rem, 4vh, 3rem);
 }
 
-.indexHeading {
-  max-width: 44rem;
+.indexMasthead {
+  max-width: 58rem;
 }
 
-.indexHeading h1 {
-  margin: 0 0 var(--space-2);
+.indexMasthead h1 {
+  margin: var(--space-2) 0;
   font-family: var(--font-display);
-  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-size: clamp(2.75rem, 6vw, 3.5rem);
   font-weight: 400;
-  letter-spacing: 0.02em;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  text-transform: uppercase;
 }
 
-.indexHeading p {
-  margin: 0;
+.indexMasthead p {
+  max-width: 62ch;
   color: var(--alloy);
-  font-size: 0.9rem;
-  line-height: 1.6;
+  font-size: 0.9375rem;
+  line-height: 1.55;
 }
 
-.apparatusGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.instrumentStage {
+  position: relative;
+  height: clamp(320px, 42vh, 440px);
+  min-height: clamp(320px, 42vh, 440px);
+  border-top: 1px solid var(--field-line-strong);
+  border-bottom: 1px solid var(--field-line-strong);
+}
+
+.railTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--field-line);
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
 }
 
-.apparatus {
+.stationField {
+  position: relative;
+  /* Reserve the lower band so labels never meet the fixed lower rail. */
+  height: calc(100% - 3.75rem);
+  min-height: 0;
+}
+
+.station {
+  position: absolute;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  min-height: 15rem;
-  padding: var(--space-3);
-  text-align: left;
-  font-family: var(--font-interface);
-  color: var(--frost);
-  background: color-mix(in srgb, var(--void) 78%, transparent);
-  border: 1px solid var(--alloy);
-  border-radius: 2px;
-  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 240ms var(--field-ease), opacity 240ms var(--field-ease);
 }
 
-.apparatus:hover,
-.apparatus:focus-visible,
-.apparatusHovered {
+.station[data-variant="evidence"] { left: 11%; bottom: 11%; width: 23%; }
+.station[data-variant="knowledge"] { left: 37%; bottom: 17%; width: 26%; }
+.station[data-variant="thermal"] { right: 2%; bottom: 11%; width: 24%; opacity: 0.92; }
+
+.station:hover,
+.station:focus-visible,
+.stationActive {
+  opacity: 1;
+  transform: translateY(-4px);
+}
+
+.stationPreview {
+  position: relative;
+  display: block;
+}
+
+/* Corner registration marks instead of a card outline. */
+.cornerMark {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 0 solid var(--field-line-strong);
+  pointer-events: none;
+}
+
+.cornerMark[data-corner="tl"] { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
+.cornerMark[data-corner="tr"] { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
+.cornerMark[data-corner="bl"] { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
+.cornerMark[data-corner="br"] { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
+
+.stationActive .cornerMark,
+.station:hover .cornerMark,
+.station:focus-visible .cornerMark {
   border-color: var(--glacier);
 }
 
-.apparatusIndex {
-  font-family: var(--font-instrument);
-  font-size: 0.64rem;
-  letter-spacing: 0.18em;
-  color: var(--glacier);
+.previewSvg {
+  width: 100%;
+  height: auto;
+  display: block;
 }
 
-.apparatusTitle {
+.previewPlane path {
+  fill: color-mix(in srgb, var(--graphite) 58%, transparent);
+  stroke: color-mix(in srgb, var(--alloy) 62%, transparent);
+  stroke-width: 1.2;
+}
+
+.previewPlane line {
+  stroke: color-mix(in srgb, var(--alloy) 68%, transparent);
+  stroke-width: 1;
+}
+
+.previewPath {
+  fill: none;
+  stroke: color-mix(in srgb, var(--alloy) 78%, transparent);
+  stroke-width: 1.3;
+}
+
+.stationActive .previewPath { stroke: var(--glacier); }
+
+.previewDisc circle {
+  fill: var(--void);
+  stroke: color-mix(in srgb, var(--frost) 72%, transparent);
+  stroke-width: 1.4;
+}
+
+.stationActive .previewDisc circle { stroke: var(--glacier); }
+
+.previewStratum path {
+  stroke: color-mix(in srgb, var(--alloy) 55%, transparent);
+  stroke-width: 1.1;
+}
+
+.previewTone1 path { fill: var(--graphite); }
+.previewTone2 path { fill: color-mix(in srgb, var(--graphite) 38%, var(--alloy)); }
+.previewTone3 path { fill: color-mix(in srgb, var(--graphite) 14%, var(--alloy)); }
+
+.previewCore {
+  fill: color-mix(in srgb, var(--frost) 38%, var(--graphite));
+  stroke: color-mix(in srgb, var(--frost) 65%, transparent);
+  stroke-width: 1.2;
+}
+
+.stationActive .previewCore { stroke: var(--glacier); }
+
+.previewQuery { fill: var(--void); stroke: var(--frost); }
+
+.previewCell {
+  fill: color-mix(in srgb, var(--graphite) 68%, var(--void));
+  stroke: color-mix(in srgb, var(--frost) 65%, transparent);
+  stroke-width: 1.4;
+}
+
+.stationActive .previewCell { stroke: var(--glacier); }
+
+.previewCellLine {
+  stroke: color-mix(in srgb, var(--alloy) 70%, transparent);
+  stroke-width: 1;
+}
+
+.previewContour {
+  fill: none;
+  stroke: color-mix(in srgb, var(--frost) 88%, transparent);
+  stroke-width: 1.2;
+}
+
+.previewThrottle {
+  fill: none;
+  stroke: var(--interference);
+  stroke-width: 1.2;
+}
+
+.previewDimension {
+  stroke: color-mix(in srgb, var(--alloy) 75%, transparent);
+  stroke-width: 1;
+}
+
+.previewMeasure {
+  font-family: var(--font-instrument);
+  font-size: 9px;
+  fill: var(--frost);
+}
+
+.stationSchematic {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-2);
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.5625rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.stationLeader {
+  width: 1px;
+  height: 14px;
+  margin-left: var(--space-3);
+  background: var(--field-line-strong);
+  pointer-events: none;
+}
+
+.stationLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding-top: var(--space-1);
+  pointer-events: none;
+}
+
+.stationNumber,
+.stationCategory {
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--alloy);
+}
+
+.stationNumber { color: var(--glacier); }
+
+.stationTitle {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.stationDescription {
+  max-width: 32ch;
+  color: var(--alloy);
+  font-size: 0.8125rem;
+}
+
+.stationCta {
+  margin-top: var(--space-1);
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.stationActive .stationCta { color: var(--glacier); }
+
+.station[data-variant="thermal"] .stationSchematic {
+  top: auto;
+  bottom: var(--space-1);
+}
+
+.stageRail {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.railTick {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.railMark {
+  width: 100%;
+  height: 2px;
+  background: var(--field-line-strong);
+}
+
+.railMark[data-active="true"] { background: var(--glacier); }
+
+.railValue {
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.5625rem;
+  letter-spacing: 0.08em;
+}
+
+.textIndexHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--field-line-strong);
+}
+
+.textIndexHead h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 500;
+  font-size: 1.5rem;
+  font-weight: 400;
 }
 
-.apparatusSubtitle {
-  margin: 0;
+.textIndexHead p {
   color: var(--alloy);
-  font-size: 0.8rem;
-}
-
-.apparatusAnnotation {
-  margin-top: auto;
-  padding-top: var(--space-2);
-  border-top: 1px solid color-mix(in srgb, var(--alloy) 45%, transparent);
-  color: var(--alloy);
-  font-size: 0.74rem;
-}
-
-.apparatusAnnotationVisible {
-  color: var(--frost);
+  font-size: 0.8125rem;
 }
 
 .researchList {
   display: grid;
-  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .researchListItem {
-  padding: var(--space-3);
-  background: color-mix(in srgb, var(--void) 78%, transparent);
-  border: 1px solid var(--alloy);
-  border-radius: 2px;
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  column-gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--field-line);
 }
 
+.researchListItem .listMeta { grid-column: 1; }
+
 .researchListItem h3 {
-  margin: 0 0 var(--space-1);
+  grid-column: 1;
+  margin: var(--space-1) 0 0;
   font-family: var(--font-display);
-  font-size: 1.1rem;
-  font-weight: 500;
+  font-size: 1.25rem;
+  font-weight: 400;
 }
 
 .researchListItem p {
+  grid-column: 2;
+  grid-row: 1 / span 3;
   margin: 0 0 var(--space-1);
+  max-width: 62ch;
   color: var(--alloy);
-  font-size: 0.8rem;
-  line-height: 1.6;
+  font-size: 0.8125rem;
+  line-height: 1.55;
 }
+
+.researchListItem p + p { grid-row: auto; }
 
 .listMeta {
   font-family: var(--font-instrument);
-  font-size: 0.62rem;
+  font-size: 0.625rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--glacier);
+}
+
+.listTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
 .srOnly {
@@ -631,33 +1022,81 @@
   border: 0;
 }
 
-@media (max-width: 1000px) {
-  .apparatusGrid,
-  .engineFooter {
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .evidenceDetail,
+  .engineDetail,
+  .engineFooter,
+  .unavailableGrid {
     grid-template-columns: 1fr;
   }
 
-  .engine {
-    grid-template-columns: 1fr;
+  .station[data-variant="evidence"] { left: 11%; width: 26%; }
+  .station[data-variant="knowledge"] { left: 37%; width: 28%; }
+  .station[data-variant="thermal"] { width: 26%; }
+}
+
+@media (max-width: 900px) {
+  .instrumentStage { height: auto; min-height: 0; }
+
+  .stationField {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    height: auto;
+    min-height: 0;
+    padding: var(--space-4) 0;
   }
 
-  .networkFlow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .station,
+  .station[data-variant="evidence"],
+  .station[data-variant="knowledge"],
+  .station[data-variant="thermal"] {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    opacity: 1;
+    transform: none;
+    display: grid;
+    grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .stationLeader { display: none; }
+  .stationLabel { padding-top: 0; }
+  .stationTitle { font-size: 1.375rem; }
+  .stageRail { padding-bottom: var(--space-2); }
+
+  .researchListItem {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+
+  .researchListItem h3,
+  .researchListItem p,
+  .researchListItem .listMeta {
+    grid-column: 1;
+    grid-row: auto;
   }
 }
 
 @media (max-width: 620px) {
-  .networkFlow,
-  .controls {
+  .index { padding-left: var(--space-3); padding-right: var(--space-3); }
+  .indexMasthead h1 { font-size: 2.25rem; }
+  .railTop { font-size: 0.5625rem; }
+  .station,
+  .station[data-variant="evidence"],
+  .station[data-variant="knowledge"],
+  .station[data-variant="thermal"] {
     grid-template-columns: 1fr;
-    flex-direction: column;
   }
-
-  .fieldRow {
-    grid-template-columns: 1fr;
-  }
-
-  .indexContent {
-    padding: var(--space-4) var(--space-3);
-  }
+  .stationPreview { max-width: 16rem; }
+  .fieldRow { grid-template-columns: 1fr; }
+  .controls { flex-direction: column; gap: var(--space-2); }
+  .stageButton { min-height: 44px; }
+  .segment { min-height: 44px; }
 }

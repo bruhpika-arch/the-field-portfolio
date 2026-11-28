@@ -191,6 +191,16 @@ export const parallmBenchmark: ProjectResult = {
     "Evaluation used supplied evidence windows rather than end-to-end retrieval. No experimental validation is claimed.",
 };
 
+/** Prototype status and the documented role of the language model. */
+export const parallmStatus = {
+  release: "v0.1.0-beta.1",
+  inProgress: "v0.2 in progress",
+  llmRole: "Evidence interpreter and workflow orchestrator",
+  numericPaths: "All numeric decision paths are deterministic",
+  closedLoop: "V2.6 closed loop — not started",
+  validation: "No experimental validation is claimed",
+} as const;
+
 /** Command groups exactly as documented in the repository. No inferred subcommands. */
 export const parallmCli: string[] = [
   "init / status / project / doctor",
