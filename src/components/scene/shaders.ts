@@ -79,7 +79,7 @@ const FLOW_FRAGMENT = /* glsl */ `
   void main() {
     vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) * 3.4;
     // FX-05: a bounded vertical domain warp, active only at phase boundaries.
-    p.y += uWarp * 0.28 * sin(p.x * 1.6);
+    p.y += uWarp * 0.5 * sin(p.x * 1.6);
     vec2 warp = uPointer * (0.14 + uEnergy * 0.1);
     float f = field(p + warp + vec2(uTime * 0.6, -uTime * 0.32), uTime);
     float bands = smoothstep(-0.18, 0.28, f);
@@ -145,7 +145,7 @@ const FLOW_FRAGMENT_SIMPLE = /* glsl */ `
   uniform float uWarp;
   void main() {
     vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) * 3.4;
-    p.y += uWarp * 0.28 * sin(p.x * 1.6);
+    p.y += uWarp * 0.5 * sin(p.x * 1.6);
     float f = sin(p.x * 3.2 + uTime * 0.22) * 0.46
             + sin(p.y * 2.6 - uTime * 0.17 + uPointer.x * 0.1) * 0.32;
     float bands = smoothstep(-0.18, 0.28, f);

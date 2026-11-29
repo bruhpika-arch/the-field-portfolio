@@ -52,13 +52,13 @@ export function TunnelTransition({ compact }: { compact: boolean }) {
   // M3: the travel path always uses all 12 partial arcs, including software.
   // Compact tiers only trim the tail scale after the beat, never the ring count.
   const count = 12;
-  const geometry = useMemo(() => partialArcGeometry(4.2, 0.36), []);
+  const geometry = useMemo(() => partialArcGeometry(6.0, 0.62), []);
   const alloy = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
         color: tokens.alloy,
         transparent: true,
-        opacity: 0.34, // Alloy <=0.35, never a glow
+        opacity: 0.35, // Alloy <=0.35, never a glow
         depthWrite: false,
         side: THREE.DoubleSide,
       }),
@@ -136,10 +136,13 @@ export function TunnelTransition({ compact }: { compact: boolean }) {
       null) as ProjectSlug | null;
     const offset = slug ? stationOffset(slug) : null;
     node.position.set(
-      offset ? offset[0] + 1.2 : 1.8,
-      offset ? offset[1] + 0.2 : 0,
-      offset ? offset[2] + 0.3 : 0,
+      offset ? offset[0] + 0.8 : 2.8,
+      offset ? offset[1] + 0.1 : 0,
+      offset ? offset[2] + 0.2 : 0,
     );
+    // A station camera is much closer than the overview, so shrink the same
+    // 12 machined bands to stay inside the frustum during a >1-facet jump.
+    node.scale.setScalar(offset ? 0.5 : 1);
     const progress = envelope.current.value;
     // 180 ms entry iris and 180 ms exit iris; fully hidden at rest.
     const iris = Math.min(1, progress / 0.2, (1 - progress) / 0.2);

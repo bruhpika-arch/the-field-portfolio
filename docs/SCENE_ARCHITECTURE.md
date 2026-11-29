@@ -332,3 +332,21 @@ is **NOT MEASURED HERE**.
 - **V19** — software tier uses DPR 0.85, a simplified FE-01 fragment shader,
   no third depth layer, a smaller camera-following plane and a 28 fps ticker.
   Hardware DPR/ticker/shader are untouched.
+
+## Final QA remediation (r3 / 016a727)
+
+- **V04 research peak** — `DisintegrationBurst.tsx`: the inspector/research
+  branch alone widens the precomputed ribbons (`half = 0.07`), scales the same
+  ≤24/12/0 sample buffer to 2.0, raises Frost point size to 0.34–0.48 and
+  point alpha to 0.9–1.0, and caps Alloy ribbon alpha at 0.35. The hero branch
+  keeps its previously verified magnitudes and ambient-relative rest.
+- **V05** — `LivingField.tsx` debounces boundary beats to one per 420 ms and
+  shortens the envelope to 0.1 s + 0.18 s (280 ms, inside 260–420 ms), with a
+  larger bounded canvas-only displacement; `shaders.ts` keeps the Void→Graphite
+  warp alpha at ≤0.06 while increasing the domain warp to 0.5. DOM text and
+  layout are untouched. The p≈0.71 boundary is visible in-scene but mostly
+  outside the mandated crop because the hero canvas has scrolled away.
+- **V07** — `TunnelTransition.tsx`: machined partial bands are 6.0 radius /
+  0.62 width at Alloy 0.35 (one Glacier ring), anchored at x=2.8 on the
+  overview and scaled to 0.5 at a station camera; >1-facet gating and the
+  900 ms paired lifecycle are unchanged.

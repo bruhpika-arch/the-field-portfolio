@@ -71,7 +71,7 @@ export function DisintegrationBurst() {
   // once from the same buffer; no geometry is created in a frame loop.
   const arcGeometry = useMemo(() => {
     const positions: number[] = [];
-    const half = 0.05;
+    const half = 0.07;
     for (let i = 0; i < base.length; i += 3) {
       const ax = base[i];
       const ay = base[i + 1];
@@ -190,10 +190,10 @@ export function DisintegrationBurst() {
 
   useFrame(() => {
     const centre = burstCentre(state.sceneMode, state.activeStation, pathStation);
+    const inspection = state.sceneMode === "inspector" || state.sceneMode === "stations";
     if (group.current) {
       group.current.position.set(...centre);
-      const inspection = state.sceneMode === "inspector" || state.sceneMode === "stations";
-      group.current.scale.setScalar(inspection ? 1.8 : 1);
+      group.current.scale.setScalar(inspection ? 2.0 : 1);
     }
     const signal = effectBus.signals.disintegration;
     if (live && signal > 0.5 && lastTrigger.current <= 0.5 && !timeline.current) startBeat();
@@ -223,9 +223,16 @@ export function DisintegrationBurst() {
       array[i + 2] = base[i + 2] + (target[i + 2] - base[i + 2]) * dispersion;
     }
     attribute.needsUpdate = true;
-    pointsRef.current.opacity = 0.6 + 0.4 * dispersion;
-    pointsRef.current.size = 0.2 + 0.1 * dispersion;
-    arcRef.current.opacity = 0.34 * dispersion;
+    // V04: only the inspector/research path needs more in-crop signal at the
+    // software tier's DPR 0.85. Same <=24/12/0 samples and token colours; the
+    // hero path keeps its verified magnitude and ambient-relative rest.
+    pointsRef.current.opacity = inspection
+      ? Math.min(1, 0.9 + 0.1 * dispersion)
+      : 0.6 + 0.4 * dispersion;
+    pointsRef.current.size = inspection
+      ? 0.34 + 0.14 * dispersion
+      : 0.2 + 0.1 * dispersion;
+    arcRef.current.opacity = (inspection ? 0.35 : 0.34) * dispersion;
   });
 
   if (count === 0) return null;

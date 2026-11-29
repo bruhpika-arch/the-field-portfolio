@@ -78,6 +78,7 @@ export function LivingField({
   const lastTunnel = useRef(0);
   const lastPhase = useRef(0);
   const lastProgress = useRef(motionBus.signals.scrollProgress);
+  const lastWarpAt = useRef(-Infinity);
   useEffect(
     () => () => {
       warpTl.current?.kill();
@@ -172,11 +173,16 @@ export function LivingField({
     // GSAP envelope. The trigger is not rewritten per frame; only the local
     // scalar is tweened and copied to the uniform below.
     const startWarp = () => {
+      // One beat per boundary: phase and raw-crossing triggers can fire in the
+      // same window, and restarting would leak warp into the mid-phase sample.
+      const now = performance.now();
+      if (now - lastWarpAt.current < 420) return;
+      lastWarpAt.current = now;
       warpTl.current?.kill();
       warpTl.current = gsap
         .timeline()
-        .to(warp.current, { value: 1, duration: 0.12, ease: "power2.out" })
-        .to(warp.current, { value: 0, duration: 0.22, ease: "power2.in" });
+        .to(warp.current, { value: 1, duration: 0.1, ease: "power2.out" })
+        .to(warp.current, { value: 0, duration: 0.18, ease: "power2.in" });
     };
     if (effects.genie > 0.5 && lastGenie.current <= 0.5) startWarp();
     lastGenie.current = effects.genie;
@@ -234,7 +240,7 @@ export function LivingField({
     // the existing measurement layers vertically, reversible with scroll and
     // exactly zero at rest. DOM typography and layout are untouched.
     if (warpGroup.current) {
-      warpGroup.current.position.y = warp.current.value * (software ? 0.45 : 0.28);
+      warpGroup.current.position.y = warp.current.value * (software ? 0.85 : 0.5);
     }
 
     const finePointer = signals.pointerActive ? 1 : 0;
