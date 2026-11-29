@@ -507,6 +507,9 @@
   .expandButton,
   .closeButton,
   .navButton { min-height: 44px; }
+  /* Footer anchors carry the higher-specificity .navGroup rule at desktop;
+     match it here so prev/index/next are ≥44 px touch targets too. */
+  .navGroup .navButton { min-height: 44px; }
 
   .panel {
     min-height: 0;
