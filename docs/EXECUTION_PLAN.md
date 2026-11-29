@@ -60,3 +60,10 @@ Creative Direction authored `docs/MOTION_DIRECTION.md` (authoritative for motion
 ### Phase M3–M8
 
 Manager implements the shared motion foundation (types, provider, scroll/pointer bus, motion preference persistence). Three implementation agents work in parallel on scene, research stations and interface/kinetic type with disjoint ownership. QA captures Playwright video + FFmpeg frame-difference proof and reviews independently. Final integration, commit, push and live verification by the manager.
+
+### Outcome
+
+- All five specialists were invoked again: Creative Direction authored and twice amended `docs/MOTION_DIRECTION.md`; 3D Environment, Research Visualisation and Interface & Interaction implemented the living scene, animated station instruments and kinetic type/nav; QA & Performance initially **rejected** M01 (ambient motion not consistently legible), M07 (energy decay too slow), M06 (no phase HUD/anchors) and M20 (frame budget), then independently re-verified every fix. Final verdict: **CLEAN PASS** on M01–M20.
+- Proof packet: 10 Playwright WebM recordings and 65 FFmpeg frame-pair PNGs in `docs/screenshots/motion/` with `manifest.md`. Idle full-motion object-region deltas 2.59–4.11/255; reduced idle byte-identical; scroll energy zero by 327 ms with no prevented events; six phase labels/anchors with `aria-current` mirroring.
+- Documented limitation: the hardware-GPU tier (~60 fps, p95 ≤33 ms) is **NOT MEASURED HERE** — this container only has SwiftShader. The measured software-tier fallback (mean 36.1 ms, ~28 fps, bounded jank) passes its explicit budget.
+- Commits: `9025939`, `9843453`, `faa961e`, `083b25d`, `0242796`, plus the final QA proof commit.
