@@ -83,12 +83,14 @@
    adjustment is recorded in docs/RESEARCH_DATA.md: height stays ≤56 px and
    the dock remains outside reading text and both HUD bands. */
 .dockWithEffects {
-  max-width: min(78%, 34rem);
+  max-width: min(82%, 34rem);
   height: 56px;
   flex-wrap: nowrap;
 }
 
-.dockWithEffects .dockStage { max-width: 6rem; }
+/* The stage is mirrored in the instrument detail and the mono readout; hiding
+   it here keeps the effect buttons from shrinking under Expand at 820–1100 px. */
+.dockWithEffects .dockStage { display: none; }
 
 .dockEffects {
   display: flex;
@@ -96,11 +98,15 @@
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+  position: relative;
+  z-index: 1;
 }
 
 .effectButton {
   flex: 0 0 auto;
-  min-height: 32px;
+  position: relative;
+  z-index: 1;
+  min-height: 44px;
   padding: 0 var(--space-1);
   color: var(--frost);
   background: transparent;
@@ -122,7 +128,7 @@
 
 .effectStatus {
   min-width: 0;
-  max-width: 9rem;
+  max-width: 5rem;
   overflow: hidden;
   color: var(--alloy);
   font-family: var(--font-instrument);
@@ -174,7 +180,11 @@
   transition: border-color 160ms var(--field-ease), color 160ms var(--field-ease);
 }
 
-.expandButton { flex: 0 0 auto; }
+.expandButton {
+  flex: 0 0 auto;
+  min-height: 44px;
+  margin-left: auto;
+}
 
 .expandButton:hover,
 .closeButton:hover,
@@ -351,7 +361,7 @@
   color: var(--frost);
 }
 
-.tabPanel h3 {
+.tabPanel h2 {
   margin: 0 0 var(--space-2);
   padding-top: var(--space-3);
   border-top: 1px solid var(--field-line);
@@ -615,7 +625,7 @@
     padding: var(--space-1) var(--space-2);
   }
 
-  .dockWithEffects .dockStage { max-width: none; }
+  .dockWithEffects .dockStage { display: block; }
 
   .dockEffects { flex-wrap: wrap; }
 

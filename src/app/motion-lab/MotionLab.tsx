@@ -82,6 +82,54 @@ const CATALOGUE: readonly (LabPrototype & { fx: string })[] = [
   },
 ] as const;
 
+/** OFF never mounts a canvas. Each entry describes its synchronous end state
+ *  as a DOM-only diagram, using only committed labels/numerics. */
+const STATIC_END: Record<
+  V3EffectId,
+  { state: string; diagram: readonly [string, string, string] }
+> = {
+  liquid: {
+    state: "Lens at rest: local contour alpha unchanged, no annotation layer.",
+    diagram: ["POINTER", "LENS 1.1", "CONTOUR"],
+  },
+  flythrough: {
+    state: "WP0 aperture framing held at p=0 on the native scroll track.",
+    diagram: ["WP0", "p 0.00", "FOV 38"],
+  },
+  momentum: {
+    state: "Aperture at its committed rest orientation; impulse zero.",
+    diagram: ["REST", "IMPULSE 0", "SETTLED"],
+  },
+  disintegration: {
+    state: "Sample points reassembled; solid geometry at full alpha.",
+    diagram: ["24 PTS", "PROBE TIP", "ALPHA 1"],
+  },
+  genie: {
+    state: "Warp off between boundaries; DOM text undistorted.",
+    diagram: ["p 0.22", "uWARP 0", "DOM TEXT"],
+  },
+  flip: {
+    state: "8 mm slab closed; documented material strata remain in DOM.",
+    diagram: ["8 mm", "N = 20", "dz 0.4211"],
+  },
+  tunnel: {
+    state: "No rings active; the destination station preset is settled.",
+    diagram: ["RINGS 0", "IRIS OPEN", "STATION"],
+  },
+  clip: {
+    state: "Final six-blade clip: full text visible at identical rects.",
+    diagram: ["BLADE 6", "CLIP FULL", "TEXT DOM"],
+  },
+  carousel: {
+    state: "Front facet selected; aria-current mirrors the text list.",
+    diagram: ["FACET 1/3", "ALPHA 1", "CURRENT"],
+  },
+  swarm: {
+    state: "All proxies removed; the six phase anchors are settled.",
+    diagram: ["PHASES A-F", "PROXIES 0", "FLAG SET"],
+  },
+};
+
 export function MotionLab() {
   const { state } = useField();
   const [activeId, setActiveId] = useState<V3EffectId>("liquid");
@@ -93,10 +141,11 @@ export function MotionLab() {
   const [webgl, setWebgl] = useState<boolean | null>(null);
 
   useEffect(() => {
-    // Previews are canvases; never mount one into an environment that cannot
-    // create a WebGL context. The catalogue and controls still load.
+    // OFF is static: do not even probe for a WebGL context (no canvas is
+    // created) and never mount a preview. The catalogue stays fully navigable.
+    if (state.motionOff) return;
     queueMicrotask(() => setWebgl(hasWebGL()));
-  }, []);
+  }, [state.motionOff]);
 
   const selected = useMemo(
     () => CATALOGUE.find((entry) => entry.id === activeId) ?? CATALOGUE[0],
@@ -110,6 +159,9 @@ export function MotionLab() {
 
   const emit = useCallback(
     (id: V3EffectId, action: "start" | "end" | "replay", value?: number) => {
+      // OFF must not write to the effect bus or dispatch advisory effect
+      // events: navigating the lab is inert by design in a static site.
+      if (state.motionOff) return;
       window.dispatchEvent(
         new CustomEvent("field:v3-effect", {
           detail: {
@@ -120,7 +172,7 @@ export function MotionLab() {
         }),
       );
     },
-    [],
+    [state.motionOff],
   );
 
   const select = (id: V3EffectId) => {
@@ -203,7 +255,31 @@ export function MotionLab() {
             data-reduced={staticMode}
             data-registry={registered ? "ready" : "absent"}
           >
-            {Preview && webgl ? (
+            {state.motionOff ? (
+              <div
+                className={styles.staticEnd}
+                role="status"
+                data-static-end={activeId}
+              >
+                <p className="field-mono">
+                  STATIC END STATE / {selected.fx}
+                </p>
+                <p className={styles.staticState}>
+                  {STATIC_END[activeId].state}
+                </p>
+                <div className={styles.diagram} aria-hidden="true">
+                  {STATIC_END[activeId].diagram.map((node, index) => (
+                    <span
+                      className={styles.diagramNode}
+                      key={node}
+                      data-step={index}
+                    >
+                      {node}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : Preview && webgl ? (
               <Preview
                 key={`${activeId}-${cycle}-${staticMode ? "reduced" : "full"}`}
                 active={playing && !staticMode}
@@ -280,9 +356,11 @@ export function MotionLab() {
           </div>
 
           <p className={styles.footNote}>
-            {staticMode
-              ? "Reduced preview: synchronous end state, no timeline running."
-              : "Live preview reads local fixtures only; production DOM facts and the home effect bus are untouched."}
+            {state.motionOff
+              ? "OFF: no canvas, no effect events, no bus writes. All controls and prototypes remain navigable as static end states."
+              : staticMode
+                ? "Reduced preview: synchronous end state, no timeline running."
+                : "Live preview reads local fixtures only; production DOM facts and the home effect bus are untouched."}
           </p>
         </section>
       </div>

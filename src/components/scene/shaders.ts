@@ -53,6 +53,7 @@ const FLOW_FRAGMENT = /* glsl */ `
   uniform vec2 uPointer;
   uniform vec3 uVoid;
   uniform vec3 uGraphite;
+  uniform vec3 uAlloy;
   uniform vec3 uGlacier;
   uniform float uGlacierAllowed;
   uniform float uAlpha;
@@ -88,7 +89,9 @@ const FLOW_FRAGMENT = /* glsl */ `
       0.5 * triangle(uTime * 0.55 + p.y * 0.06)
       + 0.5 * triangle(uTime * 0.31 + 0.3)
     );
-    float alpha = uAlpha * bands * envelope;
+    // FX-05: the warp adds at most 0.06 Void->Graphite alpha to the bands,
+    // bounded by the same palette cap and exactly zero outside the beat.
+    float alpha = uAlpha * bands * envelope + uWarp * 0.06 * bands;
 
     // FX-07: cold receding trace while a long-distance station jump runs.
     float radius = length((vUv - 0.5) * vec2(uAspect, 1.0));
@@ -98,13 +101,18 @@ const FLOW_FRAGMENT = /* glsl */ `
     // finer annotation layer locally. Void -> Graphite only; <=0.06 alpha
     // change, no glow, no hue shift and no hit-target or layout movement.
     float lens = (1.0 - smoothstep(0.04, 0.22, distance(vUv, uLiquid.xy))) * uLiquid.z;
-    float localLines = smoothstep(0.72, 0.98, sin((p.x + p.y * 0.7) * 18.0)) * lens * 0.06;
+    float localLines = smoothstep(0.62, 0.96, sin((p.x + p.y * 0.7) * 18.0)) * lens * 0.06;
+    // The revealed second layer is a measured tick scale inside the lens:
+    // Alloy token only, never a glow or a new hue. Its alpha is bounded and it
+    // disappears with the lens (including on reduced/OFF).
+    float scaleTicks = smoothstep(0.58, 0.94, sin((p.x * 1.1 + p.y * 0.35) * 26.0)) * lens * 0.4;
 
     float d = distance(vUv, uPointer * 0.5 + 0.5);
     float trace = uGlacierAllowed * (1.0 - smoothstep(0.0, 0.8, d)) * 0.10 * bands;
 
     vec3 outColour = uVoid
       + (uGraphite - uVoid) * min(0.12, alpha + localLines + recede)
+      + (uAlloy - uVoid) * scaleTicks
       + (uGlacier - uVoid) * trace;
 
     // Reserve the gallery-label quadrant: no field detail behind the copy.
@@ -143,6 +151,7 @@ export function createFlowFieldMaterial(): THREE.ShaderMaterial {
     uTunnel: { value: 0 },
     uVoid: { value: colour.void.clone() },
     uGraphite: { value: colour.graphite.clone() },
+    uAlloy: { value: colour.alloy.clone() },
     uGlacier: { value: colour.glacier.clone() },
     uMaskOrigin: { value: new THREE.Vector2(0.02, 0.02) },
     uMaskSize: { value: new THREE.Vector2(0.34, 0.36) },

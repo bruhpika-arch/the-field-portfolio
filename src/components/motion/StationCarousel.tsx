@@ -37,6 +37,9 @@ export function StationCarousel({
   const gate = useEffectsGate();
   const invalidate = useThree((s) => s.invalidate);
   const live = animated(state);
+  // The hit plane exists only on the research stage in FULL motion. On `/`
+  // there is no raycast target at all, so hero drags always reach Momentum.
+  const canDrag = live && state.sceneMode === "stations";
   const group = useRef<THREE.Group>(null);
   const holder = useRef({ value: 0 });
   const dragging = useRef(false);
@@ -91,7 +94,15 @@ export function StationCarousel({
     const listener = (event: Event) => {
       const detail = (event as CustomEvent<EffectEventDetail>).detail;
       if (!detail || detail.id !== "carousel") return;
-      if (detail.action === "end") return;
+      if (detail.action === "end") {
+        // Guaranteed teardown on an advisory end/handoff: never leave a drag
+        // armed or a ghost facet covering the hero.
+        if (dragging.current) {
+          dragging.current = false;
+          snapTo(targetIndex.current);
+        }
+        return;
+      }
       if (detail.value !== undefined) snapTo(Math.round(detail.value));
       else snapTo(targetIndex.current + (detail.action === "replay" ? 1 : 0));
     };
@@ -103,7 +114,7 @@ export function StationCarousel({
   // Passive wheel and Arrow keys are advisory reads, never a scroll hijack:
   // no preventDefault, no scrollHeight/overflow change, no focus movement.
   useEffect(() => {
-    if (!live) return;
+    if (!canDrag) return;
     const onWheel = (event: WheelEvent) => {
       if (!(gate?.isCurrent("carousel") ?? effectBus.signals.active === "carousel")) return;
       const index = targetIndex.current + (event.deltaY > 0 ? 1 : -1);
@@ -125,7 +136,7 @@ export function StationCarousel({
       rotateTween.current?.kill();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, gate, effectBus, invalidate]);
+  }, [canDrag, gate, effectBus, invalidate]);
 
   useFrame(() => {
     const node = group.current;
@@ -171,6 +182,8 @@ export function StationCarousel({
     }
   });
 
+  const pointerAllowed = () => canDrag && !!group.current?.visible;
+
   const release = (event: ThreeEvent<PointerEvent>) => {
     if (!dragging.current) return;
     dragging.current = false;
@@ -178,7 +191,7 @@ export function StationCarousel({
     target?.releasePointerCapture?.(event.pointerId);
     const nearest = Math.round(-holder.current.value / STEP);
     snapTo(nearest);
-    dispatchEffect("carousel", "start", ((nearest % 3) + 3) % 3);
+    dispatchEffect("carousel", "end");
   };
 
   return (
@@ -189,29 +202,31 @@ export function StationCarousel({
           <lineSegments geometry={frames[index]} material={edges[index]} />
         </group>
       ))}
-      <mesh
-        geometry={resources.geometries.plane}
-        material={resources.materials.hitArea}
-        position={[0, 0, 2.6]}
-        scale={[8, 5, 1]}
-        onPointerDown={(event) => {
-          if (!live) return;
-          event.stopPropagation();
-          (event.target as unknown as CaptureTarget | null)?.setPointerCapture?.(event.pointerId);
-          rotateTween.current?.kill();
-          dragging.current = true;
-          lastX.current = event.clientX;
-        }}
-        onPointerMove={(event) => {
-          if (!dragging.current) return;
-          event.stopPropagation();
-          holder.current.value += (event.clientX - lastX.current) * 0.006;
-          lastX.current = event.clientX;
-          invalidate();
-        }}
-        onPointerUp={release}
-        onPointerCancel={release}
-      />
+      {canDrag && (
+        <mesh
+          geometry={resources.geometries.plane}
+          material={resources.materials.hitArea}
+          position={[0, 0, 2.6]}
+          scale={[8, 5, 1]}
+          onPointerDown={(event) => {
+            if (!pointerAllowed()) return;
+            event.stopPropagation();
+            (event.target as unknown as CaptureTarget | null)?.setPointerCapture?.(event.pointerId);
+            rotateTween.current?.kill();
+            dragging.current = true;
+            lastX.current = event.clientX;
+          }}
+          onPointerMove={(event) => {
+            if (!dragging.current || !pointerAllowed()) return;
+            event.stopPropagation();
+            holder.current.value += (event.clientX - lastX.current) * 0.006;
+            lastX.current = event.clientX;
+            invalidate();
+          }}
+          onPointerUp={release}
+          onPointerCancel={release}
+        />
+      )}
     </group>
   );
 }

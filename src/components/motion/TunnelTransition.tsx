@@ -40,9 +40,17 @@ export function TunnelTransition({
 }) {
   const { state, effectBus } = useField();
   const live = animated(state);
-  const count = compact ? 8 : 12;
-  const geometry = useMemo(() => partialArcGeometry(1), []);
-  useDispose(geometry);
+  // M3: the travel path always uses all 12 partial arcs, including software.
+  // Compact tiers only trim the tail scale after the beat, never the ring count.
+  const count = 12;
+  const geometry = useMemo(() => partialArcGeometry(2.4), []);
+  const alloy = useMemo(() => {
+    const material = resources.materials.path.clone();
+    material.opacity = 0.34; // Alloy <=0.35, never a glow
+    return material;
+  }, [resources.materials.path]);
+  const glacier = useMemo(() => resources.materials.pathActive, [resources.materials.pathActive]);
+  useDispose([geometry, alloy]);
 
   const envelope = useRef({ value: 0 });
   const timeline = useRef<gsap.core.Timeline | null>(null);
@@ -78,8 +86,9 @@ export function TunnelTransition({
     const iris = Math.min(1, progress / 0.2, (1 - progress) / 0.2);
     node.visible = progress > 0.001 && iris > 0.001;
     node.children.forEach((child, index) => {
-      child.position.z = -0.8 - index * 0.42 - progress * 1.6;
-      const scale = Math.max(0.001, iris * (0.82 + index * 0.055));
+      child.position.z = -0.6 - index * 0.28 - progress * 2.2;
+      child.rotation.z = index * 0.18 + progress * 0.7;
+      const scale = Math.max(0.001, iris * (0.8 + index * 0.05) * (compact ? 0.9 : 1));
       child.scale.setScalar(scale);
     });
   });
@@ -90,7 +99,7 @@ export function TunnelTransition({
         <lineSegments
           key={index}
           geometry={geometry}
-          material={index === count - 1 ? resources.materials.pathActive : resources.materials.path}
+          material={index === count - 1 ? glacier : alloy}
         />
       ))}
     </group>

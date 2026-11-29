@@ -8,6 +8,7 @@ import { useField } from "@/components/field-provider";
 import { sceneConfig } from "@/lib/scene-config";
 import { tokens } from "@/lib/tokens";
 import { animated } from "@/components/motion/animation-guard";
+import { DisintegrationBurst } from "@/components/motion/DisintegrationBurst";
 import { EffectsGateProvider } from "@/components/motion/gate-context";
 import { Momentum } from "@/components/motion/Momentum";
 import { StationCarousel } from "@/components/motion/StationCarousel";
@@ -124,6 +125,7 @@ export default function CanvasScene() {
             </AssemblyRig>
           </group>
           <StationApparatus resources={resources} />
+          <DisintegrationBurst />
           <TunnelTransition resources={resources} compact={software || state.media !== "desktop"} />
           <StationCarousel resources={resources} compact={software || state.media !== "desktop"} />
         </ArrivalProvider>

@@ -281,3 +281,31 @@ are green. Playwright/SwiftShader proof is recorded in `/tmp/opencode/v3-proof`
 (home liquid/disintegration/momentum/scroll clips, lab staging and OFF boot).
 SwiftShader numbers are judged against the software tier only; hardware 60 fps
 is **NOT MEASURED HERE**.
+
+## QA remediation (C1, C2, M1, M2, M3)
+
+- **C1** — `StationCarousel` renders its hit plane only on the research stage
+  in FULL motion, and its handlers additionally require a visible parent. A
+  hero drag on `/` therefore emits only `momentum start/end` (and an
+  above-threshold `disintegration start`), never a ghost `carousel start`.
+  `effects-gate` now dispatches an advisory `end` for the previous hero, arms
+  an 1800 ms watchdog and ends everything on `pagehide`/hidden visibility.
+  `Momentum` ignores its own advisory events and zeroes the impulse when the
+  GSAP return starts, so no late second rotation remains.
+- **C2** — `DisintegrationBurst` is a production FX-04 engine driven by
+  `effectBus.signals.disintegration` and `field:v3-effect`, using
+  `createVolumeSamples` at the existing 24/12/0 tier budget and deterministic
+  precomputed ribbon arcs into the probe-tip ellipsoid (0.6 s out, 1.2 s peak
+  dwell, 0.7 s back). The Knowledge Engine strata dim to 0.12 on the same
+  beat. `boostScene` raises the inspector canvas only for the beat and removes
+  the inline override afterwards.
+- **M1** — FE-01's `uLiquid`, `uWarp` and `uTunnel` are written on both render
+  tiers; the software tier keeps a tier-scaled Void→Graphite alpha (<=0.06)
+  and a bounded tick layer revealed inside the lens. FX-05 also displaces the
+  existing measurement layers vertically inside one bounded GSAP envelope.
+- **M2** — on an inspector route the documented 8 mm slab is enlarged and
+  centred into the x330..750 crop with an Alloy outline; the research overview
+  keeps its V2 layout, caveats stay in DOM and the boost is beat-scoped.
+- **M3** — the tunnel travel path always draws 12 partial 292° arcs on every
+  tier (compact trims only scale after the beat), Alloy <=0.34 and one Glacier
+  ring, with a larger receding radius so travel is measurable.

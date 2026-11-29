@@ -17,7 +17,7 @@ import {
   quantizations,
 } from "@/data/cheme";
 import { DataUnavailable } from "./DataUnavailable";
-import { emitV3Effect, useAnimatedMotion } from "./effectEvents";
+import { useEffectTimeline, useAnimatedMotion } from "./effectEvents";
 import { LiquidAnnotations } from "./LiquidAnnotations";
 import {
   emitStationStage,
@@ -52,7 +52,7 @@ function stratumY(index: number) {
 
 function retrievalPoints(index: number): string {
   const y = stratumY(index);
-  return `${queryX},${queryY} ${queryX + 36},${y + 26} ${430 + index * 28},${y + 26} ${coreX - 34},${coreY}`;
+  return `${queryX},${queryY} ${queryX + 36},${y + 26} ${430 + index * 28},${y + 26} ${coreX - 66},${coreY}`;
 }
 
 export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngineProps) {
@@ -63,7 +63,7 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
   const coreRef = useRef<SVGGElement>(null);
   const rotationRef = useRef(0);
   const mountedRef = useRef(false);
-  const probeTimers = useRef<number[]>([]);
+  const timeline = useEffectTimeline();
   const [probing, setProbing] = useState(false);
   const [probeStatus, setProbeStatus] = useState("Probe at rest");
   const { state, effectBus } = useField();
@@ -71,14 +71,6 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
   const motionRef = useRef(state.motion);
 
   useStationPresence(SLUG);
-
-  useEffect(
-    () => () => {
-      probeTimers.current.forEach((timer) => window.clearTimeout(timer));
-      probeTimers.current = [];
-    },
-    [],
-  );
 
   useEffect(() => {
     motionRef.current = state.motion;
@@ -115,31 +107,28 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
   const select = (id: string) => setSelectedId(id);
 
   /**
-   * FX-04 keyboard/screen-reader trigger. The DOM reading panel and the
-   * documented detail stay untouched; only the illustrative faceted core is
-   * dimmed for the probe beat. Reduced/OFF write the reassembled end state
-   * synchronously with no particle beat.
+   * FX-04 keyboard/screen-reader trigger. The DOM half is an illustrative core
+   * highlight plus the status message; the sampled-point engine belongs to the
+   * scene and listens to these events. The reading panel is never dimmed.
+   * Reduced/OFF write the reassembled end state synchronously.
    */
   const probe = () => {
-    probeTimers.current.forEach((timer) => window.clearTimeout(timer));
-    probeTimers.current = [];
+    timeline.reset();
     effectBus.trigger("disintegration", 1);
-    emitV3Effect("disintegration", "start");
+    timeline.start("disintegration");
     if (!animated) {
       setProbing(false);
       setProbeStatus("Probing … reassembled");
-      emitV3Effect("disintegration", "end");
+      timeline.end("disintegration");
       return;
     }
     setProbing(true);
     setProbeStatus("Probing …");
-    probeTimers.current.push(
-      window.setTimeout(() => {
-        setProbing(false);
-        setProbeStatus("Probing … reassembled");
-        emitV3Effect("disintegration", "end");
-      }, 1800),
-    );
+    timeline.after(1800, () => {
+      setProbing(false);
+      setProbeStatus("Probing … reassembled");
+      timeline.end("disintegration");
+    });
   };
 
   const onSlabKeyDown = (event: KeyboardEvent<SVGGElement>, id: string) => {
@@ -224,11 +213,49 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
             data-probing={probing ? "true" : undefined}
           >
             <g className={styles.core} ref={coreRef} aria-hidden="true">
-              <path d={`M ${coreX} ${coreY - 36} L ${coreX + 32} ${coreY - 18} L ${coreX + 32} ${coreY + 18} L ${coreX} ${coreY + 36} L ${coreX - 32} ${coreY + 18} L ${coreX - 32} ${coreY - 18} Z`} />
-              <path className={styles.coreFacetA} d={`M ${coreX} ${coreY - 36} L ${coreX + 32} ${coreY - 18} L ${coreX} ${coreY} Z`} />
-              <path className={styles.coreFacetB} d={`M ${coreX} ${coreY} L ${coreX + 32} ${coreY + 18} L ${coreX} ${coreY + 36} Z`} />
-              <path className={styles.coreFacetC} d={`M ${coreX} ${coreY - 36} L ${coreX - 32} ${coreY - 18} L ${coreX} ${coreY} Z`} />
+              <path d={`M ${coreX} ${coreY - 68} L ${coreX + 64} ${coreY - 34} L ${coreX + 64} ${coreY + 34} L ${coreX} ${coreY + 68} L ${coreX - 64} ${coreY + 34} L ${coreX - 64} ${coreY - 34} Z`} />
+              <path className={styles.coreFacetA} d={`M ${coreX} ${coreY - 68} L ${coreX + 64} ${coreY - 34} L ${coreX} ${coreY} Z`} />
+              <path className={styles.coreFacetB} d={`M ${coreX} ${coreY} L ${coreX + 64} ${coreY + 34} L ${coreX} ${coreY + 68} Z`} />
+              <path className={styles.coreFacetC} d={`M ${coreX} ${coreY - 68} L ${coreX - 64} ${coreY - 34} L ${coreX} ${coreY} Z`} />
             </g>
+          </g>
+
+          {/* FX-03 DOM orientation dial. The long Frost needle makes the
+              ±15° command legible and measurable; the ticks are illustrative
+              marks, not a measured result. No second Glacier role is added. */}
+          <g className={styles.momentumDial} aria-hidden="true">
+            <path
+              className={styles.dialArc}
+              d={`M ${coreX - 88} ${coreY + 36} A 88 88 0 0 1 ${coreX + 88} ${coreY + 36}`}
+            />
+            {[-15, -10, -5, 0, 5, 10, 15].map((tick) => {
+              const radians = ((tick - 90) * Math.PI) / 180;
+              const inner = 78;
+              const outer = 88;
+              return (
+                <line
+                  key={tick}
+                  className={tick === 0 ? styles.dialTickCentre : styles.dialTick}
+                  x1={coreX + Math.cos(radians) * inner}
+                  y1={coreY + Math.sin(radians) * inner}
+                  x2={coreX + Math.cos(radians) * outer}
+                  y2={coreY + Math.sin(radians) * outer}
+                />
+              );
+            })}
+          </g>
+          <g
+            className={styles.dialNeedleGroup}
+            data-momentum={rotation}
+            style={{ transformOrigin: `${coreX}px ${coreY}px` }}
+            aria-hidden="true"
+          >
+            <path
+              className={styles.dialWedge}
+              d={`M ${coreX} ${coreY} L ${coreX} ${coreY - 126} A 126 126 0 0 1 ${coreX + 42} ${coreY - 119} Z`}
+            />
+            <line className={styles.dialNeedle} x1={coreX} y1={coreY} x2={coreX} y2={coreY - 126} />
+            <circle className={styles.dialPivot} cx={coreX} cy={coreY} r={6} />
           </g>
 
           {/* One travelling dash, replayed once per selection, to the core.
@@ -293,6 +320,7 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
         <p className={styles.probeStatus} role="status" aria-live="polite">
           {probeStatus}
         </p>
+        <p className={styles.probeNote}>Illustrative core highlight — no sampled-point result is drawn here.</p>
       </div>
 
       <section className={styles.engineDetail} aria-live="polite" aria-labelledby="engine-detail-title">

@@ -1328,6 +1328,10 @@
   .index { padding-left: var(--space-3); padding-right: var(--space-3); }
   .indexMasthead h1 { font-size: 2.25rem; }
   .railTop { font-size: 0.5625rem; }
+  /* The mirrored status alone owns the rail line on phones; decorative labels
+     would push scrollWidth past the viewport. */
+  .railTop > span[aria-hidden="true"] { display: none; }
+  .stationMirrorStatus { white-space: normal; font-size: 0.5625rem; }
   .station,
   .station[data-variant="evidence"],
   .station[data-variant="knowledge"],
@@ -1423,6 +1427,58 @@
 .coreMomentum[data-momentum="-15"] { transform: rotate(-15deg); }
 .coreMomentum[data-probing="true"] { opacity: 0.12; }
 
+/* A rotated core is lit by the same Frost key as the needle; only Alloy/Frost
+   are used, so no second Glacier focal role is introduced. */
+.coreMomentum[data-momentum="15"] .core path,
+.coreMomentum[data-momentum="-15"] .core path {
+  fill: color-mix(in srgb, var(--frost) 52%, var(--graphite)) !important;
+  stroke: var(--frost);
+}
+
+/* A large, damped orientation needle: the DOM-mirror half of FX-03 must be
+   measurable on its own, independent of the scene's inertia. */
+.momentumDial { pointer-events: none; }
+
+.dialArc {
+  fill: none;
+  stroke: color-mix(in srgb, var(--alloy) 50%, transparent);
+  stroke-width: 1;
+}
+
+.dialTick {
+  stroke: color-mix(in srgb, var(--alloy) 65%, transparent);
+  stroke-width: 1;
+}
+
+.dialTickCentre {
+  stroke: var(--frost);
+  stroke-width: 1.4;
+}
+
+.dialNeedleGroup {
+  transform-box: view-box;
+  transition: transform 900ms var(--field-ease);
+}
+
+.dialNeedleGroup[data-momentum="15"] { transform: rotate(15deg); }
+.dialNeedleGroup[data-momentum="-15"] { transform: rotate(-15deg); }
+
+.dialWedge {
+  fill: color-mix(in srgb, var(--frost) 60%, transparent);
+  stroke: none;
+}
+
+.dialNeedle {
+  stroke: var(--frost);
+  stroke-width: 6;
+}
+
+.dialPivot {
+  fill: var(--void);
+  stroke: var(--frost);
+  stroke-width: 1.4;
+}
+
 .probeControl {
   display: flex;
   flex-wrap: wrap;
@@ -1458,6 +1514,15 @@
   font-family: var(--font-instrument);
   font-size: 0.625rem;
   letter-spacing: 0.08em;
+}
+
+.probeNote {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.5625rem;
+  letter-spacing: 0.06em;
 }
 
 /* FX-06: only the illustrative material plates separate; the 8 mm dimension,

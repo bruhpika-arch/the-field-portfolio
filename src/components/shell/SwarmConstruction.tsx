@@ -48,6 +48,24 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
 
+// Deferred so a StrictMode double-effect or a media-only rerun cancels it on
+// the immediately following mount, while a real unmount (route change) still
+// settles the flag. Module scope survives ref resets between simulated mounts.
+let pendingExitFlag: number | null = null;
+function cancelPendingExitFlag() {
+  if (pendingExitFlag !== null) {
+    window.clearTimeout(pendingExitFlag);
+    pendingExitFlag = null;
+  }
+}
+function scheduleExitFlag(persist: () => void) {
+  if (pendingExitFlag !== null) return;
+  pendingExitFlag = window.setTimeout(() => {
+    pendingExitFlag = null;
+    persist();
+  }, 0);
+}
+
 interface Box {
   x: number;
   y: number;
@@ -97,6 +115,14 @@ export function SwarmConstruction() {
     );
   }, []);
 
+  const persistSeen = useCallback(() => {
+    try {
+      window.localStorage.setItem(SEEN_KEY, "1");
+    } catch {
+      // Storage can be blocked; the settled DOM still never replays.
+    }
+  }, []);
+
   const clearProxies = useCallback(() => {
     timelineRef.current?.cancel();
     timelineRef.current = null;
@@ -117,26 +143,19 @@ export function SwarmConstruction() {
       effectBus.setSwarmProgress(1);
       effectBus.activate(null);
       dispatch("end", 1);
-      if (persist) {
-        try {
-          window.localStorage.setItem(SEEN_KEY, "1");
-        } catch {
-          // Storage can be blocked; the effect still ends correctly.
-        }
-      }
+      if (persist) persistSeen();
     },
-    [clearProxies, dispatch, effectBus],
+    [clearProxies, dispatch, effectBus, persistSeen],
   );
 
   useEffect(() => {
+    // A new mount (including StrictMode's simulated remount) cancels any
+    // flag scheduled by the previous cleanup before it can be written.
+    cancelPendingExitFlag();
     if (pathname !== "/") return;
     if (staticMode) {
       // Reduced/OFF never create a timeline: the settled state is immediate.
-      try {
-        window.localStorage.setItem(SEEN_KEY, "1");
-      } catch {
-        // Non-fatal.
-      }
+      persistSeen();
       effectBus.setSwarmProgress(1);
       return;
     }
@@ -477,21 +496,41 @@ export function SwarmConstruction() {
       if (!CAMERA_KEYS.has(event.key)) finish(true);
     };
     const onResize = () => finish(true);
+    // Leaving the document (reload, back/forward, external link) is an early
+    // exit: the arrival must not replay on the visitor's next visit.
+    const onPageHide = () => {
+      if (!finishedRef.current) persistSeen();
+    };
 
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
+    window.addEventListener("pagehide", onPageHide);
 
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pagehide", onPageHide);
       hero?.removeEventListener("pointerdown", onTouch);
       window.cancelAnimationFrame(followFrame);
       clearProxies();
       effectBus.setSwarmProgress(1);
       effectBus.activate(null);
       setRunning(false);
+      // Real unmount/navigation away is an early exit: settle the flag so the
+      // construction never replays. StrictMode/media reruns cancel this on
+      // their immediate next mount.
+      if (!finishedRef.current) scheduleExitFlag(persistSeen);
     };
-  }, [clearProxies, dispatch, effectBus, finish, pathname, staticMode, state.media]);
+  }, [
+    clearProxies,
+    dispatch,
+    effectBus,
+    finish,
+    pathname,
+    persistSeen,
+    staticMode,
+    state.media,
+  ]);
 
   if (!eligible) return null;
 

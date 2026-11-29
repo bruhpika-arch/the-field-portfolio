@@ -13,6 +13,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useField } from "@/components/field-provider";
 import { animated } from "./animation-guard";
 import { EFFECT_EVENT, type EffectEventDetail } from "./effects-gate";
+import { boostScene } from "./scene-boost";
 
 export interface SpecimenFlipState {
   /** 0..1 -> 0..180 degrees about the cell's long axis. */
@@ -45,6 +46,7 @@ export function SpecimenFlip({ children }: { children: ReactNode }) {
   useEffect(
     () => () => {
       timeline.current?.kill();
+      boostScene(false);
     },
     [],
   );
@@ -59,17 +61,25 @@ export function SpecimenFlip({ children }: { children: ReactNode }) {
       if (!animated(state)) {
         flip.current.rotation = 0;
         flip.current.separation = 0;
+        boostScene(false);
         invalidate();
         return;
       }
+      boostScene(true);
       if (next === 1) {
         timeline.current = gsap
-          .timeline({ onUpdate: invalidate })
+          .timeline({
+            onUpdate: invalidate,
+            onComplete: () => boostScene(false),
+          })
           .to(flip.current, { rotation: 1, duration: 0.9, ease: "power2.inOut" })
           .to(flip.current, { separation: 1, duration: 0.5, ease: "power2.out" });
       } else {
         timeline.current = gsap
-          .timeline({ onUpdate: invalidate })
+          .timeline({
+            onUpdate: invalidate,
+            onComplete: () => boostScene(false),
+          })
           .to(flip.current, { separation: 0, duration: 0.5, ease: "power2.in" })
           .to(flip.current, { rotation: 0, duration: 0.9, ease: "power2.inOut" });
       }
@@ -84,6 +94,7 @@ export function SpecimenFlip({ children }: { children: ReactNode }) {
     timeline.current?.kill();
     flip.current.rotation = 0;
     flip.current.separation = 0;
+    boostScene(false);
   });
 
   return <FlipContext.Provider value={flip}>{children}</FlipContext.Provider>;

@@ -13,7 +13,12 @@ import { KineticText } from "@/components/ui";
 import { SceneGate } from "@/components/shell";
 import { useField } from "@/components/field-provider";
 import { projects } from "@/data/projects";
-import { emitV3Effect, useAnimatedMotion } from "./effectEvents";
+import {
+  CLIP_MS,
+  dispatchTravelEffects,
+  useEffectTimeline,
+  useAnimatedMotion,
+} from "./effectEvents";
 import { StationPreview, type PreviewVariant } from "./StationPreview";
 import styles from "./research.module.css";
 
@@ -37,7 +42,7 @@ export function ResearchIndex() {
   const railRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const mirrored = useRef(0);
-  const travelTimers = useRef<number[]>([]);
+  const timeline = useEffectTimeline();
 
   const applyMirror = useCallback((index: number) => {
     mirrored.current = index;
@@ -64,29 +69,17 @@ export function ResearchIndex() {
     }
   }, []);
 
-  /** Advisory exit/genie + short clip or earned tunnel for a facet change. */
+  /** FX-02 ambient + genie boundary, then clip/tunnel after a clean handoff. */
   const dispatchTravel = useCallback(
     (from: number, to: number) => {
-      const distance = Math.abs(to - from);
-      if (distance === 0) return;
-      travelTimers.current.forEach((timer) => window.clearTimeout(timer));
-      travelTimers.current = [];
-      const id = distance > 1 ? "tunnel" : "clip";
-      emitV3Effect("genie", "start");
-      emitV3Effect(id, "start");
-      if (!animated) {
-        emitV3Effect(id, "end");
-        emitV3Effect("genie", "end");
-        return;
-      }
-      travelTimers.current.push(
-        window.setTimeout(() => {
-          emitV3Effect(id, "end");
-          emitV3Effect("genie", "end");
-        }, distance > 1 ? 900 : 420),
+      dispatchTravelEffects(
+        timeline,
+        Math.abs(to - from),
+        animated,
+        () => effectBus.signals.active === "flythrough",
       );
     },
-    [animated],
+    [animated, effectBus, timeline],
   );
 
   const selectStation = useCallback(
@@ -104,22 +97,17 @@ export function ResearchIndex() {
     [applyMirror, dispatchTravel, effectBus, setActiveStation, setHovered],
   );
 
-  useEffect(() => () => {
-    travelTimers.current.forEach((timer) => window.clearTimeout(timer));
-  }, []);
-
   // Initial DOM state is written from the bus (0 on a deep link or first load)
   // before the first paint-sensitive effect; FX-08 entry settle follows.
   useEffect(() => {
     applyMirror(effectBus.signals.carouselIndex);
-    emitV3Effect("clip", "start");
+    timeline.start("clip");
     if (!animated) {
-      emitV3Effect("clip", "end");
+      timeline.end("clip");
       return;
     }
-    const timer = window.setTimeout(() => emitV3Effect("clip", "end"), 420);
-    return () => window.clearTimeout(timer);
-  }, [animated, applyMirror, effectBus]);
+    timeline.after(CLIP_MS, () => timeline.end("clip"));
+  }, [animated, applyMirror, effectBus, timeline]);
 
   useEffect(() => {
     if (!animated) {

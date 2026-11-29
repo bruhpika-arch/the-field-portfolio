@@ -138,6 +138,7 @@ export function LivingField({
 
   const filamentsRef = useRef(filaments);
   const layersRef = useRef(layers);
+  const warpGroup = useRef<THREE.Group>(null);
   useEffect(() => {
     flowRef.current = flow;
     filamentsRef.current = filaments;
@@ -152,6 +153,8 @@ export function LivingField({
       uniforms.uLiquid.value.set(0.5, 0.5, 0);
       uniforms.uWarp.value = 0;
       uniforms.uTunnel.value = 0;
+      uniforms.uAlpha.value = software ? 0.036 : 0.06;
+      if (warpGroup.current) warpGroup.current.position.y = 0;
       return;
     }
     const signals = motionBus.signals;
@@ -191,18 +194,27 @@ export function LivingField({
     }
     lastTunnel.current = effects.tunnel;
 
-    if (!software) {
-      const uniforms = flowRef.current.uniforms;
-      uniforms.uTime.value = signals.time;
-      uniforms.uEnergy.value = signals.energy;
-      uniforms.uPointer.value.set(pointer.x, pointer.y);
-      uniforms.uAspect.value = planeSize.width / planeSize.height;
-      // The probe tip is the frame's single Glacier role; the pointer trace is
-      // gated off while it is present.
-      uniforms.uGlacierAllowed.value = 0;
-      uniforms.uLiquid.value.set(lens.current.x, lens.current.y, lens.current.strength);
-      uniforms.uWarp.value = warp.current.value;
-      uniforms.uTunnel.value = tunnel.current.value;
+    // M1: all three V3 uniforms are written on BOTH render tiers. The software
+    // tier keeps a smaller Void->Graphite alpha (<=0.06) and one full-frame
+    // pass, never a second warp pass or a glow.
+    const uniforms = flowRef.current.uniforms;
+    uniforms.uTime.value = signals.time;
+    uniforms.uEnergy.value = signals.energy;
+    uniforms.uPointer.value.set(pointer.x, pointer.y);
+    uniforms.uAspect.value = planeSize.width / planeSize.height;
+    // The probe tip is the frame's single Glacier role; the pointer trace is
+    // gated off while it is present.
+    uniforms.uGlacierAllowed.value = 0;
+    uniforms.uAlpha.value = software ? 0.036 : 0.06;
+    uniforms.uLiquid.value.set(lens.current.x, lens.current.y, lens.current.strength);
+    uniforms.uWarp.value = warp.current.value;
+    uniforms.uTunnel.value = tunnel.current.value;
+
+    // FX-05 canvas-only domain displacement: the same bounded envelope shifts
+    // the existing measurement layers vertically, reversible with scroll and
+    // exactly zero at rest. DOM typography and layout are untouched.
+    if (warpGroup.current) {
+      warpGroup.current.position.y = warp.current.value * (software ? 0.45 : 0.28);
     }
 
     const finePointer = signals.pointerActive ? 1 : 0;
@@ -231,38 +243,43 @@ export function LivingField({
   // React state is touched per frame.
   return (
     <group>
-      {!software && (
-        <mesh
-          geometry={resources.geometries.plane}
-          position={[0, 0, -4.2]}
-          scale={[planeSize.width, planeSize.height, 1]}
-          material={flow}
-          renderOrder={-3}
-        />
-      )}
+      {/* M1: one FE-01 pass on every tier; software uses the tier-scaled alpha. */}
+      <mesh
+        geometry={resources.geometries.plane}
+        position={[0, 0, -4.2]}
+        scale={[planeSize.width, planeSize.height, 1]}
+        material={flow}
+        renderOrder={-3}
+      />
 
-      {LAYER_Z.map((z, index) => (
-        <DepthLayer
-          key={z}
-          z={z}
-          index={index}
-          material={layers[index]}
-          geometry={resources.geometries.plane}
-          pointer={motionBus.signals.pointerSmoothed}
-          energy={motionBus.signals.energy}
-          phase={motionBus.signals.phase}
-          enabled={full && state.media !== "mobile"}
-        />
-      ))}
+      <group
+        ref={(node) => {
+          warpGroup.current = node;
+        }}
+      >
+        {LAYER_Z.map((z, index) => (
+          <DepthLayer
+            key={z}
+            z={z}
+            index={index}
+            material={layers[index]}
+            geometry={resources.geometries.plane}
+            pointer={motionBus.signals.pointerSmoothed}
+            energy={motionBus.signals.energy}
+            phase={motionBus.signals.phase}
+            enabled={full && state.media !== "mobile"}
+          />
+        ))}
 
-      {filaments.map((filament, index) => (
-        <lineSegments
-          key={index}
-          geometry={filament.geometry}
-          material={filament.material}
-          renderOrder={-1}
-        />
-      ))}
+        {filaments.map((filament, index) => (
+          <lineSegments
+            key={index}
+            geometry={filament.geometry}
+            material={filament.material}
+            renderOrder={-1}
+          />
+        ))}
+      </group>
     </group>
   );
 }

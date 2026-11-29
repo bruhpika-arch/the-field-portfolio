@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { SceneMount } from "@/components/scene";
 import { KineticText } from "@/components/ui";
 import { SceneGate } from "@/components/shell";
@@ -13,7 +13,11 @@ import {
   KnowledgeEngine,
   ThermalEnvironment,
 } from "@/components/research";
-import { emitV3Effect, useAnimatedMotion } from "@/components/research/effectEvents";
+import {
+  dispatchTravelEffects,
+  useEffectTimeline,
+  useAnimatedMotion,
+} from "@/components/research/effectEvents";
 import { emitStationClear } from "@/components/research/instrumentMotion";
 import { parallmCli } from "@/data/parallm";
 import { quantizations } from "@/data/cheme";
@@ -56,7 +60,7 @@ export function SpatialInspector({ project }: { project: Project }) {
   const [exploded, setExploded] = useState(false);
   const [flipStatus, setFlipStatus] = useState("Layers assembled");
   const [flipDockStatus, setFlipDockStatus] = useState("ASSEMBLED");
-  const effectTimers = useRef<number[]>([]);
+  const timeline = useEffectTimeline();
 
   /**
    * Project identity is derived state: reset the reading UI during render when
@@ -91,78 +95,60 @@ export function SpatialInspector({ project }: { project: Project }) {
     };
   }, [project.slug, setInspectorOpen]);
 
-  useEffect(
-    () => () => {
-      effectTimers.current.forEach((timer) => window.clearTimeout(timer));
-      effectTimers.current = [];
-    },
-    [],
-  );
+  // Route changes and unmount end every advisory effect still on stage.
+  useEffect(() => {
+    timeline.reset();
+  }, [project.slug, timeline]);
 
-  /** Advisory exit travel: genie at the boundary, clip for a facet hop, or
-      the earned tunnel for a cross-facet jump (>1 facet). */
+  /** Advisory exit travel with a clean, single-hero handoff. */
   const dispatchExit = (from: number, to: number) => {
-    const distance = Math.abs(to - from);
-    const id = distance > 1 ? "tunnel" : "clip";
-    emitV3Effect("genie", "start");
-    emitV3Effect(id, "start");
-    if (!animated) {
-      emitV3Effect(id, "end");
-      emitV3Effect("genie", "end");
-      return;
-    }
-    effectTimers.current.push(
-      window.setTimeout(() => {
-        emitV3Effect(id, "end");
-        emitV3Effect("genie", "end");
-      }, distance > 1 ? 900 : 420),
+    dispatchTravelEffects(
+      timeline,
+      Math.abs(to - from),
+      animated,
+      effectBus.signals.active === "flythrough",
     );
   };
 
   /** FX-03 DOM mirror. Reduced/OFF write the committed rest state at once. */
   const rotate = (degrees: -15 | 0 | 15) => {
     const next = animated ? degrees : 0;
-    effectTimers.current.forEach((timer) => window.clearTimeout(timer));
-    effectTimers.current = [];
+    timeline.reset();
     setMomentum(next);
     setMomentumStatus(next === 0 ? "REST" : `${next > 0 ? "+" : ""}${next}°`);
     setMomentumDetail(
       next === 0 ? "Rest — no inertia" : `Rotated ${next > 0 ? "+" : ""}${next}° — settling`,
     );
-    emitV3Effect("momentum", "start", next);
+    timeline.start("momentum", next);
     if (!animated) {
-      emitV3Effect("momentum", "end", next);
+      timeline.end("momentum", next);
       return;
     }
-    effectTimers.current.push(
-      window.setTimeout(() => emitV3Effect("momentum", "end", next), 900),
-    );
+    timeline.after(900, () => timeline.end("momentum", next));
   };
 
   /** FX-06 dock control. The reading-side layer brief and every Data
       unavailable state stay mounted while the illustrative plates separate. */
   const toggleExplode = () => {
     const next = !exploded;
-    effectTimers.current.forEach((timer) => window.clearTimeout(timer));
-    effectTimers.current = [];
+    timeline.reset();
     setExploded(next);
     effectBus.trigger("flip", next ? 1 : 0);
-    emitV3Effect("flip", "start", next ? 1 : 0);
+    timeline.start("flip", next ? 1 : 0);
     setFlipStatus(next ? "Exploded — documented layers shown" : "Layers assembled");
     setFlipDockStatus(next ? "EXPLODED" : "ASSEMBLED");
     if (!animated) {
-      emitV3Effect("flip", "end", next ? 1 : 0);
+      timeline.end("flip", next ? 1 : 0);
       return;
     }
-    effectTimers.current.push(
-      window.setTimeout(() => emitV3Effect("flip", "end", next ? 1 : 0), 900),
-    );
+    timeline.after(900, () => timeline.end("flip", next ? 1 : 0));
   };
 
   const close = () => {
     emitStationClear(project.slug);
-    emitV3Effect("genie", "start");
-    emitV3Effect("genie", "end");
+    timeline.reset();
+    timeline.start("genie");
+    timeline.end("genie");
     setInspectorOpen(false);
     setSelected(null);
     if (pathname !== "/research") router.push("/research");
@@ -214,7 +200,7 @@ export function SpatialInspector({ project }: { project: Project }) {
               </p>
             ))}
             <section aria-labelledby="overview-tags">
-              <h3 id="overview-tags">Topics</h3>
+              <h2 id="overview-tags">Topics</h2>
               <ul className={styles.tagList}>
                 {project.tags.map((tag) => (
                   <li className={styles.tag} key={tag}>
@@ -238,7 +224,7 @@ export function SpatialInspector({ project }: { project: Project }) {
               </p>
             ))}
             <section aria-labelledby="method-stages">
-              <h3 id="method-stages">Documented stages</h3>
+              <h2 id="method-stages">Documented stages</h2>
               {project.stages.map((stage) => (
                 <article className={styles.stageEntry} key={stage.id}>
                   <p className={styles.stageEntryLabel}>{stage.label}</p>
@@ -259,7 +245,7 @@ export function SpatialInspector({ project }: { project: Project }) {
               ))}
             </section>
             <section aria-labelledby="method-tools">
-              <h3 id="method-tools">Tooling</h3>
+              <h2 id="method-tools">Tooling</h2>
               <ul className={styles.tagList}>
                 {project.tools.map((tool) => (
                   <li className={styles.tag} key={tool}>
@@ -284,7 +270,7 @@ export function SpatialInspector({ project }: { project: Project }) {
             ) : null}
             {project.slug === "battery-thermal" ? (
               <section aria-labelledby="evidence-conditions">
-                <h3 id="evidence-conditions">Plot integrity</h3>
+                <h2 id="evidence-conditions">Plot integrity</h2>
                 <p className={styles.prose}>
                   Only documented material properties and documented example console values are plotted.
                   The following series were not supplied and are shown as unavailable in the instrument:
@@ -335,7 +321,7 @@ export function SpatialInspector({ project }: { project: Project }) {
               ))}
             </ul>
             <section aria-labelledby="artifacts-tools">
-              <h3 id="artifacts-tools">Tooling</h3>
+              <h2 id="artifacts-tools">Tooling</h2>
               <ul className={styles.monospaceList}>
                 {project.tools.map((tool) => (
                   <li key={tool}>{tool}</li>
@@ -344,7 +330,7 @@ export function SpatialInspector({ project }: { project: Project }) {
             </section>
             {project.slug === "parallm-pybamm" ? (
               <section aria-labelledby="artifacts-cli">
-                <h3 id="artifacts-cli">Documented CLI commands</h3>
+                <h2 id="artifacts-cli">Documented CLI commands</h2>
                 <ul className={styles.monospaceList}>
                   {parallmCli.map((command) => (
                     <li key={command}>{command}</li>
@@ -354,7 +340,7 @@ export function SpatialInspector({ project }: { project: Project }) {
             ) : null}
             {project.slug === "cheme-llm" ? (
               <section aria-labelledby="artifacts-models">
-                <h3 id="artifacts-models">Published GGUF builds</h3>
+                <h2 id="artifacts-models">Published GGUF builds</h2>
                 <ul className={styles.monospaceList}>
                   {quantizations.map((item) => (
                     <li key={item.label}>
@@ -366,7 +352,7 @@ export function SpatialInspector({ project }: { project: Project }) {
             ) : null}
             {project.slug === "battery-thermal" ? (
               <section aria-labelledby="artifacts-charts">
-                <h3 id="artifacts-charts">Committed chart datasets</h3>
+                <h2 id="artifacts-charts">Committed chart datasets</h2>
                 <ul className={styles.monospaceList}>
                   {documentedThermalDatasets.map((dataset) => (
                     <li key={dataset.id}>
@@ -377,7 +363,7 @@ export function SpatialInspector({ project }: { project: Project }) {
               </section>
             ) : null}
             <section aria-labelledby="artifacts-limits">
-              <h3 id="artifacts-limits">Limitations</h3>
+              <h2 id="artifacts-limits">Limitations</h2>
               <ul className={styles.monospaceList}>
                 {project.limitations.map((limitation) => (
                   <li key={limitation}>{limitation}</li>

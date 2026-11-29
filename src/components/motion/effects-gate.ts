@@ -49,6 +49,8 @@ export interface EffectsGate {
   handle(detail: EffectEventDetail): void;
   /** Adds the window listener; returns a detach function (full teardown). */
   attach(): () => void;
+  /** Ends the current hero unconditionally (navigation/handoff safety). */
+  endAll(): void;
   isCurrent(id: V3EffectId): boolean;
   snapshot(): GateSnapshot;
 }
@@ -71,9 +73,12 @@ export function createEffectsGate(bus: EffectBus): EffectsGate {
   let handoffUntil = 0;
   let eventCount = 0;
   let lastEvent: EffectEventDetail | null = null;
+  let watchdog: ReturnType<typeof setTimeout> | null = null;
   const timers = new Set<ReturnType<typeof setTimeout>>();
 
   const clearTimers = () => {
+    if (watchdog) clearTimeout(watchdog);
+    watchdog = null;
     timers.forEach((timer) => clearTimeout(timer));
     timers.clear();
   };
@@ -90,7 +95,11 @@ export function createEffectsGate(bus: EffectBus): EffectsGate {
       if (current && current !== id) {
         // Deactivate the previous hero before activating the next. Its visual
         // tail (bus one-shot damping) may overlap only inside the handoff window.
+        const previous = current;
         bus.activate(null);
+        // Advisory end so scene consumers always tear down the old hero instead
+        // of leaving an invisible hit plane or a stuck canvas on stage.
+        dispatchEffect(previous, "end");
         if (now - lastStartAt <= HANDOFF_MS) {
           handoffUntil = now + HANDOFF_MS;
           const timer = setTimeout(() => {
@@ -108,10 +117,18 @@ export function createEffectsGate(bus: EffectBus): EffectsGate {
       // One-shot triggers default to full strength when the advisory event
       // carries no explicit value (e.g. PROBE / DISPERSE, phase genie).
       bus.trigger(id, value ?? 1);
+      // A hero is never allowed to stay active forever (V03/V11 ghost hero).
+      if (watchdog) clearTimeout(watchdog);
+      watchdog = setTimeout(() => {
+        if (current === id) gate.end(id);
+        watchdog = null;
+      }, 1800);
     },
     end(id) {
       if (current === id) {
         current = null;
+        if (watchdog) clearTimeout(watchdog);
+        watchdog = null;
         bus.activate(null);
       }
     },
@@ -142,13 +159,23 @@ export function createEffectsGate(bus: EffectBus): EffectsGate {
       const listener = (event: Event) => {
         gate.handle((event as CustomEvent<EffectEventDetail>).detail);
       };
+      const onLeave = () => {
+        if (document.hidden) gate.endAll();
+      };
       window.addEventListener(EFFECT_EVENT, listener);
+      window.addEventListener("pagehide", gate.endAll);
+      document.addEventListener("visibilitychange", onLeave);
       return () => {
         window.removeEventListener(EFFECT_EVENT, listener);
-        clearTimers();
-        current = null;
-        bus.activate(null);
+        window.removeEventListener("pagehide", gate.endAll);
+        document.removeEventListener("visibilitychange", onLeave);
+        gate.endAll();
       };
+    },
+    endAll() {
+      clearTimers();
+      current = null;
+      bus.activate(null);
     },
     isCurrent(id) {
       return current === id;

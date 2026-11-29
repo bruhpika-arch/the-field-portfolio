@@ -43,12 +43,24 @@ export function Momentum({ children }: { children: ReactNode }) {
   const lastX = useRef(0);
   const lastTime = useRef(0);
   const returnTween = useRef<gsap.core.Tween | null>(null);
+  // Our own drag dispatches advisory events; the window listener must not
+  // interpret them as DOM dock commands (that used to start a return tween
+  // mid-drag and leave a residual rotation at rest).
+  const emitting = useRef(false);
+  const emit = (action: "start" | "end", value?: number) => {
+    emitting.current = true;
+    dispatchEffect("momentum", action, value);
+    emitting.current = false;
+  };
 
   // GSAP tweens a holder object, not a primitive. Defined separately so both
   // the pointer path and the DOM path share exactly one return behaviour.
   const holder = useRef({ value: 0 });
   const startReturn = () => {
     returning.current = true;
+    // The impulse is handed to GSAP exactly once; never let it decay again
+    // after the return completes (that caused a second, late rotation).
+    impulse.current = 0;
     returnTween.current?.kill();
     holder.current.value = angle.current;
     returnTween.current = gsap.to(holder.current, {
@@ -78,9 +90,9 @@ export function Momentum({ children }: { children: ReactNode }) {
   useEffect(() => {
     const listener = (event: Event) => {
       const detail = (event as CustomEvent<EffectEventDetail>).detail;
-      if (!detail || detail.id !== "momentum") return;
+      if (!detail || detail.id !== "momentum" || emitting.current) return;
       if (detail.action === "end") {
-        if (!dragging.current) startReturn();
+        if (!dragging.current && !returning.current) startReturn();
         return;
       }
       if (detail.action !== "start") return;
@@ -129,7 +141,7 @@ export function Momentum({ children }: { children: ReactNode }) {
     if (Math.abs(impulse.current) >= DISINTEGRATE_AT) {
       dispatchEffect("disintegration", "start", Math.min(1, Math.abs(impulse.current) / 60));
     }
-    dispatchEffect("momentum", "end");
+    emit("end");
     startReturn();
   };
 
@@ -144,7 +156,7 @@ export function Momentum({ children }: { children: ReactNode }) {
     impulse.current = 0;
     lastX.current = event.clientX;
     lastTime.current = performance.now();
-    dispatchEffect("momentum", "start");
+    emit("start");
     invalidate();
   };
 
