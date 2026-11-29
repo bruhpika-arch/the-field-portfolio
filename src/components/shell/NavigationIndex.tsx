@@ -92,13 +92,15 @@ export function NavigationIndex() {
         <span className="field-index-trigger__key" aria-hidden="true">/</span>
       </button>
 
-      {open && (
-        <div
-          className="field-index"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) close();
-          }}
-        >
+      <div
+        className="field-index"
+        data-open={open}
+        aria-hidden={!open}
+        inert={!open}
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) close();
+        }}
+      >
           <div
             className="field-index__dialog"
             ref={dialogRef}
@@ -155,8 +157,7 @@ export function NavigationIndex() {
               <span className="field-mono field-faint">HBK · FIELD SYSTEM</span>
             </div>
           </div>
-        </div>
-      )}
+      </div>
     </>
   );
 }

@@ -1,12 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 import {
   evidenceEdges,
   evidenceNodes,
   parallmStatus,
   type EvidenceNode,
 } from "@/data/parallm";
+import {
+  emitStationStage,
+  useEnergySignal,
+  useStationPresence,
+} from "./instrumentMotion";
 import styles from "./research.module.css";
 
 /**
@@ -15,11 +26,14 @@ import styles from "./research.module.css";
  * The planes, routed polylines and machined discs are illustrative geometry;
  * every label, field and caveat comes from src/data/parallm.ts. Selecting a
  * stage highlights only the documented edges touching it and reveals the
- * supported detail, including explicit "Unavailable" fields.
+ * supported detail, including explicit "Unavailable" fields. Reveal motion is
+ * CSS on SVG refs: no React state changes per frame.
  */
 export interface EvidenceNetworkProps {
   onStageChange?: (label: string) => void;
 }
+
+const SLUG = "parallm-pybamm" as const;
 
 const nodeX = (index: number) => 96 + index * 142;
 const nodeY = 234;
@@ -39,10 +53,14 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
   const selected = evidenceNodes.find((node) => node.id === selectedId) ?? evidenceNodes[0];
   const selectedIndex = evidenceNodes.findIndex((node) => node.id === selectedId);
   const documentIndex = selectedIndex % evidenceNodes.length;
+  const energyRef = useEnergySignal<HTMLDivElement>();
+
+  useStationPresence(SLUG);
 
   useEffect(() => {
     onStageChange?.(selected.stage);
-  }, [onStageChange, selected.stage]);
+    emitStationStage(SLUG, selected.id, selected.stage);
+  }, [onStageChange, selected.id, selected.stage]);
 
   const related = useMemo(() => {
     const nodes = new Set<string>([selectedId]);
@@ -66,7 +84,7 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
   };
 
   return (
-    <div className={styles.viz}>
+    <div className={styles.viz} ref={energyRef}>
       <div className={styles.vizHeader}>
         <span className={styles.vizKicker}>01 / Evidence trace — provenance graph</span>
         <p className={styles.vizTitle}>Documented evidence path</p>
@@ -95,16 +113,24 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
             </marker>
           </defs>
 
-          {/* Five abstract source-document planes: ruled lines, no fake glyphs. */}
+          {/* Five abstract source-document planes: ruled lines, no fake glyphs.
+              CSS separates them in depth (offset) and yaw (±1.5°) on entry. */}
           {evidenceNodes.map((node, index) => {
             const x = 46 + index * 142;
             const y = 34 + (index % 2) * 6;
             const isDocument = index === documentIndex;
+            const planeStyle = {
+              "--i": index,
+              "--plane-x": isDocument ? "-5px" : "0px",
+              "--plane-y": isDocument ? "-6px" : "0px",
+              "--plane-rot": index % 2 === 0 ? "-1.5deg" : "1.5deg",
+              "--plane-collapse": index < 2 ? "9px" : "-9px",
+            } as CSSProperties;
             return (
               <g
                 key={`plane-${node.id}`}
                 className={`${styles.plane} ${isDocument ? styles.planeActive : ""}`}
-                transform={isDocument ? "translate(-5 -6)" : undefined}
+                style={planeStyle}
                 aria-hidden="true"
               >
                 <path
@@ -123,7 +149,10 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
             );
           })}
 
-          {/* Documented edges: upper route forward, lower route feedback. */}
+          {/* Documented edges: upper route forward, lower route feedback.
+              Re-keyed with the selection so the paths reveal progressively
+              (120 ms stagger: literature → extraction → representation →
+              validation → integration) instead of redrawing instantly. */}
           {evidenceEdges.map((edge) => {
             const active = related.edges.includes(edge);
             const touches = edge.source === selectedId || edge.target === selectedId;
@@ -132,16 +161,23 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
               : touches
                 ? "evidence-arrow-frost"
                 : "evidence-arrow-alloy";
+            const stageIndex = evidenceNodes.findIndex((node) => node.id === edge.source);
             return (
               <polyline
-                key={`${edge.source}-${edge.target}`}
+                key={`${selectedId}-${edge.source}-${edge.target}`}
                 className={`${styles.edgePath} ${active ? styles.edgePathActive : touches ? styles.edgePathRelated : ""}`}
                 points={edgePoints(edge.source, edge.target)}
+                pathLength={1}
+                style={{ "--i": stageIndex } as CSSProperties}
                 markerEnd={`url(#${marker})`}
                 aria-hidden="true"
               />
             );
           })}
+
+          {/* A hairline energy trace: opacity is driven by the shared motion
+              bus at ≤10 Hz. Alloy only; no new focal role. */}
+          <path className={styles.energyGuide} d="M 22 262 H 738" aria-hidden="true" />
 
           {/* Stage discs — also operable from the real button row below. */}
           {evidenceNodes.map((node, index) => {
@@ -195,27 +231,29 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
       </div>
 
       <section className={styles.evidenceDetail} aria-live="polite" aria-labelledby="evidence-detail-title">
-        <div className={styles.detailMain}>
-          <span className={styles.badge}>{selected.stage}</span>
-          <p id="evidence-detail-title" className={styles.detailTitle}>
-            {selected.label}
-          </p>
-          <p>{selected.detail}</p>
-          {selected.caveat ? <p className={styles.caveat}>{selected.caveat}</p> : null}
+        <div className={styles.detailReveal} key={selectedId}>
+          <div className={styles.detailMain}>
+            <span className={styles.badge}>{selected.stage}</span>
+            <p id="evidence-detail-title" className={styles.detailTitle}>
+              {selected.label}
+            </p>
+            <p>{selected.detail}</p>
+            {selected.caveat ? <p className={styles.caveat}>{selected.caveat}</p> : null}
+          </div>
+          <dl className={styles.fieldList}>
+            {selected.fields.map((field) => (
+              <div className={styles.fieldRow} key={field.label}>
+                <dt className={styles.fieldLabel}>{field.label}</dt>
+                <dd className={styles.fieldValue}>
+                  {field.value}
+                  {field.status === "unavailable" ? (
+                    <span className={styles.unavailableTag}>Unavailable</span>
+                  ) : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <dl className={styles.fieldList}>
-          {selected.fields.map((field) => (
-            <div className={styles.fieldRow} key={field.label}>
-              <dt className={styles.fieldLabel}>{field.label}</dt>
-              <dd className={styles.fieldValue}>
-                {field.value}
-                {field.status === "unavailable" ? (
-                  <span className={styles.unavailableTag}>Unavailable</span>
-                ) : null}
-              </dd>
-            </div>
-          ))}
-        </dl>
       </section>
     </div>
   );

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { SceneMount } from "@/components/scene";
+import { KineticText } from "@/components/ui";
 import { useField } from "@/components/field-provider";
 import {
   DataUnavailable,
@@ -11,6 +12,7 @@ import {
   KnowledgeEngine,
   ThermalEnvironment,
 } from "@/components/research";
+import { emitStationClear } from "@/components/research/instrumentMotion";
 import { parallmCli } from "@/data/parallm";
 import { quantizations } from "@/data/cheme";
 import { documentedThermalDatasets, unavailableThermalSeries } from "@/data/thermal";
@@ -70,6 +72,7 @@ export function SpatialInspector({ project }: { project: Project }) {
   }, [project.slug, setInspectorOpen]);
 
   const close = () => {
+    emitStationClear(project.slug);
     setInspectorOpen(false);
     setSelected(null);
     if (pathname !== "/research") router.push("/research");
@@ -310,7 +313,7 @@ export function SpatialInspector({ project }: { project: Project }) {
           {instrument}
         </div>
 
-        <div className={styles.dock} role="group" aria-label="Instrument dock">
+        <div key={`${project.slug}-dock`} className={styles.dock} role="group" aria-label="Instrument dock">
           <span className={styles.dockId}>
             {project.index} / {project.station}
           </span>
@@ -329,13 +332,15 @@ export function SpatialInspector({ project }: { project: Project }) {
         </div>
       </div>
 
-      <aside className={styles.panel} aria-label="Reading panel">
+      <aside key={project.slug} className={styles.panel} aria-label="Reading panel">
         <header className={styles.panelHeader}>
           <div className={styles.panelHeaderText}>
             <span className={styles.panelMeta}>
               Station {project.index} / {project.station}
             </span>
-            <h1>{project.title}</h1>
+            <h1>
+              <KineticText as="span" text={project.title} reveal delay={180} />
+            </h1>
             <p className={styles.summary}>{project.subtitle}</p>
           </div>
           <button type="button" className={styles.closeButton} onClick={close} aria-label="Close inspector">

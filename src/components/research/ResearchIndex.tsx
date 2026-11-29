@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { SceneMount } from "@/components/scene";
+import { KineticText } from "@/components/ui";
 import { useField } from "@/components/field-provider";
 import { projects } from "@/data/projects";
 import type { ProjectSlug } from "@/types";
@@ -33,7 +34,9 @@ export function ResearchIndex() {
       <div className={styles.indexBody}>
         <header className={styles.indexMasthead}>
           <span className={styles.vizKicker}>Research / instrument 03 / three stations</span>
-          <h1>Research instrument</h1>
+          <h1>
+            <KineticText as="span" text="Research instrument" reveal delay={120} />
+          </h1>
           <p>
             Three documented apparatuses occupy one measurement stage: an evidence trace left and near,
             a knowledge engine raised at centre, and a thermal field right and receded. Select a station
@@ -56,6 +59,7 @@ export function ResearchIndex() {
                   href={`/research/${project.slug}`}
                   className={`${styles.station} ${isActive ? styles.stationActive : ""}`}
                   data-variant={variants[index]}
+                  style={{ "--station-index": index } as CSSProperties}
                   aria-current={isActive ? "true" : undefined}
                   aria-label={`Station ${project.index}, ${project.station}. ${project.title}. ${project.subtitle} Open inspector.`}
                   onMouseEnter={() => activate(project.slug)}
@@ -71,6 +75,7 @@ export function ResearchIndex() {
                 >
                   <span className={styles.stationPreview}>
                     <StationPreview variant={variants[index]} />
+                    <span className={styles.stationApproach} aria-hidden="true" />
                     {(["tl", "tr", "bl", "br"] as const).map((corner) => (
                       <span
                         key={corner}
@@ -85,7 +90,9 @@ export function ResearchIndex() {
                   <span className={styles.stationLabel}>
                     <span className={styles.stationNumber}>{project.index}</span>
                     <span className={styles.stationCategory}>{project.station}</span>
-                    <span className={styles.stationTitle}>{project.title}</span>
+                    <span className={styles.stationTitle}>
+                      <KineticText as="span" text={project.title} reveal delay={200 + index * 110} />
+                    </span>
                     <span className={styles.stationDescription}>{project.subtitle}</span>
                     <span className={styles.stationCta}>Inspect station {project.index} ↗</span>
                   </span>
@@ -127,7 +134,7 @@ export function ResearchIndex() {
                       setInspectorOpen(true);
                     }}
                   >
-                    {project.title}
+                    <KineticText as="span" text={project.title} />
                   </Link>
                 </h3>
                 <p>{project.subtitle}</p>

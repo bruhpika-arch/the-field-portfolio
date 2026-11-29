@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { FieldProvider } from "@/components/field-provider";
-import { Header, LowerRail, NavigationIndex, CalibrationSequence } from "@/components/shell";
+import { Header, LowerRail, NavigationIndex } from "@/components/shell";
+import { ScrollProbe } from "@/components/scroll-probe";
 import { Reticle, SkipLink } from "@/components/ui";
 import { site } from "@/data/site";
 
@@ -56,12 +57,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <FieldProvider>
+          {/* One passive, DOM-free scroll reader for every route. */}
+          <ScrollProbe />
           <SkipLink />
           <Header />
           <main id="main-content" tabIndex={-1}>{children}</main>
           <LowerRail />
           <NavigationIndex />
-          <CalibrationSequence />
           <Reticle />
         </FieldProvider>
       </body>

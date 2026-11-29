@@ -71,10 +71,16 @@ The fixed header and lower rail occupy reserved bands outside `<main>`; the
 canvas safe area is `100vh − header − rail − gutters`. The homepage reserves
 its safe area in `.field` (`margin-top: header-height`,
 `min-height: calc(100svh − header − rail)`). The navigation index trigger sits
-inside the header band, not over the canvas. The arrival calibration is
-portalled into the rail's `#field-calibration-slot` — it is brief (900 ms),
-skippable, non-modal and suppressed for reduced motion. `SkipLink` remains the
-first tab stop and targets `<main id="main-content">`.
+inside the header band, not over the canvas. The arrival calibration renders
+inline in the rail's `#field-calibration-slot` so its SKIP control is present in
+the first paint; it hands off at 3.6 s (under the 4.0 s cap, after the scene's
+final calibration beat and field-boot sweep), is skippable by
+click/Enter/Escape, is non-modal, locks neither focus nor scroll, and is absent
+(no scan, no timer) for reduced motion and deep links. `SkipLink` remains the
+first tab stop and targets `<main id="main-content">`. Native scroll is preserved:
+`scroll-behavior: auto`, no `preventDefault`, no snap points, no scroll library.
+The DOM-free `ScrollProbe` is mounted once in the root layout (inside
+`FieldProvider`) so every route feeds the shared motion bus.
 
 ## States
 
@@ -84,10 +90,31 @@ first tab stop and targets `<main id="main-content">`.
 - **Active / selected** — Glacier text or marker only, driven by
   `aria-current`, `aria-selected`, `data-active`. Idle labels are Alloy.
 - **Warning** — Interference via `Status tone="warning"`.
-- **Motion** — `MotionToggle` writes `data-motion` on `<html>`. CSS collapses
-  transitions/animations for `prefers-reduced-motion: reduce` and
+- **Motion** — the manager-owned `FieldProvider` resolves
+  `motionPreference: auto | full | reduced` against the OS preference, persists
+  it under `localStorage["field:motion-preference"]`, and is the sole writer of
+  `document.documentElement.dataset.motion`. `MotionToggle` is a three-option
+  segmented control (`AUTO` / `FULL` / `REDUCED`) with `aria-pressed` on each
+  option; in AUTO its status names the device state (`AUTO · OS FULL` /
+  `AUTO · OS REDUCED`), and explicit choices are labelled `OVERRIDE`. CSS
+  collapses transitions/animations for `prefers-reduced-motion: reduce` and
   `:root[data-motion="reduced"]`. anime.js animates interface only; GSAP is
   scene/camera only.
+- **Kinetic type** — `KineticText` (from `@/components/ui`) splits a plain string
+  into word or letter units and animates translateY 0.28em→0, clip and opacity
+  with anime.js (55 ms / 18 ms stagger, 420 ms / 260 ms `outCubic`). A hidden
+  sizer reserves the widest tracking so tracking (±0.01 em from the base) and
+  scale (≤1.03) driven by `motionBus.signals.scrollProgress` / `energy` at
+  ≤10 Hz never reflow. The full string is real DOM text; reduced motion applies
+  end states synchronously with no timer or rAF. Usage:
+  `<KineticText as="h1" text={title} mode="word" reveal trackFrom={-0.01} trackTo={-0.015} />`.
+  Share this component with inspector titles rather than introducing a second
+  animation implementation.
+- **Reactive navigation** — the header writes `--nav-track-boost` (≤0.02 em when
+  E > 0.5, decaying) and `--nav-dot-scale` (≤1.15) from the shared energy ref at
+  ≤10 Hz; the active dot fades/scales over 220 ms. INDEX opens with a 420 ms
+  `clip-path: inset(...)` transition, keeps its focus trap, Escape restore and
+  always-visible 2 px Glacier focus ring.
 - **Pointer** — `Reticle` engages only on fine pointers and non-mobile tiers,
   restores the native cursor on controls and during text selection. Elements
   may opt in with `data-reticle-target="LABEL"`.
@@ -107,7 +134,7 @@ Essential content is DOM text at every tier; the rail never overlaps copy.
 - `src/components/shell` — `Header`, `LowerRail`, `NavigationIndex`,
   `CalibrationSequence`, `MotionToggle` (no-prop named components).
 - `src/components/ui` — `Reticle`, `Panel`, `Tabs`, `Action`, `Status`,
-  `SkipLink` (plus prop types; signatures unchanged).
+  `SkipLink`, `KineticText` (plus prop types; existing signatures unchanged).
 - `src/app/profile` — server page rendering `SectionSync section="profile"`
   and `ProfileDocument`.
 - `src/app/contact` — server page rendering `SectionSync section="contact"`

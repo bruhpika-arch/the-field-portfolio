@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { gsap } from "gsap";
 import { Canvas, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -8,7 +8,11 @@ import { useField } from "@/components/field-provider";
 import { sceneConfig } from "@/lib/scene-config";
 import { tokens } from "@/lib/tokens";
 import { ApertureAssembly } from "./ApertureAssembly";
+import { AmbientTicker } from "./AmbientTicker";
+import { ArrivalProvider } from "./arrival";
 import { CameraRig } from "./CameraRig";
+import { LivingField } from "./LivingField";
+import { detectSoftwareWebGL, type SceneQuality } from "./quality";
 import { StationApparatus } from "./StationApparatus";
 import { useSceneResources } from "./resources";
 
@@ -73,35 +77,42 @@ function RimLight() {
 export default function CanvasScene() {
   const { state } = useField();
   const resources = useSceneResources();
+  const [quality] = useState<SceneQuality>(detectSoftwareWebGL);
+  const software = quality === "software";
 
   return (
     <Canvas
       frameloop="demand"
-      dpr={sceneConfig.dpr[state.media]}
+      dpr={software ? 1 : sceneConfig.dpr[state.media]}
       camera={{
         position: sceneConfig.camera.field.position,
         fov: 38,
         near: 0.1,
         far: 80,
       }}
-      gl={{ antialias: state.media !== "mobile", alpha: false, powerPreference: "high-performance" }}
+      gl={{ antialias: !software && state.media !== "mobile", alpha: false, powerPreference: "high-performance" }}
       style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
     >
       <color attach="background" args={[tokens.void]} />
 
-      {/* Three lights maximum: Frost key, Graphite fill, conditional Glacier rim. */}
-      <ambientLight intensity={0.46} color={tokens.frost} />
-      <directionalLight position={[-4, 6, 7]} intensity={1.75} color={tokens.frost} />
-      <directionalLight position={[6, 1, 3]} intensity={0.46} color={tokens.graphite} />
-      <RimLight />
+      {/* One coordinated frame source; absent entirely in reduced motion. */}
+      <AmbientTicker quality={quality} />
+      <ArrivalProvider>
+        {/* Three lights maximum: Frost key, Graphite fill, conditional Glacier rim. */}
+        <ambientLight intensity={0.46} color={tokens.frost} />
+        <directionalLight position={[-4, 6, 7]} intensity={1.75} color={tokens.frost} />
+        <directionalLight position={[6, 1, 3]} intensity={0.46} color={tokens.graphite} />
+        <RimLight />
 
-      <CameraRig />
-      <group visible={state.sceneMode === "field" || state.sceneMode === "quiet"}>
-        <AssemblyRig>
-          <ApertureAssembly resources={resources} />
-        </AssemblyRig>
-      </group>
-      <StationApparatus resources={resources} />
+        <CameraRig />
+        <LivingField resources={resources} quality={quality} />
+        <group visible={state.sceneMode === "field" || state.sceneMode === "quiet"}>
+          <AssemblyRig>
+            <ApertureAssembly resources={resources} />
+          </AssemblyRig>
+        </group>
+        <StationApparatus resources={resources} />
+      </ArrivalProvider>
     </Canvas>
   );
 }

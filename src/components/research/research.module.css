@@ -1022,6 +1022,231 @@
 }
 
 /* --------------------------------------------------------------------------
+   Motion: progressive DOM/SVG reveals.
+   Base styles are always the final composition; every animation uses
+   `backwards` fill, so reduced motion can drop animations entirely — with no
+   delay and no hidden text — and land on the identical still frame.
+   -------------------------------------------------------------------------- */
+
+/* Five document planes separate in depth (offset) and yaw (±1.5°). */
+.plane {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translate(var(--plane-x, 0px), var(--plane-y, 0px)) rotate(var(--plane-rot, 0deg));
+  transition: transform 600ms var(--field-ease);
+  animation: plane-separate 600ms var(--field-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+
+@keyframes plane-separate {
+  from {
+    opacity: 0.55;
+    transform: translate(calc(var(--plane-x, 0px) * 0.2), var(--plane-collapse, 9px))
+      rotate(0deg) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate(var(--plane-x, 0px), var(--plane-y, 0px))
+      rotate(var(--plane-rot, 0deg)) scale(1);
+  }
+}
+
+/* Provenance paths reveal along their polyline with a 120 ms stage stagger. */
+.edgePath {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: edge-reveal 700ms var(--field-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 120ms);
+}
+
+@keyframes edge-reveal {
+  from { stroke-dashoffset: 1; opacity: 0.35; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+
+/* The DOM detail follows the reveal without ever hiding essential text. */
+.evidenceDetail,
+.engineDetail { display: block; }
+
+.detailReveal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  animation: detail-reveal 420ms var(--field-ease) backwards;
+  animation-delay: 120ms;
+}
+
+.engineDetail .detailReveal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@keyframes detail-reveal {
+  from { opacity: 0.55; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Shared energy hairline: opacity written from the bus at ≤10 Hz. */
+.energyGuide {
+  fill: none;
+  stroke: color-mix(in srgb, var(--alloy) 42%, transparent);
+  stroke-width: 1;
+  opacity: calc(0.08 + var(--field-energy, 0) * 0.24);
+  pointer-events: none;
+}
+
+/* Four strata assemble bottom-up with a 110 ms stagger. */
+.stratumEnter {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: stratum-assemble 620ms var(--field-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+
+@keyframes stratum-assemble {
+  from { opacity: 0.55; transform: translateY(var(--collapse, 12px)) scaleY(0.94); }
+  to { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+
+.stratumShift {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 460ms var(--field-ease);
+}
+
+.stratumRaised { transform: translateY(-6px); }
+.stratumSettled { transform: translateY(2px); }
+
+.retrievalPath { transition: opacity 400ms var(--field-ease); }
+.retrievalPathFaded { opacity: 0.42; }
+.retrievalPathActive { opacity: 1; }
+
+/* One travelling dash to the faceted core, replayed once per selection. */
+.retrievalDash {
+  fill: none;
+  stroke: var(--glacier);
+  stroke-width: 2;
+  stroke-dasharray: 0.12 0.88;
+  stroke-dashoffset: 0;
+  opacity: 0.9;
+  pointer-events: none;
+  animation: dash-travel 700ms linear backwards;
+}
+
+@keyframes dash-travel {
+  from { stroke-dashoffset: 1; opacity: 0.25; }
+  to { stroke-dashoffset: 0; opacity: 0.9; }
+}
+
+.core {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Committed contour spacings propagate outward in ≤880 ms, inner band first. */
+.contourGroup path {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: contour-propagate 700ms var(--field-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+
+@keyframes contour-propagate {
+  from { opacity: 0.3; transform: scale(0.82); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Research index: stations arrive one after another, then previews lean in
+   toward the selected station — a shallow sense of travelling into a world. */
+.station {
+  animation: station-arrive 700ms var(--field-ease) backwards;
+  animation-delay: calc(var(--station-index, 0) * 110ms);
+}
+
+@keyframes station-arrive {
+  from { opacity: 0.5; transform: translateY(10px) scale(0.985); }
+  to { transform: translateY(0) scale(1); }
+}
+
+.station:hover,
+.station:focus-visible,
+.stationActive { transform: translateY(-6px) scale(1.02); }
+
+.stationPreview,
+.previewPlane,
+.previewStratum,
+.previewContour,
+.previewPath,
+.previewCore {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 420ms var(--field-ease), opacity 320ms var(--field-ease);
+}
+
+.station:hover .stationPreview,
+.station:focus-visible .stationPreview,
+.stationActive .stationPreview { transform: scale(1.035) translateY(-2px); }
+
+.station:hover .previewPlane,
+.station:focus-visible .previewPlane,
+.stationActive .previewPlane { transform: translateY(-2px) rotate(-1deg); }
+
+.station:hover .previewPlane:nth-of-type(2),
+.station:focus-visible .previewPlane:nth-of-type(2),
+.stationActive .previewPlane:nth-of-type(2) { transform: translate(2px, -4px) rotate(1.5deg); }
+
+.station:hover .previewStratum,
+.station:focus-visible .previewStratum,
+.stationActive .previewStratum { transform: translateX(-3px); }
+
+.station:hover .previewContour,
+.station:focus-visible .previewContour,
+.stationActive .previewContour { transform: scale(1.08); }
+
+.station:hover .previewPath,
+.station:focus-visible .previewPath,
+.stationActive .previewPath { transform: translateY(-1px); }
+
+.stationApproach {
+  position: absolute;
+  right: 12%;
+  bottom: -6px;
+  left: 12%;
+  height: 1px;
+  background: var(--glacier);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 420ms var(--field-ease);
+  pointer-events: none;
+}
+
+.station:hover .stationApproach,
+.station:focus-visible .stationApproach,
+.stationActive .stationApproach { transform: scaleX(1); }
+
+/* Reduced motion: every end state above is a base style, so no animation and
+   no stagger means the same final composition with text present from paint. */
+@media (prefers-reduced-motion: reduce) {
+  .viz, .viz *, .index, .index * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+:global(:root[data-motion="reduced"]) .viz,
+:global(:root[data-motion="reduced"]) .viz *,
+:global(:root[data-motion="reduced"]) .index,
+:global(:root[data-motion="reduced"]) .index * {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (max-width: 1100px) {
+  .detailReveal { grid-template-columns: 1fr; }
+}
+
+/* --------------------------------------------------------------------------
    Responsive
    -------------------------------------------------------------------------- */
 

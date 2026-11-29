@@ -45,6 +45,23 @@ Owner: Portfolio Manager (main session). Specialists must read `docs/ART_DIRECTI
 - `CalibrationSequence` owns the ≤4 s skippable arrival control (SKIP/Enter/Escape), calls `skipArrival()`, and is absent/instant in REDUCED. DOM copy is never gated on canvas readiness.
 - Kinetic typography and nav response via anime.js/CSS only; use `motionBus.signals.energy` read in rAF (≤10 Hz DOM writes) where needed. Never animate a property GSAP owns. Preserve type sizes/families, focus rings, HUD bands and reduced-motion parity.
 
+### Cross-domain events (no shared files)
+
+The scene and DOM instruments stay in sync through `window` CustomEvents. The **research agent dispatches**, the **3D agent listens**; neither edits the other's files.
+
+| Event | Detail payload | Meaning |
+|---|---|---|
+| `field:station-stage` | `{ slug: ProjectSlug, id: string, label: string }` | Evidence stage or knowledge stratum selected; scene animates that node/path and the camera bias. |
+| `field:station-metric` | `{ slug: "battery-thermal", id: string, label: string }` | Thermal material/metric selected; scene re-spaces contours using the documented dataset id only. |
+| `field:station-clear` | `{ slug: ProjectSlug }` | Selection cleared / returning to overview. |
+
+Events are advisory: the DOM text remains the source of truth, no critical fact lives only in canvas, and a listenerless scene never breaks the interface. In REDUCED motion the scene applies the final state synchronously.
+
+### Interface & Interaction
+- Keep all existing exports. `MotionToggle` becomes a legible three-option AUTO/FULL/REDUCED control using `state.motionPreference` / `setMotionPreference`; the manager-owned provider already writes `data-motion`, so the toggle must not write it again.
+- `CalibrationSequence` owns the ≤4 s skippable arrival control (SKIP/Enter/Escape), calls `skipArrival()`, and is absent/instant in REDUCED. DOM copy is never gated on canvas readiness.
+- Kinetic typography and nav response via anime.js/CSS only; use `motionBus.signals.energy` read in rAF (≤10 Hz DOM writes) where needed. Never animate a property GSAP owns.
+
 ### QA & Performance
 - Owns `docs/screenshots/motion/**` and `docs/QA_REPORT.md`; records Playwright video + FFmpeg frame-difference proof against M01–M20; independently verifies full vs reduced, OS changes, manual persistence, pointer, scroll, station transitions, mobile and performance.
 

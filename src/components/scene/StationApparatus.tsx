@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import * as THREE from "three";
-import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useField } from "@/components/field-provider";
-import { sceneConfig } from "@/lib/scene-config";
+import { tokens } from "@/lib/tokens";
 import type { ProjectSlug, StationId } from "@/types";
 import {
   createFacetEdges,
@@ -16,6 +16,15 @@ import {
 } from "./geometry";
 import { SegmentMesh } from "./SegmentMesh";
 import { useDispose, type SceneResources } from "./resources";
+import {
+  createFilamentMaterial,
+  createRevealMaterial,
+  createThermalPhaseMaterial,
+  shaderPalette,
+  type FilamentMaterial,
+  type RevealUniforms,
+  type ThermalMaterial,
+} from "./shaders";
 
 interface StationDefinition {
   id: ProjectSlug;
@@ -39,9 +48,52 @@ export function stationOffset(id: StationId): [number, number, number] | null {
 }
 
 type Vec3 = [number, number, number];
+const DEG = Math.PI / 180;
+
+interface StageDetail {
+  slug: string;
+  id: string;
+  label: string;
+}
+
+/** Advisory CustomEvents dispatched by the research agent. Plain function so
+ * handlers can mutate refs without being treated as hook arguments. */
+function listenStationEvents(
+  slug: ProjectSlug,
+  handlers: {
+    stage: (detail: StageDetail) => void;
+    metric: (detail: StageDetail) => void;
+    clear: () => void;
+  },
+): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const stage = (event: Event) => {
+    const detail = (event as CustomEvent<StageDetail>).detail;
+    if (detail?.slug === slug) handlers.stage(detail);
+  };
+  const metric = (event: Event) => {
+    const detail = (event as CustomEvent<StageDetail>).detail;
+    if (detail?.slug === slug) handlers.metric(detail);
+  };
+  const clear = () => handlers.clear();
+  window.addEventListener("field:station-stage", stage);
+  window.addEventListener("field:station-metric", metric);
+  window.addEventListener("field:station-clear", clear);
+  return () => {
+    window.removeEventListener("field:station-stage", stage);
+    window.removeEventListener("field:station-metric", metric);
+    window.removeEventListener("field:station-clear", clear);
+  };
+}
+
+function hashIndex(id: string, length: number): number {
+  const sum = Array.from(id).reduce((total, char) => total + char.charCodeAt(0), 0);
+  return length > 0 ? sum % length : 0;
+}
 
 /* ------------------------------------------------------------------ *
- * 01 — EVIDENCE TRACE: fanned source sheets, routed provenance paths.  *
+ * 01 — EVIDENCE TRACE: sheets separate in z and yaw, paths reveal
+ * progressively, only the selected path carries the Glacier role.
  * ------------------------------------------------------------------ */
 
 const SHEETS: ReadonlyArray<{ position: Vec3; width: number; height: number; yaw: number; seed: number }> = [
@@ -61,8 +113,9 @@ const PARAMETER_NODES: Vec3[] = [
 
 function EvidenceTrace({ resources, active }: { resources: SceneResources; active: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
-  const media = useField().state.media;
-  const [stage, setStage] = useState(0);
+  const { state, motionBus } = useField();
+  const reduced = state.motion === "reduced";
+  const media = state.media;
   const rows = media === "mobile" ? 10 : 22;
 
   const ruled = useMemo(
@@ -85,37 +138,143 @@ function EvidenceTrace({ resources, active }: { resources: SceneResources; activ
       ),
     [],
   );
-  const disposables = useMemo(() => [...ruled, ...borders, ...paths], [ruled, borders, paths]);
+  const revealMaterials = useMemo(
+    () => paths.map(() => createRevealMaterial(false)),
+    [paths],
+  );
+  const warning = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: tokens.interference, transparent: true, opacity: 0.5 }),
+    [],
+  );
+
+  const disposables = useMemo(
+    () => [...ruled, ...borders, ...paths, ...revealMaterials, warning],
+    [ruled, borders, paths, revealMaterials, warning],
+  );
   useDispose(disposables);
 
+  const sheetsRef = useRef<Array<THREE.Group | null>>([]);
+  const warningRef = useRef<THREE.Mesh | null>(null);
+  const separation = useRef({ value: 0 });
+  const selection = useRef({ value: 0 });
+  const [stage, setStage] = useState(0);
+  const [warningOn, setWarningOn] = useState(false);
+  const revealRef = useRef<Array<{ value: number }>>([]);
+  const revealMaterialsRef = useRef(revealMaterials);
   useEffect(() => {
+    revealRef.current = paths.map(() => ({ value: 0 }));
+    revealMaterialsRef.current = revealMaterials;
+  }, [paths, revealMaterials]);
+
+  const applyStage = useCallback((index: number, warningHint: boolean) => {
+    setStage(index);
+    setWarningOn(warningHint);
+    if (reduced) {
+      separation.current.value = 1;
+      selection.current.value = 1;
+      revealRef.current.forEach((item) => {
+        item.value = 1;
+      });
+    } else {
+      gsap.to(selection.current, { value: 1, duration: 0.35, ease: "power2.out", overwrite: "auto" });
+      revealRef.current.forEach((item, i) => {
+        gsap.to(item, { value: 1, duration: 0.7, delay: i * 0.12, ease: "power2.out", overwrite: "auto" });
+      });
+    }
+    if (warningRef.current) warningRef.current.visible = warningHint;
     invalidate();
-  }, [stage, active, invalidate]);
+  }, [reduced, invalidate]);
+
+  useEffect(
+    () =>
+      listenStationEvents("parallm-pybamm", {
+        stage: (detail) => applyStage(hashIndex(detail.id, STAGE_X.length), /valid|warning|unvalidated/i.test(detail.id + detail.label)),
+        metric: () => undefined,
+        clear: () => {
+          setStage(0);
+          setWarningOn(false);
+          if (warningRef.current) warningRef.current.visible = false;
+          if (reduced) {
+            separation.current.value = 0;
+            selection.current.value = 0;
+            revealRef.current.forEach((item) => {
+              item.value = 0;
+            });
+          } else {
+            gsap.to(separation.current, { value: 0, duration: 0.6, overwrite: "auto" });
+            gsap.to(selection.current, { value: 0, duration: 0.6, overwrite: "auto" });
+            revealRef.current.forEach((item) => {
+              gsap.to(item, { value: 0, duration: 0.5, overwrite: "auto" });
+            });
+          }
+          invalidate();
+        },
+      }),
+    [applyStage, reduced, invalidate],
+  );
+
+  useEffect(() => {
+    if (reduced) {
+      separation.current.value = active ? 1 : 0;
+    } else {
+      gsap.to(separation.current, {
+        value: active ? 1 : 0,
+        duration: 0.6,
+        ease: "power2.inOut",
+        overwrite: "auto",
+      });
+    }
+    invalidate();
+  }, [active, reduced, invalidate, separation]);
+
+  useFrame(() => {
+    const signals = motionBus.signals;
+    const time = reduced ? 0 : signals.time;
+    for (let i = 0; i < SHEETS.length; i += 1) {
+      const group = sheetsRef.current[i];
+      if (!group) continue;
+      const sheet = SHEETS[i];
+      const forward = i === stage ? 0.18 * selection.current.value : 0;
+      group.position.z = sheet.position[2] + i * 0.12 * separation.current.value + forward;
+      group.rotation.y = sheet.yaw + (i % 2 === 0 ? 1 : -1) * 1.5 * DEG * separation.current.value;
+    }
+    for (let i = 0; i < revealMaterialsRef.current.length; i += 1) {
+      const uniforms = revealMaterialsRef.current[i].uniforms as unknown as RevealUniforms;
+      uniforms.uReveal.value = revealRef.current[i]?.value ?? 0;
+      uniforms.uColour.value.copy(
+        i === stage && selection.current.value > 0.01 ? shaderPalette.glacier : shaderPalette.alloy,
+      );
+      uniforms.uOpacity.value = i === stage ? 0.9 : 0.24;
+    }
+    if (warningRef.current) {
+      warningRef.current.rotation.z = Math.sin(time * 0.8) * 0.02;
+    }
+  });
 
   const g = resources.geometries;
   const m = resources.materials;
 
   return (
     <group>
-      {/* Five offset source-document planes with abstract ruled lines. */}
       {SHEETS.map((sheet, index) => (
-        <group key={sheet.seed} position={sheet.position} rotation={[-0.12, sheet.yaw, 0]}>
+        <group
+          key={sheet.seed}
+          ref={(node) => {
+            sheetsRef.current[index] = node;
+          }}
+          position={sheet.position}
+          rotation={[-0.12, sheet.yaw, 0]}
+        >
           <mesh geometry={g.box} material={m.sheet} scale={[sheet.width, sheet.height, 0.018]} />
-          <lineSegments
-            geometry={ruled[index]}
-            material={index === stage ? m.etchActive : m.sheetLine}
-            position={[0, 0, 0.012]}
-          />
+          <lineSegments geometry={ruled[index]} material={index === stage ? m.etchActive : m.sheetLine} position={[0, 0, 0.012]} />
           <lineSegments geometry={borders[index]} material={m.etch} position={[0, 0, 0.013]} />
         </group>
       ))}
 
-      {/* Routed provenance paths; only the inspected path is Glacier. */}
       {paths.map((path, index) => (
-        <lineSegments key={index} geometry={path} material={index === stage ? m.pathActive : m.path} />
+        <lineSegments key={index} geometry={path} material={revealMaterials[index]} />
       ))}
 
-      {/* Machined stage discs on a lower rail. */}
       {STAGE_X.map((x, index) => (
         <mesh
           key={index}
@@ -126,31 +285,34 @@ function EvidenceTrace({ resources, active }: { resources: SceneResources; activ
           scale={[index === stage ? 0.085 : 0.066, index === stage ? 0.085 : 0.066, 0.55]}
           onClick={(event: ThreeEvent<MouseEvent>) => {
             event.stopPropagation();
-            setStage(index);
+            applyStage(index, index === 3);
             invalidate();
           }}
         />
       ))}
 
-      {/* Parameter nodes stay Alloy; they are destinations, not highlights. */}
       {PARAMETER_NODES.map((node, index) => (
-        <mesh
-          key={index}
-          geometry={g.disc}
-          material={m.alloy}
-          position={node}
-          rotation={[Math.PI / 2, 0, 0]}
-          scale={[0.052, 0.052, 0.5]}
-        />
+        <mesh key={index} geometry={g.disc} material={m.alloy} position={node} rotation={[Math.PI / 2, 0, 0]} scale={[0.052, 0.052, 0.5]} />
       ))}
 
+      <mesh
+        ref={(node) => {
+          warningRef.current = node;
+        }}
+        geometry={g.box}
+        material={warning}
+        position={[1.42, -0.88, 0.76]}
+        scale={[0.16, 0.012, 0.012]}
+        visible={warningOn}
+      />
       <SegmentMesh from={[-1.45, -1.02, 0.7]} to={[1.45, -1.02, 0.7]} thickness={0.016} geometry={g.rod} material={m.alloyDark} />
     </group>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * 02 — KNOWLEDGE ENGINE: separated strata, faceted core, retrieval.    *
+ * 02 — KNOWLEDGE ENGINE: strata assemble bottom-up, chosen layer rises,
+ * faceted core steps 4° per selection and rests between moves.
  * ------------------------------------------------------------------ */
 
 const STRATA: ReadonlyArray<{ y: number; width: number; depth: number; material: keyof SceneResources["materials"] }> = [
@@ -162,8 +324,8 @@ const STRATA: ReadonlyArray<{ y: number; width: number; depth: number; material:
 
 function KnowledgeEngine({ resources, active }: { resources: SceneResources; active: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
-  const reduced = useField().state.motion === "reduced";
-  const [layer, setLayer] = useState(1);
+  const { state, motionBus } = useField();
+  const reduced = state.motion === "reduced";
 
   const borders = useMemo(
     () => STRATA.map((stratum) => createFrameGeometry(stratum.width, stratum.depth)),
@@ -184,43 +346,110 @@ function KnowledgeEngine({ resources, active }: { resources: SceneResources; act
     [],
   );
   const activePathMaterial = useMemo(() => resources.materials.pathActive.clone(), [resources.materials.pathActive]);
+  const dashMaterial = useMemo(() => createFilamentMaterial(0) as FilamentMaterial, []);
 
   const disposables = useMemo(
-    () => [...borders, facetEdges, ...paths, activePathMaterial],
-    [borders, facetEdges, paths, activePathMaterial],
+    () => [...borders, facetEdges, ...paths, activePathMaterial, dashMaterial],
+    [borders, facetEdges, paths, activePathMaterial, dashMaterial],
   );
   useDispose(disposables);
 
+  const strataRef = useRef<Array<THREE.Group | null>>([]);
+  const coreRef = useRef<THREE.Group | null>(null);
+  const assembly = useRef({ value: 0 });
+  const rise = useRef({ value: 0 });
+  const coreStep = useRef({ angle: 0 });
+  const [layer, setLayer] = useState(1);
+  const [dashPath, setDashPath] = useState(1);
+  const activePathMaterialRef = useRef(activePathMaterial);
+  const dashMaterialRef = useRef(dashMaterial);
   useEffect(() => {
-    invalidate();
-  }, [layer, active, invalidate]);
+    activePathMaterialRef.current = activePathMaterial;
+    dashMaterialRef.current = dashMaterial;
+  }, [activePathMaterial, dashMaterial]);
 
-  useEffect(() => {
-    const tween = gsap.fromTo(
-      activePathMaterial,
-      { opacity: 0.12 },
-      {
-        opacity: 0.92,
-        duration: reduced ? sceneConfig.reducedMotionDuration : 0.9,
+  const selectLayer = useCallback((index: number) => {
+    setLayer(index);
+    setDashPath(index);
+    if (reduced) {
+      assembly.current.value = 1;
+      rise.current.value = 1;
+    } else {
+      gsap.to(rise.current, { value: 1, duration: 0.7, ease: "power2.inOut", overwrite: "auto" });
+      gsap.to(coreStep.current, {
+        angle: coreStep.current.angle + 4 * DEG,
+        duration: 0.55,
         ease: "power2.inOut",
         overwrite: "auto",
-        onUpdate: invalidate,
-        onComplete: invalidate,
-      },
-    );
-    return () => {
-      tween.kill();
-    };
-  }, [layer, reduced, activePathMaterial, invalidate]);
+      });
+      gsap.fromTo(
+        activePathMaterialRef.current,
+        { opacity: 0.12 },
+        { opacity: 0.92, duration: 0.9, ease: "power2.inOut", overwrite: "auto" },
+      );
+    }
+    invalidate();
+  }, [reduced, invalidate]);
+
+  useEffect(
+    () =>
+      listenStationEvents("cheme-llm", {
+        stage: (detail) => selectLayer(hashIndex(detail.id, STRATA.length)),
+        metric: () => undefined,
+        clear: () => {
+          setLayer(1);
+          if (reduced) {
+            rise.current.value = 0;
+          } else {
+            gsap.to(rise.current, { value: 0, duration: 0.6, overwrite: "auto" });
+          }
+          invalidate();
+        },
+      }),
+    [selectLayer, reduced, invalidate],
+  );
+
+  useEffect(() => {
+    if (reduced) {
+      assembly.current.value = active ? 1 : 0;
+    } else {
+      gsap.to(assembly.current, {
+        value: active ? 1 : 0,
+        duration: 0.7,
+        ease: "power2.inOut",
+        overwrite: "auto",
+      });
+    }
+    invalidate();
+  }, [active, reduced, invalidate, assembly]);
+
+  useFrame(() => {
+    const time = reduced ? 0 : motionBus.signals.time;
+    for (let i = 0; i < STRATA.length; i += 1) {
+      const group = strataRef.current[i];
+      if (!group) continue;
+      const collapsed = (i % 2 === 0 ? -0.14 : 0.14) * (1 - assembly.current.value);
+      const settle = i === layer ? 0.06 : -0.02;
+      group.position.y = STRATA[i].y + collapsed + settle * rise.current.value;
+    }
+    if (coreRef.current) coreRef.current.rotation.y = coreStep.current.angle;
+    dashMaterialRef.current.uniforms.uTime.value = time;
+    dashMaterialRef.current.uniforms.uEnergy.value = reduced ? 0 : motionBus.signals.energy;
+    dashMaterialRef.current.uniforms.uOpacity.value = active ? 0.12 : 0;
+  });
 
   const g = resources.geometries;
   const m = resources.materials;
 
   return (
     <group>
-      {/* Four separated horizontal strata: Graphite → Alloy tonal steps. */}
       {STRATA.map((stratum, index) => (
-        <group key={stratum.y}>
+        <group
+          key={stratum.y}
+          ref={(node) => {
+            strataRef.current[index] = node;
+          }}
+        >
           <mesh
             geometry={g.box}
             material={m[stratum.material]}
@@ -228,44 +457,39 @@ function KnowledgeEngine({ resources, active }: { resources: SceneResources; act
             scale={[stratum.width, 0.075, stratum.depth]}
             onClick={(event: ThreeEvent<MouseEvent>) => {
               event.stopPropagation();
-              setLayer(index);
-              invalidate();
+              selectLayer(index);
             }}
             onPointerOver={(event: ThreeEvent<PointerEvent>) => {
               event.stopPropagation();
-              setLayer(index);
-              invalidate();
+              selectLayer(index);
             }}
           />
-          <lineSegments
-            geometry={borders[index]}
-            material={index === layer || active ? m.etchActive : m.etch}
-            position={[0, stratum.y + 0.042, 0]}
-            rotation={[-Math.PI / 2, 0, 0]}
-          />
+          <lineSegments geometry={borders[index]} material={index === layer || active ? m.etchActive : m.etch} position={[0, stratum.y + 0.042, 0]} rotation={[-Math.PI / 2, 0, 0]} />
         </group>
       ))}
 
-      {/* Faceted model core, not a sphere. */}
-      <mesh geometry={g.icosa} material={m.alloyDark} position={[0, 0.02, 0.35]} scale={0.44} />
-      <mesh geometry={g.icosa} material={m.ceramic} position={[0, 0.02, 0.35]} scale={0.36} />
-      <lineSegments geometry={facetEdges} material={m.facetEdge} position={[0, 0.02, 0.35]} scale={0.45} />
+      <group
+        ref={(node) => {
+          coreRef.current = node;
+        }}
+      >
+        <mesh geometry={g.icosa} material={m.alloyDark} position={[0, 0.02, 0.35]} scale={0.44} />
+        <mesh geometry={g.icosa} material={m.ceramic} position={[0, 0.02, 0.35]} scale={0.36} />
+        <lineSegments geometry={facetEdges} material={m.facetEdge} position={[0, 0.02, 0.35]} scale={0.45} />
+      </group>
 
-      {/* Query node and branching retrieval paths into the core. */}
       <mesh geometry={g.disc} material={m.probe} position={[-1.25, -1.35, 0.95]} rotation={[Math.PI / 2, 0, 0]} scale={[0.07, 0.07, 0.55]} />
       {paths.map((path, index) => (
-        <lineSegments
-          key={index}
-          geometry={path}
-          material={index === layer ? activePathMaterial : m.path}
-        />
+        <lineSegments key={index} geometry={path} material={index === layer ? activePathMaterial : m.path} />
       ))}
+      <lineSegments geometry={paths[dashPath]} material={dashMaterial} />
     </group>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * 03 — THERMAL FIELD: pouch-cell cross-section and isotherm bands.     *
+ * 03 — THERMAL FIELD: fixed cross-section; documented metric changes
+ * re-space isotherms and a uPhase wave travels outward from the centre.
  * ------------------------------------------------------------------ */
 
 const PLATE_MATERIALS: ReadonlyArray<keyof SceneResources["materials"]> = [
@@ -275,22 +499,76 @@ const SPACINGS = [0.92, 1, 1.08];
 
 function ThermalField({ resources, active }: { resources: SceneResources; active: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
-  const media = useField().state.media;
-  const [metric, setMetric] = useState(1);
+  const { state } = useField();
+  const reduced = state.motion === "reduced";
+  const media = state.media;
   const bands = media === "mobile" ? 5 : 7;
-  const contours = useMemo(() => createThermalContours(SPACINGS[metric], bands), [metric, bands]);
-  useDispose(contours);
-
+  const [metric, setMetric] = useState(1);
+  const contours = useMemo(() => createThermalContours(SPACINGS[metric], bands), [bands, metric]);
+  const phaseMaterial = useMemo(() => createThermalPhaseMaterial() as ThermalMaterial, []);
+  const throttle = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: tokens.interference, transparent: true, opacity: 0.6 }),
+    [],
+  );
+  const throttleRef = useRef<THREE.Mesh | null>(null);
+  const phase = useRef({ value: 0 });
+  const activeWave = useRef({ value: 0 });
+  const phaseMaterialRef = useRef(phaseMaterial);
   useEffect(() => {
+    phaseMaterialRef.current = phaseMaterial;
+  }, [phaseMaterial]);
+
+  useDispose(contours);
+  useDispose(phaseMaterial);
+  useDispose(throttle);
+
+  const selectMetric = useCallback((index: number, warning: boolean) => {
+    setMetric(index);
+    if (throttleRef.current) throttleRef.current.visible = warning;
+    if (reduced) {
+      phase.current.value = 1;
+      activeWave.current.value = 0;
+    } else {
+      phase.current.value = 0;
+      activeWave.current.value = 1;
+      gsap.to(phase.current, { value: 1, duration: 0.9, ease: "power1.out", overwrite: "auto" });
+      gsap.to(activeWave.current, { value: 0, duration: 0.9, delay: 0.35, overwrite: "auto" });
+    }
     invalidate();
-  }, [metric, active, invalidate]);
+  }, [reduced, invalidate]);
+
+  useEffect(
+    () =>
+      listenStationEvents("battery-thermal", {
+        stage: () => undefined,
+        metric: (detail) =>
+          selectMetric(
+            hashIndex(detail.id, SPACINGS.length),
+            /throttle|45\s?°?c/i.test(detail.id + detail.label),
+          ),
+        clear: () => {
+          if (throttleRef.current) throttleRef.current.visible = false;
+          if (reduced) {
+            activeWave.current.value = 0;
+          } else {
+            gsap.to(activeWave.current, { value: 0, duration: 0.4, overwrite: "auto" });
+          }
+          invalidate();
+        },
+      }),
+    [selectMetric, reduced, invalidate],
+  );
+
+  useFrame(() => {
+    phaseMaterialRef.current.uniforms.uPhase.value = phase.current.value;
+    phaseMaterialRef.current.uniforms.uActive.value = activeWave.current.value;
+  });
 
   const g = resources.geometries;
   const m = resources.materials;
 
   return (
     <group rotation={[0, -0.06, 0.105]}>
-      {/* Pouch-cell cross-section: casing, separator and electrode strata. */}
       <mesh geometry={g.box} material={m.ceramicDark} position={[0, 0.38, 0]} scale={[2.8, 0.05, 1.1]} />
       <mesh geometry={g.box} material={m.ceramicDark} position={[0, -0.38, 0]} scale={[2.8, 0.05, 1.1]} />
       {PLATE_MATERIALS.map((key, index) => (
@@ -298,10 +576,9 @@ function ThermalField({ resources, active }: { resources: SceneResources; active
       ))}
       <mesh geometry={g.box} material={m.frost} position={[0, 0, 0.56]} scale={[2.5, 0.72, 0.012]} />
 
-      {/* Illustrative isotherm geometry; no numeric result is asserted here. */}
-      <lineSegments geometry={contours} material={m.thermalBand} />
+      <lineSegments geometry={contours} material={phaseMaterial} />
+      <lineSegments geometry={contours} material={m.thermalBand} visible={!active} />
 
-      {/* Three documented metric states; Glacier marks only the selected one. */}
       {[-0.52, 0, 0.52].map((x, index) => (
         <mesh
           key={index}
@@ -312,11 +589,21 @@ function ThermalField({ resources, active }: { resources: SceneResources; active
           scale={[index === metric ? 0.07 : 0.055, index === metric ? 0.07 : 0.055, 0.55]}
           onClick={(event: ThreeEvent<MouseEvent>) => {
             event.stopPropagation();
-            setMetric(index);
-            invalidate();
+            selectMetric(index, false);
           }}
         />
       ))}
+
+      <mesh
+        ref={(node) => {
+          throttleRef.current = node;
+        }}
+        geometry={g.box}
+        material={throttle}
+        position={[1.28, 0.12, 0.6]}
+        scale={[0.1, 0.012, 0.012]}
+        visible={false}
+      />
     </group>
   );
 }
@@ -346,7 +633,6 @@ function StationNode({ station, resources }: { station: StationDefinition; resou
       {station.variant === "knowledge" && <KnowledgeEngine resources={resources} active={active} />}
       {station.variant === "thermal" && <ThermalField resources={resources} active={active} />}
 
-      {/* One quiet hit volume keeps hover/selection stable across fine details. */}
       <mesh
         geometry={resources.geometries.sphere}
         material={resources.materials.hitArea}
@@ -369,8 +655,6 @@ function StationNode({ station, resources }: { station: StationDefinition; resou
 /** Three genuinely different station environments arranged around the aperture. */
 export function StationApparatus({ resources }: { resources: SceneResources }) {
   const { state } = useField();
-  // The hero keeps the lower-left and right margins clear; previews belong to
-  // the research index and inspector only.
   const visible = state.sceneMode === "stations" || state.sceneMode === "inspector";
   return (
     <group visible={visible}>

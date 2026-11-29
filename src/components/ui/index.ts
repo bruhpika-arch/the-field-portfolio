@@ -8,3 +8,5 @@ export type { ActionProps } from "./Action";
 export { Status } from "./Status";
 export type { StatusProps } from "./Status";
 export { SkipLink } from "./SkipLink";
+export { KineticText } from "./KineticText";
+export type { KineticTextProps } from "./KineticText";

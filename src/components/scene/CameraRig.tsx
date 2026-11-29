@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { useField } from "@/components/field-provider";
 import { sceneConfig } from "@/lib/scene-config";
 import type { ProjectSlug, SceneMode } from "@/types";
+import { useArrival } from "./arrival";
 import { stationOffset } from "./StationApparatus";
 
 interface CameraState {
@@ -22,6 +23,8 @@ interface CameraState {
 type CameraKey = keyof CameraState;
 const KEYS: CameraKey[] = ["px", "py", "pz", "tx", "ty", "tz", "fov"];
 
+const DEG = Math.PI / 180;
+const ZERO_BIAS = { x: 0, y: 0 };
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const smooth = (value: number) => {
   const t = clamp01(value);
@@ -144,8 +147,8 @@ function presetFor(
  */
 export function CameraRig() {
   const invalidate = useThree((s) => s.invalidate);
-  const gl = useThree((s) => s.gl);
-  const { state } = useField();
+  const { state, motionBus } = useField();
+  const { valuesRef: arrivalRef } = useArrival();
   const { sceneMode, activeStation, hovered, selected, scrollProgress, motion } = state;
   const reduced = motion === "reduced";
 
@@ -159,9 +162,9 @@ export function CameraRig() {
 
   const current = useRef<CameraState>({ ...FIELD_WAYPOINTS[0].state });
   const tweening = useRef(false);
-  const intro = useRef({ z: 0, tx: 0, ty: 0 });
-  const rawPointer = useRef({ x: 0, y: 0 });
-  const pointer = useRef({ x: 0, y: 0 });
+  // A small advisory bias from research stage events; the DOM text is the
+  // source of truth and the camera never takes over keyboard navigation.
+  const stationBias = useRef({ x: 0, y: 0 });
 
   // Refs are mirrors of render values for event/frame callbacks; update them
   // after commit so the React Compiler never sees a write during render.
@@ -170,32 +173,38 @@ export function CameraRig() {
     latest.current = { hovered, selected, scrollProgress };
   }, [target, hovered, selected, scrollProgress]);
 
-  // One-shot establishing move. Reduced motion starts at the final framing.
+  // Camera establishing is part of the single arrival timeline (z 8.4 -> 7.2),
+  // applied as an offset below. Reduced motion and deep links boot at final.
+
+  // Advisory cross-domain stage events nudge the bias; they never select or
+  // navigate on behalf of the interface.
   useEffect(() => {
-    if (reduced) {
-      intro.current.z = 0;
-      intro.current.tx = 0;
-      intro.current.ty = 0;
+    if (typeof window === "undefined") return;
+    const onStage = (event: Event) => {
+      const detail = (event as CustomEvent<{ slug: string; id: string; label: string }>).detail;
+      if (!detail) return;
+      const hash = Array.from(String(detail.id)).reduce(
+        (sum, char) => sum + char.charCodeAt(0),
+        0,
+      );
+      stationBias.current.x = ((hash % 7) - 3) * 0.012;
+      stationBias.current.y = ((hash % 5) - 2) * 0.008;
       invalidate();
-      return;
-    }
-    intro.current.z = 1.2;
-    intro.current.tx = -0.28;
-    intro.current.ty = 0.1;
-    const tween = gsap.to(intro.current, {
-      z: 0,
-      tx: 0,
-      ty: 0,
-      duration: 1.6,
-      ease: "power2.inOut",
-      overwrite: "auto",
-      onUpdate: invalidate,
-      onComplete: invalidate,
-    });
-    return () => {
-      tween.kill();
     };
-  }, [reduced, invalidate]);
+    const onClear = () => {
+      stationBias.current.x = 0;
+      stationBias.current.y = 0;
+      invalidate();
+    };
+    window.addEventListener("field:station-stage", onStage);
+    window.addEventListener("field:station-metric", onStage);
+    window.addEventListener("field:station-clear", onClear);
+    return () => {
+      window.removeEventListener("field:station-stage", onStage);
+      window.removeEventListener("field:station-metric", onStage);
+      window.removeEventListener("field:station-clear", onClear);
+    };
+  }, [invalidate]);
 
   // Mode and station changes are time-based GSAP moves, independent of render
   // framerate. Scroll movement stays continuously damped below.
@@ -230,25 +239,15 @@ export function CameraRig() {
     invalidate();
   }, [target, invalidate]);
 
-  // Bounded fine-pointer parallax; disabled for touch and reduced motion.
-  useEffect(() => {
-    rawPointer.current.x = 0;
-    rawPointer.current.y = 0;
-    if (reduced || typeof window === "undefined" || !window.matchMedia?.("(pointer: fine)").matches) {
-      invalidate();
-      return;
-    }
-    const element = gl.domElement;
-    const onMove = (event: PointerEvent) => {
-      rawPointer.current.x = (event.clientX / window.innerWidth) * 2 - 1;
-      rawPointer.current.y = (event.clientY / window.innerHeight) * 2 - 1;
-      invalidate();
-    };
-    element.addEventListener("pointermove", onMove, { passive: true });
-    return () => element.removeEventListener("pointermove", onMove);
-  }, [reduced, gl, invalidate]);
+  // Pointer parallax reads the manager-owned, already-smoothed bus signals.
+  // Fine pointer only, bounded to ±4°, disabled for touch and reduced motion.
+  const finePointer =
+    !reduced &&
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(pointer: fine)").matches;
 
   useFrame((frameState, delta) => {
+    const arrival = arrivalRef.current;
     const step = Math.min(Math.max(delta, 0), 0.05);
     const k = reduced ? 1 : 1 - Math.exp(-9 * step);
     const destination = targetRef.current;
@@ -268,23 +267,33 @@ export function CameraRig() {
       moving = true;
     }
 
-    const pk = reduced ? 1 : 1 - Math.exp(-6 * step);
-    pointer.current.x += (rawPointer.current.x - pointer.current.x) * pk;
-    pointer.current.y += (rawPointer.current.y - pointer.current.y) * pk;
-    const pointerMoving =
-      Math.abs(rawPointer.current.x - pointer.current.x) > 0.0005 ||
-      Math.abs(rawPointer.current.y - pointer.current.y) > 0.0005;
+    const signals = motionBus.signals;
+    const pointer = signals.pointerSmoothed;
+    const energy = reduced ? 0 : signals.energy;
+    // ±4° yaw/pitch at the current framing distance; E scales within the cap.
+    const envelope = 1 + Math.min(0.4, energy * 0.4);
+    const distance = Math.min(12, Math.max(4.5, current.current.pz + arrival.camZ - 7.2));
+    const lateral = distance * Math.tan(4 * DEG) * envelope;
+    const vertical = distance * Math.tan(4 * DEG) * 0.72 * envelope;
+    const px = finePointer && signals.pointerActive ? pointer.x * lateral : 0;
+    const py = finePointer && signals.pointerActive ? -pointer.y * vertical : 0;
 
-    // Read the frame's camera rather than mutating a hook-returned value.
+    // Camera establishing offsets are GSAP-owned arrival values; after handoff
+    // they are exactly zero, so this loop has sole ownership of the camera.
+    const zOffset = arrival.camZ - 7.2;
+    const txOffset = arrival.camTx - 0.18;
+    const tyOffset = arrival.camTy;
+    const bias = reduced ? ZERO_BIAS : stationBias.current;
+
     const camera3d = frameState.camera as THREE.PerspectiveCamera;
     camera3d.position.set(
-      current.current.px + pointer.current.x * 0.11,
-      current.current.py - pointer.current.y * 0.07 + intro.current.ty,
-      current.current.pz + intro.current.z,
+      current.current.px + px + zOffset * 0.08,
+      current.current.py + py + tyOffset,
+      current.current.pz + zOffset,
     );
     camera3d.lookAt(
-      current.current.tx + pointer.current.x * 0.05,
-      current.current.ty - pointer.current.y * 0.03,
+      current.current.tx + txOffset + px * 0.12 + bias.x,
+      current.current.ty + tyOffset + py * 0.08 + bias.y,
       current.current.tz,
     );
     if (Math.abs(camera3d.fov - current.current.fov) > 0.001) {
@@ -292,7 +301,7 @@ export function CameraRig() {
       camera3d.updateProjectionMatrix();
     }
 
-    if (moving || pointerMoving) invalidate();
+    if (moving) invalidate();
   });
 
   return null;

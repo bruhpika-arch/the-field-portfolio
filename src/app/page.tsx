@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SectionSync } from "@/components/section-sync";
-import { ScrollProbe } from "@/components/scroll-probe";
 import SceneMount from "@/components/scene/SceneMount";
+import { KineticText } from "@/components/ui";
 import { site } from "@/data/site";
 import styles from "./page.module.css";
 
@@ -23,7 +23,6 @@ export default function FieldPage() {
   return (
     <>
       <SectionSync section="field" />
-      <ScrollProbe />
 
       <div className={styles.field}>
         <div className={styles.sceneLayer} aria-hidden="true">
@@ -40,18 +39,64 @@ export default function FieldPage() {
         </div>
 
         <section className={styles.label} aria-labelledby="field-title">
-          <p className={styles.kicker}>FIELD / 00 — OBSERVATION</p>
+          <KineticText
+            as="p"
+            className={styles.kicker}
+            text="FIELD / 00 — OBSERVATION"
+            mode="letter"
+            reveal
+            delay={120}
+          />
           <h1 id="field-title" className={styles.title}>
-            <span>Harshith Bhardwaz</span>
-            <span>Kenkari</span>
+            <KineticText
+              as="span"
+              className={styles.titleLine}
+              text="Harshith Bhardwaz"
+              reveal
+              delay={260}
+              trackFrom={-0.01}
+              trackTo={-0.015}
+            />
+            <KineticText
+              as="span"
+              className={styles.titleLine}
+              text="Kenkari"
+              reveal
+              delay={315}
+              trackFrom={-0.01}
+              trackTo={-0.015}
+            />
           </h1>
-          <p className={styles.discipline}>
-            Chemical Engineering / Computational Modelling / Applied AI
-          </p>
-          <p className={styles.description}>{site.introduction}</p>
+          {/* Real, non-visual phase anchors. Position:absolute keeps them out
+              of flow, so the composition and document height are unchanged. */}
+          <h2 id="phase-threshold" className="field-sr-only">
+            Phase 00 — Threshold: observation field at rest.
+          </h2>
+          <h2 id="phase-observation" className="field-sr-only">
+            Phase 01 — Observation: apparatus establishing.
+          </h2>
+          <KineticText
+            as="p"
+            className={styles.discipline}
+            text="Chemical Engineering / Computational Modelling / Applied AI"
+            reveal
+            delay={420}
+          />
+          <KineticText
+            as="p"
+            className={styles.description}
+            text={site.introduction}
+            reveal
+            delay={520}
+          />
           <Link className={styles.cta} href="/research">
             <span className={styles.ctaIndex}>01</span>
-            <span>Explore Research</span>
+            <KineticText
+              as="span"
+              text="Explore Research"
+              reveal
+              delay={620}
+            />
             <span className={styles.ctaArrow} aria-hidden="true">↗</span>
           </Link>
         </section>
@@ -61,11 +106,33 @@ export default function FieldPage() {
         <div className={styles.traverseInner}>
           <header className={styles.traverseHead}>
             <p className={styles.kicker}>FIELD / 01 — RESEARCH STATIONS</p>
-            <h2 id="traverse-title">Three apparatuses. One measurement field.</h2>
-            <p>
-              Each station is a self-contained body of work with its own evidence
-              structure. Open the index or enter an inspector directly.
-            </p>
+            <KineticText
+              as="h2"
+              id="traverse-title"
+              text="Three apparatuses. One measurement field."
+              reveal
+              delay={800}
+              scaleFrom={1}
+              scaleTo={0.985}
+            />
+            <h2 id="phase-calibration" className="field-sr-only">
+              Phase 02 — Calibration: probe active.
+            </h2>
+            <h2 id="phase-stations" className="field-sr-only">
+              Phase 03 — Research stations.
+            </h2>
+            <h2 id="phase-profile" className="field-sr-only">
+              Phase 04 — Profile: field retreats.
+            </h2>
+            <h2 id="phase-signal" className="field-sr-only">
+              Phase 05 — Signal: open channel.
+            </h2>
+            <KineticText
+              as="p"
+              text="Each station is a self-contained body of work with its own evidence structure. Open the index or enter an inspector directly."
+              reveal
+              delay={900}
+            />
           </header>
 
           <ol className={styles.stationList}>

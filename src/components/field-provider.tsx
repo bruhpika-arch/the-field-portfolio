@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -60,6 +61,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const [motionPreference, setMotionPreference] =
     useState<MotionPreference>("auto");
   const [preferenceHydrated, setPreferenceHydrated] = useState(false);
+  const preferenceTouched = useRef(false);
   const media = useMediaMode();
   const prefersReduced = useReducedMotion();
 
@@ -76,13 +78,16 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     queueMicrotask(() => {
       if (!active) return;
       try {
-        const stored = window.localStorage.getItem(PREF_KEY);
-        if (
-          stored === "auto" ||
-          stored === "full" ||
-          stored === "reduced"
-        ) {
-          setMotionPreference(stored);
+        // An explicit choice made before hydration wins over storage.
+        if (!preferenceTouched.current) {
+          const stored = window.localStorage.getItem(PREF_KEY);
+          if (
+            stored === "auto" ||
+            stored === "full" ||
+            stored === "reduced"
+          ) {
+            setMotionPreference(stored);
+          }
         }
       } catch {
         // Storage may be blocked; AUTO remains the safe default.
@@ -159,10 +164,15 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     () => update({ calibrationDone: true }),
     [update],
   );
+  const choosePreference = useCallback((next: MotionPreference) => {
+    preferenceTouched.current = true;
+    setMotionPreference(next);
+  }, []);
+
   // Backwards-compatible alias used by existing consumers and tests.
   const setMotion = useCallback(
-    (next: MotionSetting) => setMotionPreference(next),
-    [],
+    (next: MotionSetting) => choosePreference(next),
+    [choosePreference],
   );
 
   const value = useMemo<FieldContextValue>(() => {
@@ -188,7 +198,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       setSelected,
       setInspectorOpen,
       setMotion,
-      setMotionPreference,
+      setMotionPreference: choosePreference,
       setCalibrationDone,
       setScrollProgress,
       skipArrival,
@@ -205,7 +215,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     setSelected,
     setInspectorOpen,
     setMotion,
-    setMotionPreference,
+    choosePreference,
     setCalibrationDone,
     setScrollProgress,
     skipArrival,

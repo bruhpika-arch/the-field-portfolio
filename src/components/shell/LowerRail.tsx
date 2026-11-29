@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useField } from "@/components/field-provider";
 import { site } from "@/data/site";
+import { CalibrationSequence } from "./CalibrationSequence";
 import { MotionToggle } from "./MotionToggle";
+import { PhaseReadout } from "./PhaseReadout";
 
 /** Quiet status rail: section, station, shortcuts and motion in one reserved
  *  band. The arrival sequence mounts into its own slot, never over content. */
@@ -29,6 +31,7 @@ export function LowerRail() {
             {String(sectionIndex + 1).padStart(2, "0")} / {String(total).padStart(2, "0")} · {current.label}
           </span>
         </span>
+        <PhaseReadout />
         <div
           className="field-rail__bar"
           role="progressbar"
@@ -69,7 +72,11 @@ export function LowerRail() {
           className="field-rail__calibration-slot"
           id="field-calibration-slot"
           aria-live="polite"
-        />
+        >
+          {/* Rendered inline (not portalled) so the SKIP control is in the
+              first paint, inside the reserved rail band. */}
+          <CalibrationSequence />
+        </div>
       </div>
 
       <div className="field-rail__cell">

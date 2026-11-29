@@ -126,6 +126,7 @@ export interface TickArcSpec {
  */
 export function createEtchedTicks(arcs: TickArcSpec[]): THREE.BufferGeometry {
   const positions: number[] = [];
+  const progress: number[] = [];
   let drawn = 0;
   for (const arc of arcs) {
     const first = Math.ceil(arc.start / arc.step) * arc.step;
@@ -145,10 +146,14 @@ export function createEtchedTicks(arcs: TickArcSpec[]): THREE.BufferGeometry {
         arc.centre[1] + s * (arc.radius + length),
         arc.centre[2],
       );
+      // FE-04 sweep coordinate: one travelling pulse along the tick path.
+      progress.push(drawn / 72, drawn / 72);
       drawn += 1;
     }
   }
-  return lineGeometry(positions);
+  const geometry = lineGeometry(positions);
+  geometry.setAttribute("aProgress", new THREE.Float32BufferAttribute(progress, 1));
+  return geometry;
 }
 
 /** One datum rule and one corner registration mark for a measurement plane. */
@@ -248,12 +253,17 @@ export function createRuledLines(seed: number, rows: number, width: number, heig
 /** Routed polyline as line segments; used for provenance and retrieval paths. */
 export function createPolylineGeometry(points: Vec3[]): THREE.BufferGeometry {
   const positions: number[] = [];
+  const progress: number[] = [];
+  const last = points.length - 1;
   for (let i = 1; i < points.length; i += 1) {
     const from = points[i - 1];
     const to = points[i];
     pushSegment(positions, from[0], from[1], from[2], to[0], to[1], to[2]);
+    progress.push((i - 1) / last, i / last);
   }
-  return lineGeometry(positions);
+  const geometry = lineGeometry(positions);
+  geometry.setAttribute("aProgress", new THREE.Float32BufferAttribute(progress, 1));
+  return geometry;
 }
 
 /** Superelliptical isotherm bands confined to a pouch-cell face. */
@@ -264,12 +274,14 @@ export function createThermalContours(spacing = 1, bands = 7): THREE.BufferGeome
   const segments = 64;
   const shape = (value: number) => Math.sign(value) * Math.pow(Math.abs(value), 0.62);
 
+  const radial: number[] = [];
   for (let band = 0; band < bands; band += 1) {
     const a = (0.3 + band * 0.14) * spacing;
     const b = (0.1 + band * 0.035) * spacing;
     const z = 0.585 + band * 0.002;
     const colour = palette[band % palette.length];
     const strength = 0.85 - (band / bands) * 0.28;
+    const bandProgress = bands > 1 ? band / (bands - 1) : 0;
     let previous: Vec3 | null = null;
     for (let step = 0; step <= segments; step += 1) {
       const angle = (step / segments) * Math.PI * 2;
@@ -278,11 +290,14 @@ export function createThermalContours(spacing = 1, bands = 7): THREE.BufferGeome
         pushSegment(positions, previous[0], previous[1], previous[2], point[0], point[1], point[2]);
         colors.push(colour.r * strength, colour.g * strength, colour.b * strength);
         colors.push(colour.r * strength, colour.g * strength, colour.b * strength);
+        radial.push(bandProgress, bandProgress);
       }
       previous = point;
     }
   }
-  return lineGeometry(positions, colors);
+  const geometry = lineGeometry(positions, colors);
+  geometry.setAttribute("aRadial", new THREE.Float32BufferAttribute(radial, 1));
+  return geometry;
 }
 
 /** Wireframe edges of the faceted model core. */

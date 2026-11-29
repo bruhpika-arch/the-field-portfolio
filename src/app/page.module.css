@@ -27,8 +27,10 @@
   position: absolute;
   z-index: 2;
   left: var(--field-gutter);
-  top: 15%;
-  height: 36%;
+  /* Compact upper-left band: the last labelled tick clears the kicker by
+     ≥24 px at 1100–1280 px widths, without moving into the apparatus. */
+  top: 14%;
+  height: 27%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -90,7 +92,7 @@
   color: var(--frost);
 }
 
-.title span {
+.titleLine {
   display: block;
 }
 

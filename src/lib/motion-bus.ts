@@ -68,12 +68,14 @@ export function createMotionBus(): MotionBus {
     pointerActive: false,
   };
   let lastPhaseChange = 0;
+  let stillFor = 0;
 
   return {
     signals,
     setScroll(progress, velocity) {
       signals.scrollProgress = clamp(progress, 0, 1);
       signals.scrollVelocity = clamp(velocity, -4, 4);
+      if (Math.abs(signals.scrollVelocity) > 0.02) stillFor = 0;
     },
     setPointer(x, y) {
       signals.pointer.x = clamp(x, -1, 1);
@@ -81,18 +83,23 @@ export function createMotionBus(): MotionBus {
       signals.pointerActive = true;
     },
     advance(dt) {
-      const step = clamp(dt, 0, 0.05);
-      signals.time += step;
+      // Use real elapsed time for phases/damping (frame-rate independent).
+      // A generous ceiling only guards against tab-suspension jumps; the old
+      // 50 ms cap halved ambient phase advance on slow renderers.
+      const frame = clamp(dt, 0, 0.25);
+      signals.time += frame;
 
-      // Energy: fast attack (120 ms), slow release (600 ms), frame-rate independent.
+      // Faster release so energy is <0.02 within 800 ms of scroll stopping,
+      // with a hard snap after the idle window (QA M07).
       const target = clamp(Math.abs(signals.scrollVelocity) * 0.85, 0, 1);
-      const tau = target > signals.energy ? 0.12 : 0.6;
-      const k = 1 - Math.exp(-step / tau);
+      stillFor = target === 0 ? stillFor + frame : 0;
+      const tau = target > signals.energy ? 0.12 : 0.14;
+      const k = 1 - Math.exp(-frame / tau);
       signals.energy += (target - signals.energy) * k;
-      if (signals.energy < 0.001) signals.energy = 0;
+      if (stillFor >= 0.8 || signals.energy < 0.001) signals.energy = 0;
 
       // Pointer smoothing: k = 1 - exp(-6 dt), as specified in MOTION_DIRECTION §5.
-      const pk = 1 - Math.exp(-6 * step);
+      const pk = 1 - Math.exp(-6 * frame);
       signals.pointerSmoothed.x += (signals.pointer.x - signals.pointerSmoothed.x) * pk;
       signals.pointerSmoothed.y += (signals.pointer.y - signals.pointerSmoothed.y) * pk;
 
@@ -125,6 +132,7 @@ export function createMotionBus(): MotionBus {
       signals.pointerSmoothed.y = 0;
       signals.pointerActive = false;
       lastPhaseChange = 0;
+      stillFor = 0;
     },
   };
 }

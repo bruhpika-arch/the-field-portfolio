@@ -1,53 +1,84 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { animate } from "animejs";
 import { useField } from "@/components/field-provider";
 
+/** Handoff time of the DOM arrival readout. It lets the 3D agent's GSAP
+ *  arrival (≤3.75 s, including its final calibration beat and field-boot
+ *  sweep) finish before the handoff, while staying under the 4 s cap in
+ *  MOTION_DIRECTION §3. SKIP still ends the arrival immediately at any time. */
+const HANDOFF_MS = 3600;
+
+const interactiveSelector =
+  'a[href], button, input, textarea, select, [contenteditable="true"], [role="button"]';
+
 /**
- * Brief arrival readout (900 ms). It is portalled into the lower rail's
- * reserved slot, so it is non-modal, never traps focus or scroll and never
- * overlaps the scene or editorial copy. It is skipped outright for reduced
- * motion and can be dismissed at any time with the Skip control.
+ * Non-modal arrival readout rendered inside the lower rail's reserved slot.
+ * It is present in the first paint (no loader overlay), never moves focus or
+ * locks scroll, and hands off with `skipArrival()` on completion, SKIP click,
+ * Enter or Escape. Reduced motion renders no scan and starts no timer.
  */
 export function CalibrationSequence() {
-  const { state, setCalibrationDone } = useField();
+  const { state, skipArrival } = useField();
+  const pathname = usePathname();
   const scanRef = useRef<HTMLSpanElement>(null);
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const suppressed = state.calibrationDone || state.motion === "reduced";
+  const done = state.calibrationDone;
+  const reduced = state.motion === "reduced";
+  const suppressed = done || reduced || pathname !== "/";
+
+  const skip = useCallback(() => {
+    skipArrival();
+  }, [skipArrival]);
 
   useEffect(() => {
-    let active = true;
-    queueMicrotask(() => {
-      if (!active) return;
-      const target = document.getElementById("field-calibration-slot");
-      setSlot((current) => (current === target ? current : target));
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (suppressed) {
-      if (!state.calibrationDone) setCalibrationDone(true);
+    if (done) return;
+    // Reduced motion and deep links settle immediately, with no scan or timer.
+    if (reduced || pathname !== "/") {
+      skip();
       return;
     }
+
     const scan = scanRef.current;
     const sequence = scan
-      ? animate(scan, { scaleX: [0, 1], duration: 900, easing: "linear" })
+      ? animate(scan, {
+          scaleX: [0, 1],
+          duration: HANDOFF_MS,
+          ease: "linear",
+        })
       : null;
-    const timer = window.setTimeout(() => setCalibrationDone(true), 900);
+    const timer = window.setTimeout(skip, HANDOFF_MS);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" && event.key !== "Escape") return;
+      const target = event.target as HTMLElement | null;
+      const onControl = Boolean(target?.closest?.(interactiveSelector));
+      const overlayOpen = Boolean(
+        document.querySelector(
+          '.field-index[data-open="true"] [role="dialog"][aria-modal="true"]',
+        ),
+      );
+
+      // Enter on a control belongs to that control; Escape on the INDEX
+      // overlay belongs to the overlay's own focus-restore handler.
+      if ((event.key === "Enter" && onControl) || (event.key === "Escape" && overlayOpen)) {
+        return;
+      }
+      skip();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       window.clearTimeout(timer);
       sequence?.pause();
+      window.removeEventListener("keydown", onKeyDown);
     };
-  }, [suppressed, state.calibrationDone, setCalibrationDone, slot]);
+  }, [done, reduced, pathname, skip]);
 
-  if (suppressed || !slot) return null;
+  if (suppressed) return null;
 
-  return createPortal(
+  return (
     <span className="field-calibration" role="status" aria-live="polite">
       <span className="field-calibration__label">
         <span className="field-calibration__label--long">CALIBRATING</span>
@@ -56,14 +87,9 @@ export function CalibrationSequence() {
       <span className="field-calibration__track" aria-hidden="true">
         <span className="field-calibration__scan" ref={scanRef} />
       </span>
-      <button
-        type="button"
-        className="field-calibration__skip"
-        onClick={() => setCalibrationDone(true)}
-      >
+      <button type="button" className="field-calibration__skip" onClick={skip}>
         SKIP
       </button>
-    </span>,
-    slot,
+    </span>
   );
 }

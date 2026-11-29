@@ -88,9 +88,13 @@ The missing dimension is choreography, not content density.
 
 The five named phases are preserved in order; a sixth **THRESHOLD / arrival** phase is
 added at the head so the story has an entry. These are *camera/HUD/environment states
-over the real DOM document*, not scroll-jacked panels. Home currently has two real
-sections; any additional phase must be backed by real DOM headings and ids, never by
-an invisible scroll trap. Native `scrollHeight` must not change because of motion.
+over the real DOM document*, not scroll-jacked panels. **Required from the Interface
+agent:** all six phases are backed by **real DOM phase anchors** (sections/headings with
+stable ids) and the lower rail carries a **phase readout** — e.g. `PHASE 02 /
+CALIBRATION` — as DOM text mirrored by `aria-current` on the active anchor. The anchors
+and readout are the accessible equivalent of the camera story; they are never gated on
+the canvas or on motion, and never rely on an invisible scroll trap. Native `scrollHeight`
+must not change because of motion.
 
 | Phase | Scroll p | Camera | Environment | Typography | HUD |
 |---|---|---|---|---|---|
@@ -102,15 +106,19 @@ an invisible scroll trap. Native `scrollHeight` must not change because of motio
 | **05 SIGNAL** | 0.86–1.00 | Quiet hold at `sceneConfig.camera.quiet` (0,0,12), zero roll, no auto-orbit | Void stable, E≤0.02; ambient loop continues at low amplitude (legible at 500 ms); one Glacier dot maximum | CTA `Explore Research` re-emphasised once (hairline redraw), then holds | Rail `SECTION 04/04 · SIGNAL`; INDEX control remains reachable |
 
 **Scroll velocity energy.** A single passive listener measures `dy/dt` from native
-scroll, normalises it to `E ∈ [0,1]`, and writes it to a ref (not React state). Attack
-is fast (`τ≈0.12 s`), release slow (`τ≈0.60 s`), both delta-time based. `E` modulates,
-within hard caps: flow-field amplitude ≤0.06 alpha, filament count 0→5, filament dash
-speed 0.3→1.2 units/s, contour breathing ≤3% spacing, truss micro-vibration ≤0.25°,
-nav tracking +0.02 em, HUD needle deflection ≤4 px. `E` never modifies scroll position,
-document height, `overflow`, layout or hit targets. Decay to <0.02 within 0.8 s of scroll
-stopping; reversing scroll reverses every E-driven response. Phase changes use a
-±0.02 deadband and a ≥180 ms retarget lockout so a threshold cannot oscillate the
-camera; `tween overwrite: "auto"`, no spring overshoot.
+scroll, normalises it to `E ∈ [0,1]`, and writes it to a ref (not React state). Both
+filters are fast and delta-time based: attack `τ≈0.12 s`, **release `τ=0.12–0.15 s`
+(shipped value 0.14 s in `src/lib/motion-bus.ts`)**. With that release, `E` falls below
+0.02 in well under 0.8 s; separately, after **0.8 s with no scroll input the bus applies
+a hard snap to `E = 0`** so the resting state is deterministic. The snap is a zeroing
+safety, not the release itself — there is no slow 0.6 s decay tail and no residual
+value lingering at rest. `E` modulates, within hard caps: flow-field amplitude ≤0.06
+alpha, filament count 0→5, filament dash speed 0.3→1.2 units/s, contour breathing ≤3%
+spacing, truss micro-vibration ≤0.25°, nav tracking +0.02 em, HUD needle deflection
+≤4 px. `E` never modifies scroll position, document height, `overflow`, layout or hit
+targets; it decays monotonically after scroll stops and reversing scroll reverses every
+E-driven response. Phase changes use a ±0.02 deadband and a ≥180 ms retarget lockout so
+a threshold cannot oscillate the camera; `tween overwrite: "auto"`, no spring overshoot.
 
 **FULL-motion continuity.** The ambient loop (§4) runs through all six phases while the
 canvas is visible; `E` modulates its intensity but never freezes it. Only REDUCED motion
@@ -321,7 +329,8 @@ to exactly one owner per phase and handed off explicitly (§4). No third animati
 | Concern | Required approach |
 |---|---|
 | Frame updates | `useFrame((_, delta) => …)` with `dt = Math.min(delta, 0.05)`; write to object3D/uniform refs only. No `setState` per frame. |
-| Shared signals | One manager-owned `MotionBus` of refs: `scrollProgress`, `scrollVelocity`, `pointer`, `energy`, `phase`, `time`. Single passive rAF writer; consumers read only. DOM-visible state updates ≤10 Hz or on phase change. `ScrollProbe` stays passive. |
+| Shared signals | One manager-owned `MotionBus` of refs: `scrollProgress`, `scrollVelocity`, `pointer`, `energy`, `phase`, `time`. Single passive rAF writer; consumers read only. Energy attack `τ≈0.12 s`, release `τ=0.12–0.15 s`, hard snap to `E=0` after 0.8 s idle (shipped in `src/lib/motion-bus.ts`). DOM-visible state updates ≤10 Hz or on phase change. `ScrollProbe` stays passive. |
+| Phase DOM | Interface agent adds six real DOM phase anchors with stable ids plus the lower-rail phase readout; the readout and anchor `aria-current` mirror the `phase` ref. No phase information exists only in the canvas or in a motion state. |
 | `frameloop` | **FULL motion:** one coordinated ticker is the sole source of frame requests and calls `invalidate()` continuously — ~60 fps on desktop, ~30 fps on mobile/tablet — while the canvas is visible, so the ambient loop (§4.1) never stops. GSAP `onUpdate` writes uniforms/properties but no longer schedules its own frames. **REDUCED motion and WebGL fallback:** `frameloop="demand"` with explicit invalidation on state/pointer changes only; no ticker, still frame. Pause the ticker when `document.hidden` or the canvas is off-screen via `IntersectionObserver`; resume on visibility. DPR/quality tiers from `sceneConfig` remain unchanged. |
 | Quality scaling | Respect `sceneConfig` dpr tiers, `contourLines` 18/12/8, `particles` 24/12/0. Mobile: no filaments, no pointer response, shader field at reduced alpha. Disable E-driven extras when `media === "mobile"`. No new geometry per frame; memoise and `useDispose`. |
 | Governance | `MotionSetting = "auto" | "full" | "reduced"`. `auto` resolves from `useReducedMotion()` live (including OS changes); explicit `full`/`reduced` override it and are labelled as overrides in the control. OS reduce never silently disables motion for *everyone*; it is the default for the individual who requested it. |
@@ -364,8 +373,8 @@ timestamps; record the measurement method in the manifest. `npm run check` must 
 | M03 | DOM not gated on canvas | With WebGL stubbed off, all copy is present and interactive from first paint | Text or controls wait for canvas readiness |
 | M04 | OS reduced-motion parity | `prefers-reduced-motion: reduce` → final frame matches full motion within 0.5/255 mean; no stagger/parallax | Different composition, animated hide, or reduced state ignored |
 | M05 | Manual AUTO/FULL/REDUCED | Three legible options; AUTO follows OS changes live; override is labelled; `aria-pressed` correct | Binary toggle only, silent global disable, or OS change ignored in AUTO |
-| M06 | Six-phase narrative | Video shows all six phases with distinct camera/HUD/type states and p bands per §2 | Fewer than six observable phases or phases not tied to scroll |
-| M07 | Velocity energy, no hijack | Native scroll unaffected (`preventDefault` count 0, document height unchanged); E decays <0.8 s; response reverses | Scroll snapped/locked or energy persists/jitters at rest |
+| M06 | Six-phase narrative + DOM anchors | Video shows all six phases with distinct camera/HUD/type states and p bands per §2; six real DOM phase anchors with stable ids and the lower-rail phase readout exist, are in reading order, and mirror the active phase via `aria-current` | Fewer than six observable phases, phases not tied to scroll, or missing anchors / readout / `aria-current` mirror |
+| M07 | Velocity energy, no hijack | Native scroll unaffected (`preventDefault` count 0, document height unchanged); measured release τ=0.12–0.15 s (≈0.14 s shipped); `E` <0.02 before the 0.8 s idle hard snap to `E=0`; no residual jitter at rest; response reverses | Scroll snapped/locked, release ≥0.6 s, energy persists past the 0.8 s snap, or response jitters at rest |
 | M08 | Direct links & keyboard | All routes load directly at final state; Home/End/Tab work; phase state never gates focus or `aria-current` | Deep link animates from overview, keys intercepted, focus stolen |
 | M09 | Ring grammar | A/B/C rotate on different axes/periods with handoff; no full spin; ≤1° idle | Rings rotate together, spin continuously, or GSAP and `useFrame` fight |
 | M10 | Beats, planes, sweep, points | Two probe taps, 5° tick index, plane separation, one travelling pulse and one guided point pass are visible in video | Beats absent, planes static, sweep glows, or points drift randomly |

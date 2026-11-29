@@ -28,9 +28,9 @@ Repository: <https://github.com/bruhpika-arch/the-field-portfolio>
 
 **Art direction:** *a monumental instrument suspended in a cold measurement universe.*
 
-The authoritative visual contract is [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md). The site is an interactive installation: the Aperture Assembly is a dimensional, asymmetric piece of engineering — offset partial gimbal arcs, segmented calibration rings, an alloy truss, frosted measurement planes, a dark ceramic core and a precision probe — photographed with restrained three-point lighting in a near-empty void. The interface is a gallery label, not a dashboard overlay.
+The authoritative visual contract is [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md); the authoritative motion contract is [`docs/MOTION_DIRECTION.md`](docs/MOTION_DIRECTION.md). The site is an interactive installation: the Aperture Assembly is a dimensional, asymmetric piece of engineering — offset partial gimbal arcs, segmented calibration rings, an alloy truss, frosted measurement planes, a dark ceramic core and a precision probe — photographed with restrained three-point lighting in a near-empty void. The interface is a gallery label, not a dashboard overlay.
 
-- **Environment** — integral to the experience: localized measurement-volume contours, three visibly different research stations, and a camera that guides discovery without spinning or wallpaper behaviour.
+- **Environment** — a real-time living field: custom GLSL interference/flow, light filaments and optical sweeps, independent mechanical motion, pointer-proximity response and scroll-velocity energy, all inside a cold six-colour palette. Three visibly different research stations animate in distinct ways; nothing is a static wallpaper.
 - **Navigation** — purposeful, damped and reversible camera choreography, direct section access and a quiet status band kept out of the canvas safe area. No game-like controls, no forced sequence, no scroll hijacking.
 - **Composition** — the apparatus dominates; editorial typography and technical annotations occupy deliberately chosen negative space. No right-hand readout panel, no card-grid index, no opaque panel over the visualisation.
 - **Palette** — Void `#0A1013`, Graphite `#182125`, Frost `#E6ECEB`, Alloy `#A9B9BC`, Glacier `#91BEB4`, Interference `#89849F`. Glacier marks active states only; no glow, neon, gradient or glass-card aesthetic.
@@ -44,8 +44,8 @@ The visual language is original. It takes environmental storytelling and motion 
 |---|---|
 | Framework | Next.js 16 (App Router), React 19, TypeScript 6 |
 | Styling | CSS custom properties, CSS Modules, component styles (no utility framework) |
-| 3D | Three.js 0.187, React Three Fiber 9, Drei 10 — procedural geometry, vertex-coloured line materials and restrained lighting (no post-processing) |
-| Motion | GSAP (camera/scene), anime.js (calibration sequence) — never the same property |
+| 3D | Three.js 0.187, React Three Fiber 9, Drei 10 — procedural geometry, custom GLSL field/sweep materials and restrained lighting (no post-processing) |
+| Motion | One ref-based `MotionBus` (pointer, scroll, energy, phase); GSAP for camera/arrival/scene beats, anime.js for kinetic interface type — never the same property |
 | Charts | Apache ECharts 6 via `echarts-for-react` |
 | Quality | ESLint 9 flat config, Vitest, Testing Library, manual accessibility audit (QA report) |
 | Package manager | npm (single manager for the whole project) |
@@ -152,10 +152,10 @@ Full sourcing notes are in [`docs/RESEARCH_DATA.md`](docs/RESEARCH_DATA.md).
 ## Accessibility and performance
 
 - Semantic landmarks, heading hierarchy, skip link, keyboard navigation and visible focus states.
-- `prefers-reduced-motion` support and a manual motion toggle.
-- Native cursor restored on controls, links and text selection.
-- Distinct desktop, tablet and mobile treatments; no hover-only essential content.
-- Lazy 3D, demand-driven rendering, adaptive DPR, capped particle counts, simplified mobile tier, static WebGL fallback and route-level loading/error boundaries.
+- `prefers-reduced-motion` support with a persistent **AUTO / FULL / REDUCED** setting; AUTO follows OS changes live, explicit choices override them, and reduced motion settles at the same final composition.
+- Native cursor restored on controls, links and text selection; all critical facts remain DOM text outside the canvas.
+- Distinct desktop, tablet and mobile treatments; no hover-only essential content or scroll hijacking.
+- Lazy 3D, one coordinated ambient frame ticker (paused when hidden/off-screen), adaptive DPR, capped effect budgets, simplified mobile tier, static WebGL fallback and route-level loading/error boundaries.
 - ECharts views are accompanied by readable text values and legends.
 
 ## Multi-agent build
@@ -164,4 +164,4 @@ The redesign is coordinated by a Portfolio Manager (the main OpenCode session) w
 
 ## Testing and delivery
 
-Run `npm run check` before committing. QA findings are recorded in [`docs/QA_REPORT.md`](docs/QA_REPORT.md). Commits are grouped by feature area and the `main` branch is pushed to the public repository above without force-pushing.
+Run `npm run check` before committing. QA findings are recorded in [`docs/QA_REPORT.md`](docs/QA_REPORT.md). Motion is verified with recorded video and FFmpeg frame-difference measurements in [`docs/screenshots/motion/`](docs/screenshots/motion/) (see its `manifest.md`); static screenshots alone are not accepted as proof. Commits are grouped by feature area and the `main` branch is pushed to the public repository above without force-pushing.

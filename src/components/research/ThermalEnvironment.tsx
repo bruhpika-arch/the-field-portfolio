@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
+  contourSpacings,
   coolingScenarios,
   documentedThermalDatasets,
   materials,
@@ -11,9 +12,16 @@ import {
 } from "@/data/thermal";
 import { DataUnavailable } from "./DataUnavailable";
 import { ThermalChart } from "./ThermalChart";
+import {
+  emitStationMetric,
+  useEnergySignal,
+  useStationPresence,
+} from "./instrumentMotion";
 import styles from "./research.module.css";
 
 type MaterialSelection = "si-c" | "graphite" | "comparison";
+
+const SLUG = "battery-thermal" as const;
 
 const materialOptions: { id: MaterialSelection; label: string }[] = [
   { id: "si-c", label: "Si-C" },
@@ -21,12 +29,23 @@ const materialOptions: { id: MaterialSelection; label: string }[] = [
   { id: "comparison", label: "Comparison" },
 ];
 
+/** Schematic isotherm shape. Only the half-width comes from committed data. */
+function contourPath(halfWidth: number): string {
+  const centre = 380;
+  const y = 156;
+  const bend = halfWidth * 0.73;
+  const rise = 34;
+  return `M ${centre - halfWidth} ${y} C ${centre - bend} ${y - rise} ${centre + bend} ${y - rise} ${centre + halfWidth} ${y} C ${centre + bend} ${y + rise} ${centre - bend} ${y + rise} ${centre - halfWidth} ${y} Z`;
+}
+
 /**
  * THERMAL FIELD — a pouch-cell cross-section with documented annotations.
  *
  * Geometry, strata thicknesses, node marks and contour lines are illustrative.
  * Only documented material properties and documented example console output are
- * plotted; everything else renders an explicit unavailable state.
+ * plotted; everything else renders an explicit unavailable state. Contour
+ * spacing values are committed in src/data/thermal.ts and derived solely from
+ * documented series values — never from an invented temperature field.
  */
 export interface ThermalEnvironmentProps {
   onStageChange?: (label: string) => void;
@@ -39,10 +58,17 @@ export function ThermalEnvironment({ onStageChange }: ThermalEnvironmentProps) {
     documentedThermalDatasets.find((item) => item.id === datasetId) ?? documentedThermalDatasets[0];
   const labels =
     material === "comparison" ? undefined : materials.filter((m) => m.id === material).map((m) => m.label);
+  const halfWidths =
+    contourSpacings[dataset.id]?.halfWidths ??
+    contourSpacings[documentedThermalDatasets[0].id].halfWidths;
+  const energyRef = useEnergySignal<HTMLDivElement>();
+
+  useStationPresence(SLUG);
 
   useEffect(() => {
     onStageChange?.(dataset.title);
-  }, [onStageChange, dataset.title]);
+    emitStationMetric(SLUG, dataset.id, dataset.title);
+  }, [onStageChange, dataset.id, dataset.title]);
 
   const consoleLines = materials
     .filter((item) => item.documentedThrottle)
@@ -55,7 +81,7 @@ export function ThermalEnvironment({ onStageChange }: ThermalEnvironmentProps) {
     material === "comparison" || material === id;
 
   return (
-    <div className={styles.viz}>
+    <div className={styles.viz} ref={energyRef}>
       <div className={styles.vizHeader}>
         <span className={styles.vizKicker}>03 / Thermal field — cross-section</span>
         <p className={styles.vizTitle}>Si-C versus graphite</p>
@@ -71,6 +97,8 @@ export function ThermalEnvironment({ onStageChange }: ThermalEnvironmentProps) {
           role="img"
           aria-label={`Illustrative pouch-cell cross-section with layered material strata and 20 node marks. Documented annotations: ${thermalGeometryAnnotations.slab}, ${thermalGeometryAnnotations.nodes}, ${thermalGeometryAnnotations.spacing}, ${thermalGeometryAnnotations.threshold}. No spatial temperature field is shown.`}
         >
+          {/* The cross-section is deliberately fixed: only the confined
+              isotherm group below re-spaces. */}
           <g transform="rotate(-6 380 152)">
             <rect className={styles.cellCasing} x={96} y={104} width={568} height={104} rx={2} />
 
@@ -95,10 +123,25 @@ export function ThermalEnvironment({ onStageChange }: ThermalEnvironmentProps) {
               );
             })}
 
-            {/* Confined isotherm schematic — no numeric contour values. */}
-            <path className={`${styles.isotherm} ${styles.isothermFrost}`} d="M 226 156 C 268 122 492 122 534 156 C 492 190 268 190 226 156 Z" />
-            <path className={`${styles.isotherm} ${styles.isothermAlloy}`} d="M 264 156 C 300 132 458 132 496 156 C 458 180 300 180 264 156 Z" />
-            <path className={`${styles.isotherm} ${styles.isothermGraphite}`} d="M 302 156 C 330 142 430 142 458 156 C 430 170 330 170 302 156 Z" />
+            {/* Confined isotherm schematic — no numeric contour values. The
+                group is re-keyed on metric/material change so the committed
+                spacings propagate outward once (≤900 ms), inner band first. */}
+            <g key={`${dataset.id}-${material}`} className={styles.contourGroup}>
+              {halfWidths.map((width, index) => (
+                <path
+                  key={index}
+                  className={`${styles.isotherm} ${
+                    index === 0
+                      ? styles.isothermFrost
+                      : index === 1
+                        ? styles.isothermAlloy
+                        : styles.isothermGraphite
+                  }`}
+                  d={contourPath(width)}
+                  style={{ "--i": index } as CSSProperties}
+                />
+              ))}
+            </g>
 
             {/* Documented dimension and cooling boundaries. */}
             <line className={styles.dimension} x1={676} y1={104} x2={676} y2={208} />
@@ -149,6 +192,7 @@ export function ThermalEnvironment({ onStageChange }: ThermalEnvironmentProps) {
           <text className={styles.svgAnnotation} x={26} y={290}>
             {thermalGeometryAnnotations.nodes} · {thermalGeometryAnnotations.spacing}
           </text>
+          <path className={styles.energyGuide} d="M 470 290 H 738" aria-hidden="true" />
         </svg>
       </div>
 

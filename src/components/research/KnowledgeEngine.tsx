@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
+import { animate } from "animejs";
+import { useField } from "@/components/field-provider";
 import {
   chunkDiscrepancy,
   engineQueryPlaceholder,
@@ -9,6 +17,11 @@ import {
   quantizations,
 } from "@/data/cheme";
 import { DataUnavailable } from "./DataUnavailable";
+import {
+  emitStationStage,
+  useEnergySignal,
+  useStationPresence,
+} from "./instrumentMotion";
 import styles from "./research.module.css";
 
 /**
@@ -22,6 +35,8 @@ export interface KnowledgeEngineProps {
   onStageChange?: (label: string) => void;
 }
 
+const SLUG = "cheme-llm" as const;
+
 const coreX = 616;
 const coreY = 176;
 const queryX = 58;
@@ -31,14 +46,55 @@ function stratumY(index: number) {
   return 32 + index * 54;
 }
 
+function retrievalPoints(index: number): string {
+  const y = stratumY(index);
+  return `${queryX},${queryY} ${queryX + 36},${y + 26} ${430 + index * 28},${y + 26} ${coreX - 34},${coreY}`;
+}
+
 export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
   const [selectedId, setSelectedId] = useState(engineStages[0].id);
   const selected = engineStages.find((stage) => stage.id === selectedId) ?? engineStages[0];
   const selectedIndex = engineStages.findIndex((stage) => stage.id === selectedId);
+  const energyRef = useEnergySignal<HTMLDivElement>();
+  const coreRef = useRef<SVGGElement>(null);
+  const rotationRef = useRef(0);
+  const mountedRef = useRef(false);
+  const { state } = useField();
+  const motionRef = useRef(state.motion);
+
+  useStationPresence(SLUG);
+
+  useEffect(() => {
+    motionRef.current = state.motion;
+  }, [state.motion]);
 
   useEffect(() => {
     onStageChange?.(selected.label);
-  }, [onStageChange, selected.label]);
+    emitStationStage(SLUG, selected.id, selected.label);
+  }, [onStageChange, selected.id, selected.label]);
+
+  /** One discrete 4° core step per selection, then a dwell. Never a loop. */
+  useEffect(() => {
+    const core = coreRef.current;
+    if (!core) return;
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+    rotationRef.current = rotationRef.current === 4 ? 0 : 4;
+    if (motionRef.current === "reduced") {
+      core.style.transform = `rotate(${rotationRef.current}deg)`;
+      return;
+    }
+    const turn = animate(core, {
+      rotate: rotationRef.current,
+      duration: 700,
+      easing: "easeInOutQuad",
+    });
+    return () => {
+      turn.pause();
+    };
+  }, [selectedId]);
 
   const select = (id: string) => setSelectedId(id);
 
@@ -50,7 +106,7 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
   };
 
   return (
-    <div className={styles.viz}>
+    <div className={styles.viz} ref={energyRef}>
       <div className={styles.vizHeader}>
         <span className={styles.vizKicker}>02 / Knowledge engine — architecture stack</span>
         <p className={styles.vizTitle}>ChemE-LLM pipeline</p>
@@ -69,26 +125,31 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
         >
           {/* Retrieval pathways. Alloy by default; only the selected path is Glacier. */}
           {engineStages.map((stage, index) => {
-            const y = stratumY(index);
             const active = stage.id === selectedId;
             return (
               <polyline
                 key={`path-${stage.id}`}
-                className={`${styles.retrievalPath} ${active ? styles.retrievalPathActive : ""}`}
-                points={`${queryX},${queryY} ${queryX + 36},${y + 26} ${430 + index * 28},${y + 26} ${coreX - 34},${coreY}`}
+                className={`${styles.retrievalPath} ${active ? styles.retrievalPathActive : styles.retrievalPathFaded}`}
+                points={retrievalPoints(index)}
                 aria-hidden="true"
               />
             );
           })}
 
-          {/* Four separated horizontal strata, tonal steps only. */}
+          {/* Four separated horizontal strata, tonal steps only. The outer
+              group assembles bottom-up on entry; the inner group handles the
+              raised/settled selection state. */}
           {engineStages.map((stage, index) => {
-            const y = stratumY(index);
             const active = stage.id === selectedId;
+            const stratumStyle = {
+              "--i": engineStages.length - 1 - index,
+              "--collapse": index < 2 ? "12px" : "-12px",
+            } as CSSProperties;
             return (
               <g
                 key={stage.id}
-                className={`${styles.stratum} ${styles[`stratumTone${index + 1}` as keyof typeof styles]} ${active ? styles.stratumActive : ""}`}
+                className={`${styles.stratum} ${styles.stratumEnter} ${styles[`stratumTone${index + 1}` as keyof typeof styles]} ${active ? styles.stratumActive : ""}`}
+                style={stratumStyle}
                 role="button"
                 tabIndex={0}
                 aria-pressed={active}
@@ -96,23 +157,37 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
                 onClick={() => select(stage.id)}
                 onKeyDown={(event) => onSlabKeyDown(event, stage.id)}
               >
-                <path
-                  d={`M 82 ${y} L 606 ${y - 20} L 650 ${y + 10} L 126 ${y + 30} Z`}
-                />
-                <text x={132} y={y + 12}>
-                  {stage.label.replace(/^\d+ \/ /, "")}
-                </text>
+                <g
+                  className={`${styles.stratumShift} ${active ? styles.stratumRaised : styles.stratumSettled}`}
+                >
+                  <path
+                    d={`M 82 ${stratumY(index)} L 606 ${stratumY(index) - 20} L 650 ${stratumY(index) + 10} L 126 ${stratumY(index) + 30} Z`}
+                  />
+                  <text x={132} y={stratumY(index) + 12}>
+                    {stage.label.replace(/^\d+ \/ /, "")}
+                  </text>
+                </g>
               </g>
             );
           })}
 
           {/* Faceted model core — no sphere, no glow. */}
-          <g className={styles.core} aria-hidden="true">
+          <g className={styles.core} ref={coreRef} aria-hidden="true">
             <path d={`M ${coreX} ${coreY - 36} L ${coreX + 32} ${coreY - 18} L ${coreX + 32} ${coreY + 18} L ${coreX} ${coreY + 36} L ${coreX - 32} ${coreY + 18} L ${coreX - 32} ${coreY - 18} Z`} />
             <path className={styles.coreFacetA} d={`M ${coreX} ${coreY - 36} L ${coreX + 32} ${coreY - 18} L ${coreX} ${coreY} Z`} />
             <path className={styles.coreFacetB} d={`M ${coreX} ${coreY} L ${coreX + 32} ${coreY + 18} L ${coreX} ${coreY + 36} Z`} />
             <path className={styles.coreFacetC} d={`M ${coreX} ${coreY - 36} L ${coreX - 32} ${coreY - 18} L ${coreX} ${coreY} Z`} />
           </g>
+
+          {/* One travelling dash, replayed once per selection, to the core.
+              Painted above the strata so the single Glacier dash stays legible. */}
+          <polyline
+            key={`dash-${selectedId}`}
+            className={styles.retrievalDash}
+            points={retrievalPoints(selectedIndex)}
+            pathLength={1}
+            aria-hidden="true"
+          />
 
           <g className={styles.queryNode} aria-hidden="true">
             <circle cx={queryX} cy={queryY} r={9} />
@@ -120,6 +195,7 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
               QUERY PATH · SCHEMATIC
             </text>
           </g>
+          <path className={styles.energyGuide} d="M 22 294 H 738" aria-hidden="true" />
         </svg>
       </div>
 
@@ -144,23 +220,25 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
       </div>
 
       <section className={styles.engineDetail} aria-live="polite" aria-labelledby="engine-detail-title">
-        <span className={styles.badge}>Implementation detail / layer {selectedIndex + 1}</span>
-        <p id="engine-detail-title" className={styles.detailTitle}>
-          {selected.label}
-        </p>
-        <p>{selected.purpose}</p>
-        {selected.implementation ? <p>{selected.implementation}</p> : null}
-        {selected.technologies ? (
-          <ul className={styles.tagList} aria-label="Technologies">
-            {selected.technologies.map((technology) => (
-              <li className={styles.tag} key={technology}>
-                {technology}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {selected.evidence ? <p className={styles.vizNote}>Evidence: {selected.evidence}</p> : null}
-        {selected.caveat ? <p className={styles.caveat}>{selected.caveat}</p> : null}
+        <div className={styles.detailReveal} key={selectedId}>
+          <span className={styles.badge}>Implementation detail / layer {selectedIndex + 1}</span>
+          <p id="engine-detail-title" className={styles.detailTitle}>
+            {selected.label}
+          </p>
+          <p>{selected.purpose}</p>
+          {selected.implementation ? <p>{selected.implementation}</p> : null}
+          {selected.technologies ? (
+            <ul className={styles.tagList} aria-label="Technologies">
+              {selected.technologies.map((technology) => (
+                <li className={styles.tag} key={technology}>
+                  {technology}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {selected.evidence ? <p className={styles.vizNote}>Evidence: {selected.evidence}</p> : null}
+          {selected.caveat ? <p className={styles.caveat}>{selected.caveat}</p> : null}
+        </div>
       </section>
 
       <div className={styles.engineFooter}>

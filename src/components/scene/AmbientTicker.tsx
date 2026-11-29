@@ -1,0 +1,102 @@
+"use client";
+
+import { useCallback, useEffect, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useField } from "@/components/field-provider";
+import { sceneConfig } from "@/lib/scene-config";
+import type { SceneQuality } from "./quality";
+
+/**
+ * The single coordinated frame source. In FULL motion an rAF loop requests
+ * frames at the tier's budget and one useFrame callback advances the shared
+ * bus exactly once per rendered frame. REDUCED motion renders none of this:
+ * `frameloop="demand"` stays still until a real state change invalidates it.
+ * The loop pauses on document.hidden and when the canvas leaves the viewport.
+ */
+export function AmbientTicker({ quality }: { quality: SceneQuality }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const gl = useThree((s) => s.gl);
+  const { motionBus, state } = useField();
+  const full = state.motion === "full";
+  const active = useRef(false);
+
+  // Only this callback writes the bus. Reading `delta` from the render loop
+  // guarantees one advance per rendered frame, even if GSAP or a pointer
+  // event coalesces an extra invalidate into the same frame.
+  useFrame((_, delta) => {
+    if (active.current) motionBus.advance(delta);
+  });
+
+  const stop = useCallback(() => {
+    active.current = false;
+  }, []);
+
+  useEffect(() => {
+    if (!full) {
+      stop();
+      return;
+    }
+
+    // Software renderers cannot sustain the desktop budget; cap near 30 fps
+    // so the ticker never queues more frames than SwiftShader can draw.
+    const fps =
+      quality === "software"
+        ? 30
+        : state.media === "desktop"
+          ? sceneConfig.ambientTicker.desktopFps
+          : sceneConfig.ambientTicker.compactFps;
+    const interval = 1000 / fps;
+
+    let raf = 0;
+    let last = 0;
+    let visible = !document.hidden;
+    let onscreen = true;
+
+    const tick = (now: number) => {
+      raf = 0;
+      if (now - last >= interval - 0.5) {
+        last = now;
+        invalidate();
+      }
+      if (visible && onscreen) raf = requestAnimationFrame(tick);
+    };
+
+    const sync = () => {
+      const shouldRun = visible && onscreen;
+      if (shouldRun && !raf) {
+        active.current = true;
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      } else if (!shouldRun && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        active.current = false;
+      }
+    };
+
+    const onVisibility = () => {
+      visible = !document.hidden;
+      sync();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver((entries) => {
+            onscreen = entries.length > 0 ? entries[0].isIntersecting : true;
+            sync();
+          });
+    observer?.observe(gl.domElement);
+
+    sync();
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      stop();
+    };
+  }, [full, quality, state.media, gl, invalidate, stop]);
+
+  return null;
+}

@@ -163,7 +163,7 @@ export function createSceneResources(): SceneResources {
     }),
     volumeSamples: new THREE.PointsMaterial({
       color: tokens.frost,
-      size: 0.013,
+      size: 0.018,
       sizeAttenuation: true,
       transparent: true,
       opacity: 0.26,

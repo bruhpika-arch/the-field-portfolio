@@ -119,6 +119,41 @@ The inspector (`SpatialInspector`) keeps the 58/42 desktop split, stacks on smal
 the active tab panel is mounted. The ECharts component is mounted after the page settles (`ThermalChart`),
 so no chart root is disposed during a React render.
 
+## Motion and cross-domain sync (motion correction)
+
+The DOM/SVG instruments own their reveal motion; the scene is advisory atmosphere. No scientific value
+is created by an animation. All reveal animations use `backwards` fill over a base style that is
+already the final composition, so reduced motion removes the animation and every end state applies
+synchronously with identical text, geometry and layout.
+
+| Station | Reveal motion | Selection motion |
+|---|---|---|
+| 01 ParaLLM-PyBaMM | Five ruled planes separate in depth (offset) and yaw (±1.5°) over 600 ms; provenance polylines reveal progressively with a 120 ms stage stagger (literature → extraction → representation → validation → integration). | One documented path turns Glacier, its document comes forward, and the DOM detail reveals in lockstep. Parameter name/unit stay `Unavailable`; Interference marks only the documented `No experimental validation is claimed` warning. |
+| 02 ChemE-LLM | Four strata assemble bottom-up with a 110 ms stagger from collapsed y offsets. | The chosen stratum rises and the others settle; other retrieval paths fade, one travelling dash runs to the faceted core, and the core makes a single 4° step with a dwell (never a loop). `Static presentation — no live inference` remains in DOM text. |
+| 03 Battery thermal | The pouch-cell cross-section, 8 mm dimension, 20 node marks and throttle marker do not move. | On a documented metric/material change, contours re-space using only `contourSpacings` in `src/data/thermal.ts` (derived from committed series values), propagating outward over ≤900 ms. `Illustrative geometry — no spatial temperature-field data was supplied` and all `Data unavailable` states stay visible throughout; no rainbow map and no invented values. |
+
+The research index previews animate on hover, focus and selection (shallow approach toward the chosen
+apparatus); the semantic text list, `aria-current` mirroring, keyboard parity and WebGL-off completeness
+are unchanged. The inspector reveals the dock and reading-side blocks with a short stagger on mount and
+station selection without hiding text; tabs, prev/index/next, close, expand, heading order and the
+single-tabpanel rule are unchanged.
+
+Energy-driven hairlines read `useField().motionBus.signals.energy` in a rAF loop and write a CSS custom
+property to a DOM ref at ≤10 Hz; no React state is set per frame and reduced motion writes the neutral
+value once.
+
+### Cross-domain events dispatched by the DOM instruments
+
+| Event | Detail payload | Trigger |
+|---|---|---|
+| `field:station-stage` | `{ slug: "parallm-pybamm", id: <evidence node id>, label: <documented stage> }` | Evidence stage selection (also dispatched once on mount for direct links). |
+| `field:station-stage` | `{ slug: "cheme-llm", id: <stratum id>, label: <documented layer label> }` | Knowledge stratum selection (also dispatched once on mount). |
+| `field:station-metric` | `{ slug: "battery-thermal", id: <documented dataset id>, label: <dataset title> }` | Documented thermal metric selection (also dispatched once on mount). |
+| `field:station-clear` | `{ slug }` | Instrument unmount, inspector close or return to the overview. |
+
+Events are advisory only: the DOM text remains the source of truth and a listenerless scene never
+breaks reading or navigation.
+
 ## Integrity rules applied
 
 - Every nonzero numeric value rendered in a chart has a committed source in the data files above.

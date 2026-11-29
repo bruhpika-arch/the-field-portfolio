@@ -379,6 +379,50 @@
   border: 0;
 }
 
+/* Reading-side reveal on mount and station selection. Text starts at 55%
+   opacity (still legible) and settles; end states are the base styles, so
+   reduced motion drops the animation with no stagger and no hidden copy. */
+.dock,
+.panelHeader,
+.tabs,
+.panelScroll,
+.panelFooter {
+  animation: reading-reveal 420ms var(--field-ease) backwards;
+}
+
+.dock { animation-delay: 140ms; }
+.panelHeader { animation-delay: 90ms; }
+.tabs { animation-delay: 180ms; }
+.panelScroll { animation-delay: 270ms; }
+.panelFooter { animation-delay: 360ms; }
+
+@keyframes reading-reveal {
+  from { opacity: 0.55; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.panelScroll > div {
+  animation: panel-reveal 360ms var(--field-ease) backwards;
+}
+
+@keyframes panel-reveal {
+  from { opacity: 0.6; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inspector, .inspector * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+:global(:root[data-motion="reduced"]) .inspector,
+:global(:root[data-motion="reduced"]) .inspector * {
+  animation: none !important;
+  transition: none !important;
+}
+
 /* Tablet keeps the split; small screens stack the scene above readable text. */
 @media (max-width: 900px) {
   .inspector {

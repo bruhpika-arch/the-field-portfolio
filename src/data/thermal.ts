@@ -187,6 +187,41 @@ export const documentedThermalDatasets: ThermalBarDataset[] = [
   },
 ];
 
+/**
+ * Illustrative contour geometry committed for the DOM instrument. Every band
+ * is derived from the documented series above (documented value / documented
+ * maximum for that metric), never from an invented temperature field. The
+ * numbers are SVG user units — schematic spacing, not measured distances,
+ * temperatures or a spatial field.
+ */
+export interface ThermalContourSpacing {
+  datasetId: string;
+  halfWidths: readonly [number, number, number];
+  basis: string;
+}
+
+function contourBands(series: { label: string; value: number }[]): [number, number, number] {
+  const values = series.map((row) => row.value).sort((a, b) => a - b);
+  const maximum = values[values.length - 1];
+  const ratios = values.map((value) => value / maximum);
+  const middle = (ratios[0] + ratios[ratios.length - 1]) / 2;
+  return [ratios[0], middle, ratios[ratios.length - 1]].map(
+    (ratio) => Number((154 * ratio).toFixed(2)),
+  ) as [number, number, number];
+}
+
+export const contourSpacings: Record<string, ThermalContourSpacing> =
+  Object.fromEntries(
+    documentedThermalDatasets.map((dataset) => [
+      dataset.id,
+      {
+        datasetId: dataset.id,
+        halfWidths: contourBands(dataset.series),
+        basis: `${dataset.title}: documented values from ${dataset.provenance}`,
+      },
+    ]),
+  );
+
 export interface UnavailableThermalSeries {
   id: string;
   title: string;
@@ -230,7 +265,7 @@ export const thermalGeometryAnnotations = {
   convectionNatural: "h = 2.5 W/(m²·K)",
   convectionForced: "h ≥ 6.0 W/(m²·K)",
   illustrativeNote:
-    "Cross-section strata, node marks and contour lines are illustrative geometry. No spatial temperature-field data was supplied; no contour value is asserted.",
+    "Illustrative geometry — no spatial temperature-field data was supplied. Cross-section strata, node marks and contour lines are schematic; no contour value is asserted.",
 } as const;
 
 /**
