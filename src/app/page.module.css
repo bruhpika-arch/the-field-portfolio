@@ -271,6 +271,16 @@
   }
 }
 
+/* Short laptop/tablet viewports (721–1100 px wide, ≤700 px tall) sit between
+   the desktop and mobile treatments. Compact the upper-left scale further so
+   its last labelled tick clears the kicker with no apparatus overlap. */
+@media (min-width: 721px) and (max-height: 700px) {
+  .scale {
+    top: 10%;
+    height: 20%;
+  }
+}
+
 @media (max-width: 720px) {
   /* Centred high in the safe area: the whole gallery label stays clear. */
   .sceneLayer {
