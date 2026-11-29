@@ -162,3 +162,41 @@ breaks reading or navigation.
 - Unsupported fields are labelled "Unavailable" or "not supplied"; no plausible substitutes are used.
 - Model output from a repository example is never described as measurement or experimental validation.
 - Tab changes in the inspector never move the camera; the scene settles in inspector mode.
+
+## V3 DOM effect integration (FX-01 / 03 / 04 / 06 / 07 / 08 / 09)
+
+The research DOM remains the authoritative source of every fact. The scene listens to the advisory
+`field:v3-effect` event and never supplies a value; a listenerless scene changes nothing in the
+reading panels. All effect controls are real buttons or focusable text with a ≥44 px touch target,
+and every annotation below is copied from the data files listed in the source ledger.
+
+| Effect | DOM control / mirror | `field:v3-effect` detail | Reduced / OFF final state |
+|---|---|---|---|
+| FX-01 Liquid reveal | `LiquidAnnotations` in all three instruments; lens reads `useField().effectBus.signals.liquid` and writes CSS custom properties at ≤10 Hz from refs. Lines are documented stage summaries, layer purposes or documented setup values. Touch tap-hold 600 ms and keyboard focus give the same reading. | (bus only; no event) | Lens off, all documented lines at full legibility from first paint. |
+| FX-03 Momentum | Dock `ROTATE −15°` / `ROTATE +15°` / `REST` buttons and a mono status; the faceted core's outer SVG group carries the committed ±15° rest orientation. | `{ id: "momentum", action: "start" \| "end", value: signed degrees }` | `0` (rest) applied synchronously; status reads `Rest — no inertia`. |
+| FX-04 Disintegration | `PROBE / DISPERSE` button and `role="status"` message `Probing …` → `Probing … reassembled`; only the illustrative core dims, never the reading detail. Also calls `effectBus.trigger("disintegration", 1)`. | `{ id: "disintegration", action: "start" \| "end" }` | Reassembled end frame and full status string written at once. |
+| FX-06 Specimen flip | Dock `VIEW / EXPLODE` control; reading-side layer brief lists separator, electrode layers, `8 mm pouch cell slab`, `N = 20 nodes · dz = 0.4211 mm`, `Fo = 0.4 (≤ 0.5 stability)` and `45 °C throttle threshold`, followed by the exact `illustrativeNote` and a `Data unavailable` card. Also calls `effectBus.trigger("flip", 1 \| 0)`. | `{ id: "flip", action: "start" \| "end", value: 1 exploded / 0 assembled }` | Plates assembled immediately; layer brief, exact caveat and unavailable card unchanged. |
+| FX-07 / FX-05 / FX-08 travel | Research entry settles FX-08; station exit dispatches FX-05; a >1 facet jump dispatches the earned FX-07 tunnel, an adjacent hop only FX-08. Keyboard list links produce the same travel. | `{ id: "clip" \| "genie" \| "tunnel", action: "start" \| "end" }` | `start` and `end` dispatched synchronously; no animation and identical text. |
+| FX-09 Carousel | Station links and text list keep `aria-current`; a ≤10 Hz rAF loop reads `effectBus.signals.carouselIndex` and mirrors it into `aria-current`, station/list highlighting, rail marks and a mono `role="status"` readout through refs (no React state per frame). ArrowLeft / ArrowRight select facets. | (bus mirror; travel events as above) | Mirror applied once from the bus at index 0 or the deep-link index. |
+
+### Minimal dock adjustment
+
+`ART_DIRECTION.md` §6 reserves one compact dock for station id, stage label and expand. V3 adds one
+station-specific effect row inside that same hairline dock: momentum buttons on `cheme-llm`, the
+specimen toggle on `battery-thermal`, none on `parallm-pybamm`. The dock stays outside `<main>` text
+and both HUD bands, remains ≤56 px high on desktop, and becomes a wrapped ≥44 px control row when the
+inspector stacks on tablet/phone. The stage label is truncated (not removed) when effects are present.
+This is the only V3 layout adjustment to the dock; the 58/42 split, single tabpanel, heading order,
+keyboard tabs and stacking order are unchanged.
+
+### Integrity notes added for V3
+
+- No numeric result, temperature field, forced-cooling onset time or query transcript is drawn in
+  canvas or in a DOM effect layer. The lens reveals only documented summaries already present in
+  `src/data/parallm.ts`, `src/data/cheme.ts` and `src/data/thermal.ts`.
+- `Data unavailable` cards in the thermal instrument and in the persistent reading-side layer brief
+  stay mounted through flip, probe, carousel and phase transitions.
+- `Static presentation — no live inference`, `does not connect to a live LLM`, `Illustrative geometry —
+  no spatial temperature-field data was supplied`, `N = 20`, `dz = 0.4211 mm`, `Fo = 0.4`,
+  `45 °C throttle threshold`, `94.6 / 92.8`, `37-item`, `763` and `774` remain verbatim DOM text.
+

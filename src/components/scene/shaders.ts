@@ -59,6 +59,11 @@ const FLOW_FRAGMENT = /* glsl */ `
   uniform float uAspect;
   uniform vec2 uMaskOrigin;
   uniform vec2 uMaskSize;
+  // The only three new uniforms allowed by V3_SPEC §8.2. uLiquid packs
+  // uv.xy + strength; uWarp/uTunnel are damped envelopes written by the ticker.
+  uniform vec3 uLiquid;
+  uniform float uWarp;
+  uniform float uTunnel;
 
   float triangle(float x) {
     return 1.0 - abs(fract(x) * 2.0 - 1.0);
@@ -72,6 +77,8 @@ const FLOW_FRAGMENT = /* glsl */ `
 
   void main() {
     vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) * 3.4;
+    // FX-05: a bounded vertical domain warp, active only at phase boundaries.
+    p.y += uWarp * 0.28 * sin(p.x * 1.6);
     vec2 warp = uPointer * (0.14 + uEnergy * 0.1);
     float f = field(p + warp + vec2(uTime * 0.6, -uTime * 0.32), uTime);
     float bands = smoothstep(-0.18, 0.28, f);
@@ -83,11 +90,21 @@ const FLOW_FRAGMENT = /* glsl */ `
     );
     float alpha = uAlpha * bands * envelope;
 
+    // FX-07: cold receding trace while a long-distance station jump runs.
+    float radius = length((vUv - 0.5) * vec2(uAspect, 1.0));
+    float recede = smoothstep(0.86, 1.0, sin(radius * 22.0 - uTime * 6.0)) * uTunnel * 0.08;
+
+    // FX-01: a soft lens (radius ~1.1 projected units) that reveals a second,
+    // finer annotation layer locally. Void -> Graphite only; <=0.06 alpha
+    // change, no glow, no hue shift and no hit-target or layout movement.
+    float lens = (1.0 - smoothstep(0.04, 0.22, distance(vUv, uLiquid.xy))) * uLiquid.z;
+    float localLines = smoothstep(0.72, 0.98, sin((p.x + p.y * 0.7) * 18.0)) * lens * 0.06;
+
     float d = distance(vUv, uPointer * 0.5 + 0.5);
     float trace = uGlacierAllowed * (1.0 - smoothstep(0.0, 0.8, d)) * 0.10 * bands;
 
     vec3 outColour = uVoid
-      + (uGraphite - uVoid) * alpha
+      + (uGraphite - uVoid) * min(0.12, alpha + localLines + recede)
       + (uGlacier - uVoid) * trace;
 
     // Reserve the gallery-label quadrant: no field detail behind the copy.
@@ -105,6 +122,12 @@ export interface FlowUniforms {
   uGlacierAllowed: { value: number };
   uAlpha: { value: number };
   uAspect: { value: number };
+  /** xy = lens centre in uv space, z = reveal strength (0..1). */
+  uLiquid: { value: THREE.Vector3 };
+  /** FX-05 vertical domain warp envelope, 0..1. */
+  uWarp: { value: number };
+  /** FX-07 receding trace envelope, 0..1. */
+  uTunnel: { value: number };
 }
 
 export function createFlowFieldMaterial(): THREE.ShaderMaterial {
@@ -115,6 +138,9 @@ export function createFlowFieldMaterial(): THREE.ShaderMaterial {
     uGlacierAllowed: { value: 0 },
     uAlpha: { value: 0.06 },
     uAspect: { value: 1 },
+    uLiquid: { value: new THREE.Vector3(0.5, 0.5, 0) },
+    uWarp: { value: 0 },
+    uTunnel: { value: 0 },
     uVoid: { value: colour.void.clone() },
     uGraphite: { value: colour.graphite.clone() },
     uGlacier: { value: colour.glacier.clone() },

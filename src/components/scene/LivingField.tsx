@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { gsap } from "gsap";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useField } from "@/components/field-provider";
 import { tokens } from "@/lib/tokens";
+import { animated } from "@/components/motion/animation-guard";
+import { useLiquidLens } from "@/components/motion/useLiquidLens";
 import type { SceneQuality } from "./quality";
 import { useDispose, type SceneResources } from "./resources";
 import {
@@ -59,10 +62,28 @@ export function LivingField({
   resources: SceneResources;
   quality: SceneQuality;
 }) {
-  const { state, motionBus } = useField();
+  const { state, motionBus, effectBus } = useField();
   const size = useThree((s) => s.size);
-  const full = state.motion === "full";
+  const full = animated(state);
   const software = quality === "software";
+  const lens = useLiquidLens();
+
+  // GSAP owns the two bounded shader envelopes; the frame loop only copies
+  // their scalars into uniforms, so no property has two writers.
+  const warp = useRef({ value: 0 });
+  const tunnel = useRef({ value: 0 });
+  const warpTl = useRef<gsap.core.Timeline | null>(null);
+  const tunnelTl = useRef<gsap.core.Timeline | null>(null);
+  const lastGenie = useRef(0);
+  const lastTunnel = useRef(0);
+  const lastPhase = useRef(0);
+  useEffect(
+    () => () => {
+      warpTl.current?.kill();
+      tunnelTl.current?.kill();
+    },
+    [],
+  );
 
   const flow = useMemo(() => createFlowFieldMaterial() as FlowMaterial, []);
   const flowRef = useRef(flow);
@@ -124,9 +145,52 @@ export function LivingField({
   }, [flow, filaments, layers]);
 
   useFrame(() => {
-    if (!full) return;
+    if (!full) {
+      // Reduced/OFF apply the final shader state synchronously: no lens, warp
+      // or tunnel trace, no ambient loop and no bus writes.
+      const uniforms = flowRef.current.uniforms;
+      uniforms.uLiquid.value.set(0.5, 0.5, 0);
+      uniforms.uWarp.value = 0;
+      uniforms.uTunnel.value = 0;
+      return;
+    }
     const signals = motionBus.signals;
+    const effects = effectBus.signals;
     const pointer = signals.pointerSmoothed;
+
+    // FX-05 / FX-07: rising edges of the damped bus triggers start a bounded
+    // GSAP envelope. The trigger is not rewritten per frame; only the local
+    // scalar is tweened and copied to the uniform below.
+    const startWarp = () => {
+      warpTl.current?.kill();
+      warpTl.current = gsap
+        .timeline()
+        .to(warp.current, { value: 1, duration: 0.12, ease: "power2.out" })
+        .to(warp.current, { value: 0, duration: 0.22, ease: "power2.in" });
+    };
+    if (effects.genie > 0.5 && lastGenie.current <= 0.5) startWarp();
+    lastGenie.current = effects.genie;
+
+    // Scroll is the canonical driver: phase anchors write `motionBus.setPhase`,
+    // and the scene reads that phase directly, so the warp works even when no
+    // advisory DOM event is present. Only p=0.22/0.42/0.68 and station exit.
+    if (signals.phase !== lastPhase.current) {
+      const boundary =
+        signals.phase === 1 || signals.phase === 2 || signals.phase === 3 ||
+        (signals.phase === 4 && lastPhase.current === 3);
+      if (boundary) startWarp();
+      lastPhase.current = signals.phase;
+    }
+
+    if (effects.tunnel > 0.5 && lastTunnel.current <= 0.5) {
+      tunnelTl.current?.kill();
+      tunnelTl.current = gsap
+        .timeline()
+        .to(tunnel.current, { value: 1, duration: 0.18, ease: "power2.out" })
+        .to(tunnel.current, { value: 0, duration: 0.72, ease: "power1.in" });
+    }
+    lastTunnel.current = effects.tunnel;
+
     if (!software) {
       const uniforms = flowRef.current.uniforms;
       uniforms.uTime.value = signals.time;
@@ -136,6 +200,9 @@ export function LivingField({
       // The probe tip is the frame's single Glacier role; the pointer trace is
       // gated off while it is present.
       uniforms.uGlacierAllowed.value = 0;
+      uniforms.uLiquid.value.set(lens.current.x, lens.current.y, lens.current.strength);
+      uniforms.uWarp.value = warp.current.value;
+      uniforms.uTunnel.value = tunnel.current.value;
     }
 
     const finePointer = signals.pointerActive ? 1 : 0;

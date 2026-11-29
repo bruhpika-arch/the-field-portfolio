@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { gsap } from "gsap";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { BufferAttribute, Group } from "three";
 import { useField } from "@/components/field-provider";
 import { sceneConfig } from "@/lib/scene-config";
+import { animated } from "@/components/motion/animation-guard";
 import { useArrival } from "./arrival";
 import { createContourVolumeGeometry, createVolumeSamples } from "./geometry";
 import { useDispose, type SceneResources } from "./resources";
@@ -22,10 +24,10 @@ export function ContourField({
   resources: SceneResources;
   tip: [number, number, number];
 }) {
-  const { state, motionBus } = useField();
+  const { state, motionBus, effectBus } = useField();
   const { valuesRef } = useArrival();
   const size = useThree((s) => s.size);
-  const full = state.motion === "full";
+  const full = animated(state);
   const lines = sceneConfig.contourLines[state.media];
   const samples = sceneConfig.particles[state.media];
   const [tipX, tipY, tipZ] = tip;
@@ -55,6 +57,29 @@ export function ContourField({
   );
   const offsets = useRef(new Float32Array(samples * 2));
 
+  // FX-04: each of the existing (<=24) sample points gets one deterministic
+  // arc toward the probe-tip ellipsoid. No new particle system, no random
+  // drift — the same buffer is displaced along a precomputed out+back path.
+  const arcTargets = useMemo(() => {
+    const out = new Float32Array(samples * 3);
+    for (let i = 0; i < samples; i += 1) {
+      const index = i * 3;
+      out[index] = tipX + (basePositions[index] - tipX) * 0.06;
+      out[index + 1] = tipY + (basePositions[index + 1] - tipY) * 0.06;
+      out[index + 2] = tipZ + (basePositions[index + 2] - tipZ) * 0.06;
+    }
+    return out;
+  }, [basePositions, samples, tipX, tipY, tipZ]);
+  const arc = useRef({ value: 0 });
+  const arcTl = useRef<gsap.core.Timeline | null>(null);
+  const lastDisintegration = useRef(0);
+  useEffect(
+    () => () => {
+      arcTl.current?.kill();
+    },
+    [],
+  );
+
   useFrame((_, delta) => {
     const v = valuesRef.current;
     const signals = motionBus.signals;
@@ -73,8 +98,29 @@ export function ContourField({
         tipZ * (1 - breathe),
       );
     }
-    materialsRef.current.contourVolume.opacity = 0.5 * v.contour;
-    materialsRef.current.volumeSamples.opacity = 0.4 * v.contour;
+    // Triggered by `field:v3-effect {id:"disintegration"}` via the gate, or by
+    // above-threshold momentum. GSAP owns only the scalar; this frame loop owns
+    // the buffer. Reduced/mobile apply the same end frame without particles.
+    const disintegration = effectBus.signals.disintegration;
+    if (disintegration > 0.5 && lastDisintegration.current <= 0.5) {
+      arcTl.current?.kill();
+      if (full && samples > 0) {
+        arcTl.current = gsap
+          .timeline()
+          .to(arc.current, { value: 1, duration: 0.9, ease: "power2.out" })
+          .to(arc.current, { value: 0, duration: 0.9, ease: "power2.inOut" });
+      } else {
+        arc.current.value = 0;
+      }
+    }
+    lastDisintegration.current = disintegration;
+    const dispersion = arc.current.value;
+
+    materialsRef.current.contourVolume.opacity = 0.5 * v.contour * (1 - 0.76 * dispersion);
+    // The same 24 points grow brighter on their way into the tip; no new
+    // buffer, hue or particle system is introduced.
+    materialsRef.current.volumeSamples.opacity = Math.min(1, 0.4 * v.contour * (1 + 1.4 * dispersion));
+    materialsRef.current.volumeSamples.size = 0.018 + 0.026 * dispersion;
 
     if (samples === 0) return;
     const attribute = pointsRef.current.attributes.position as BufferAttribute;
@@ -113,9 +159,10 @@ export function ContourField({
       offsets.current[i * 2] += (targetX - offsets.current[i * 2]) * damp;
       offsets.current[i * 2 + 1] += (targetY - offsets.current[i * 2 + 1]) * damp;
 
-      array[index] = bx + guidedX + offsets.current[i * 2];
-      array[index + 1] = by + guidedY + offsets.current[i * 2 + 1];
-      array[index + 2] = bz + guidedZ;
+      const arcLift = Math.sin(dispersion * Math.PI) * 0.12 * (i % 2 === 0 ? 1 : -1);
+      array[index] = bx + guidedX + offsets.current[i * 2] + (arcTargets[index] - bx) * dispersion;
+      array[index + 1] = by + guidedY + offsets.current[i * 2 + 1] + (arcTargets[index + 1] - by) * dispersion + arcLift;
+      array[index + 2] = bz + guidedZ + (arcTargets[index + 2] - bz) * dispersion;
     }
     attribute.needsUpdate = true;
   });

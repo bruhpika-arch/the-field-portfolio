@@ -183,3 +183,101 @@ no renderer string is stored or sent anywhere.
 - Because the DOM arrival control owns `calibrationDone`, the visible length
   of the scene arrival follows that control; the scene timeline is ≤4 s and
   jumps to its final state on any skip.
+
+---
+
+# V3 additions (FX-01 … FX-10)
+
+Owner: 3D / Motion Environment. The V2 sections above remain authoritative for
+the frozen composition; everything below is additive and preserves that identity.
+
+## Effect architecture
+
+```
+CanvasScene
+  └─ EffectsGateProvider ── createEffectsGate(useField().effectBus)
+       ├─ SwarmBridge (FX-10 final state only)
+       └─ <Canvas frameloop="demand">
+            └─ AmbientTicker  → motionBus.advance(dt) + effectBus.advance(dt)
+                 (single writer of both buses, once per rendered frame)
+            └─ CameraRig (FX-02, six waypoints WP0–WP5)
+            └─ LivingField (FE-01 uLiquid/uWarp/uTunnel, FE-02/03)
+            └─ ApertureAssembly (FX-01 lens target, FX-08 blade sweep)
+                 └─ Momentum (FX-03, wrapper group only)
+            └─ ContourField (FX-04 reuses the existing <=24 sample buffer)
+            └─ StationApparatus (FX-06 SpecimenFlip wraps ThermalField)
+            └─ TunnelTransition (FX-07, 12 partial arcs / 8 compact)
+            └─ StationCarousel (FX-09, hidden until carousel is the hero)
+```
+
+`src/components/motion/effects-gate.ts` is a thin staging helper only: it listens
+for advisory `field:v3-effect` CustomEvents (`{id, action, value?}`), calls
+`effectBus.activate/trigger`, deactivates the previous hero before activating
+the next, allows a visual handoff overlap of at most 200 ms and exposes
+`snapshot()` for QA. It animates no property: GSAP owns scene/camera/uniform
+scalars, anime.js owns interface micro-interactions, and the two never write
+the same property. `src/components/motion/gate-context.tsx` provides one gate
+per canvas.
+
+`src/components/motion/animation-guard.ts` exports `animated(state)` =
+`state.motion === "full" && !state.motionOff`. Every scene effect uses it.
+`SceneMount` skips the WebGL probe entirely when `state.motionOff` and renders
+the static, `aria-hidden` `SceneFallback`; no canvas, ticker or bus write exists
+in OFF.
+
+## Effect notes
+
+- **FX-01** — `useLiquidLens` smooths `effectBus.signals.liquid` into FE-01's
+  `uLiquid` (vec3: xy uv + strength). Touch tap-hold is mirrored from
+  `field:v3-effect` events; the lens changes Void→Graphite alpha by ≤0.06 with
+  no glow, hue or layout change. The mirrored DOM label stays interface-owned.
+- **FX-02** — `FIELD_WAYPOINTS` now has six reversible scroll anchors
+  (0 / 0.28 / 0.46 / 0.60 / 0.80 / 1). Energy from `motionBus` may scale travel
+  by ≤1.4×, fov by ≤±1.5° and lateral drift by ≤0.12 units; it never touches
+  scroll position, layout or hit targets. Deep links keep their direct preset.
+- **FX-03** — `Momentum` wraps the Aperture in its own group. Drag impulse is
+  clamped to ≤60°/s, decays with `k = 1 − exp(−3.2·dt)`, is limited to ≤35°
+  travel, then returns to rest in ≤900 ms via one GSAP tween. Above 45°/s it
+  dispatches the FX-04 disintegration trigger. DOM dock buttons are mirrored.
+- **FX-04** — `ContourField` displaces the same `createVolumeSamples` buffer
+  along deterministic out+back arcs (900 ms each) and dims contour alpha to
+  0.12 at peak. A GSAP scalar is the only new owner; there is no new cloud.
+- **FX-05** — `uWarp` is driven by a bounded 340 ms GSAP envelope, triggered by
+  phase anchors 1/2/3 and station exit (read from `motionBus`) or an advisory
+  `genie` event. DOM text is never warped.
+- **FX-06** — `SpecimenFlip` provides a flip scalar via context; `ThermalField`
+  applies 0→180° about the long axis (900 ms) then ≤0.06 plate increments
+  (500 ms), reversible. Only documented material layers exist in canvas.
+- **FX-07** — `TunnelTransition` uses 12 partial 292° arcs (8 on compact/software),
+  one Glacier ring, an entry/exit iris and a fixed 900 ms duration. It only
+  reacts to a `tunnel` trigger, which is reserved for >1 facet jumps.
+- **FX-08** — `useIrisReveal` applies a 420 ms `power2.out` six-blade settle on
+  phase change; `ApertureAssembly` adds a bounded 6° blade sweep.
+  `irisClipPolygon(index, progress)` is exported for the interface DOM half;
+  full text is in the DOM from first paint.
+- **FX-09** — `StationCarousel` is mounted in station mode but visible only
+  while `carousel` is the active hero. Drag, passive wheel and Arrow keys rotate
+  a three-facet cylinder (radius ≈5); release snaps in ≤900 ms. Front facet has
+  alpha 1, sides ≤0.4, back hidden. DOM keeps `aria-current`.
+- **FX-10** — `SwarmBridge` mirrors progress into the bus and commits arrival at
+  F completion. The proxy layer, SKIP control and first-visit persistence are
+  interface-owned; the scene draws no agents.
+
+## Motion Lab
+
+`src/components/motion/lab/registry.ts` exports `labRegistry` with one
+`LabPrototypeEntry` per `V3EffectId` and `LabPreviewProps {active, reduced}`.
+Each engine is self-contained under `lab/`, wrapped by `LabStage` in its own
+isolated R3F canvas with a private effect bus + gate (`useLabEngine`). Lab
+controls dispatch `field:v3-effect`; start/replay resets the local clock. `active`
+drives the invalidation ticker; `reduced` writes the synchronous end state and
+starts no timeline. Unmount kills timelines/listeners and disposes geometry and
+materials, so selecting another prototype leaves no stacked effect or canvas.
+
+## Verification notes
+
+`npx tsc --noEmit` and `npx eslint src/components/motion/ src/components/scene/`
+are green. Playwright/SwiftShader proof is recorded in `/tmp/opencode/v3-proof`
+(home liquid/disintegration/momentum/scroll clips, lab staging and OFF boot).
+SwiftShader numbers are judged against the software tier only; hardware 60 fps
+is **NOT MEASURED HERE**.

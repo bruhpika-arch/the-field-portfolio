@@ -11,6 +11,7 @@ import {
   unavailableThermalSeries,
 } from "@/data/thermal";
 import { DataUnavailable } from "./DataUnavailable";
+import { LiquidAnnotations } from "./LiquidAnnotations";
 import { ThermalChart } from "./ThermalChart";
 import {
   emitStationMetric,
@@ -49,9 +50,11 @@ function contourPath(halfWidth: number): string {
  */
 export interface ThermalEnvironmentProps {
   onStageChange?: (label: string) => void;
+  /** FX-06 DOM mirror of the exploded cross-section. */
+  exploded?: boolean;
 }
 
-export function ThermalEnvironment({ onStageChange }: ThermalEnvironmentProps) {
+export function ThermalEnvironment({ onStageChange, exploded = false }: ThermalEnvironmentProps) {
   const [material, setMaterial] = useState<MaterialSelection>("comparison");
   const [datasetId, setDatasetId] = useState(documentedThermalDatasets[0].id);
   const dataset =
@@ -97,9 +100,13 @@ export function ThermalEnvironment({ onStageChange }: ThermalEnvironmentProps) {
           role="img"
           aria-label={`Illustrative pouch-cell cross-section with layered material strata and 20 node marks. Documented annotations: ${thermalGeometryAnnotations.slab}, ${thermalGeometryAnnotations.nodes}, ${thermalGeometryAnnotations.spacing}, ${thermalGeometryAnnotations.threshold}. No spatial temperature field is shown.`}
         >
-          {/* The cross-section is deliberately fixed: only the confined
-              isotherm group below re-spaces. */}
-          <g transform="rotate(-6 380 152)">
+          {/* The cross-section stays fixed at rest; FX-06 separates only the
+              illustrative strata. No contour value is ever drawn. */}
+          <g
+            className={styles.cellGroup}
+            data-exploded={exploded ? "true" : "false"}
+            transform="rotate(-6 380 152)"
+          >
             <rect className={styles.cellCasing} x={96} y={104} width={568} height={104} rx={2} />
 
             {/* Separator / electrode strata: illustrative parallel plates. */}
@@ -107,6 +114,7 @@ export function ThermalEnvironment({ onStageChange }: ThermalEnvironmentProps) {
               <rect
                 key={index}
                 className={`${styles.cellStratum} ${index % 2 === 0 ? styles.cellStratumFrost : styles.cellStratumAlloy}`}
+                style={{ "--layer-index": index } as CSSProperties}
                 x={104}
                 y={112 + index * 11}
                 width={552}
@@ -197,6 +205,27 @@ export function ThermalEnvironment({ onStageChange }: ThermalEnvironmentProps) {
       </div>
 
       <p className={styles.illustrativeNote}>{thermalGeometryAnnotations.illustrativeNote}</p>
+
+      {/* FX-01: documented setup annotations only. No temperature field, no
+          forced-cooling onset and no invented contour value. */}
+      <LiquidAnnotations
+        label="Cross-section annotations (documented)"
+        items={[
+          { id: "slab", label: "Cell domain", value: thermalGeometryAnnotations.slab },
+          {
+            id: "grid",
+            label: "Nodal grid",
+            value: `${thermalGeometryAnnotations.nodes} · ${thermalGeometryAnnotations.spacing}`,
+          },
+          { id: "scheme", label: "Numerical scheme", value: thermalGeometryAnnotations.fourier },
+          { id: "natural", label: "Natural convection", value: coolingScenarios[0].value },
+          {
+            id: "forced",
+            label: "Forced airflow / vapour chamber",
+            value: coolingScenarios[1].value,
+          },
+        ]}
+      />
 
       <div className={styles.controls}>
         <div className={styles.controlGroup}>

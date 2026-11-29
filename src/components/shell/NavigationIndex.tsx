@@ -154,6 +154,14 @@ export function NavigationIndex() {
             <div className="field-index__foot">
               <span className="field-mono">ESC / CLOSE</span>
               <span className="field-mono">/ / OPEN INDEX</span>
+              {/* Discreet tool route: not part of primary navigation. */}
+              <Link
+                href="/motion-lab"
+                className="field-mono field-index__lab-link"
+                onClick={close}
+              >
+                FX INDEX / MOTION LAB
+              </Link>
               <span className="field-mono field-faint">HBK · FIELD SYSTEM</span>
             </div>
           </div>

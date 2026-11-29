@@ -18,6 +18,7 @@ import {
   useEnergySignal,
   useStationPresence,
 } from "./instrumentMotion";
+import { LiquidAnnotations } from "./LiquidAnnotations";
 import styles from "./research.module.css";
 
 /**
@@ -214,6 +215,17 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
         Schematic geometry: planes, stems and routed paths are illustrative; stage names, fields and
         caveats are documented. No experimental validation is claimed.
       </p>
+
+      {/* FX-01: each line is a documented stage summary from src/data/parallm.ts,
+          already visible at rest. The lens only raises local contrast. */}
+      <LiquidAnnotations
+        label="Provenance annotations (documented)"
+        items={evidenceNodes.map((node) => ({
+          id: node.id,
+          label: node.stage,
+          value: node.summary,
+        }))}
+      />
 
       <div className={styles.stageButtonRow} role="group" aria-label="Documented workflow stages">
         {evidenceNodes.map((node, index) => (

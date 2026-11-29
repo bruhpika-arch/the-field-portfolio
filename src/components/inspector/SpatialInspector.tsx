@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { SceneMount } from "@/components/scene";
 import { KineticText } from "@/components/ui";
+import { SceneGate } from "@/components/shell";
 import { useField } from "@/components/field-provider";
 import {
   DataUnavailable,
@@ -12,10 +13,15 @@ import {
   KnowledgeEngine,
   ThermalEnvironment,
 } from "@/components/research";
+import { emitV3Effect, useAnimatedMotion } from "@/components/research/effectEvents";
 import { emitStationClear } from "@/components/research/instrumentMotion";
 import { parallmCli } from "@/data/parallm";
 import { quantizations } from "@/data/cheme";
-import { documentedThermalDatasets, unavailableThermalSeries } from "@/data/thermal";
+import {
+  documentedThermalDatasets,
+  thermalGeometryAnnotations,
+  unavailableThermalSeries,
+} from "@/data/thermal";
 import { projects } from "@/data/projects";
 import type { Project } from "@/types";
 import styles from "./SpatialInspector.module.css";
@@ -37,12 +43,20 @@ const tabs: { id: TabId; label: string }[] = [
  * disposed during a render.
  */
 export function SpatialInspector({ project }: { project: Project }) {
-  const { setInspectorOpen, setActiveStation, setSelected } = useField();
+  const { setInspectorOpen, setActiveStation, setSelected, effectBus } = useField();
+  const animated = useAnimatedMotion();
   const pathname = usePathname();
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("overview");
   const [expanded, setExpanded] = useState(false);
   const [stageLabel, setStageLabel] = useState(project.stages[0].label);
+  const [momentum, setMomentum] = useState<-15 | 0 | 15>(0);
+  const [momentumStatus, setMomentumStatus] = useState("REST");
+  const [momentumDetail, setMomentumDetail] = useState("Rest — no inertia");
+  const [exploded, setExploded] = useState(false);
+  const [flipStatus, setFlipStatus] = useState("Layers assembled");
+  const [flipDockStatus, setFlipDockStatus] = useState("ASSEMBLED");
+  const effectTimers = useRef<number[]>([]);
 
   /**
    * Project identity is derived state: reset the reading UI during render when
@@ -54,6 +68,12 @@ export function SpatialInspector({ project }: { project: Project }) {
     setProjectKey(project.slug);
     setTab("overview");
     setExpanded(false);
+    setMomentum(0);
+    setMomentumStatus("REST");
+    setMomentumDetail("Rest — no inertia");
+    setExploded(false);
+    setFlipStatus("Layers assembled");
+    setFlipDockStatus("ASSEMBLED");
   }
 
   const position = projects.findIndex((item) => item.slug === project.slug);
@@ -71,14 +91,87 @@ export function SpatialInspector({ project }: { project: Project }) {
     };
   }, [project.slug, setInspectorOpen]);
 
+  useEffect(
+    () => () => {
+      effectTimers.current.forEach((timer) => window.clearTimeout(timer));
+      effectTimers.current = [];
+    },
+    [],
+  );
+
+  /** Advisory exit travel: genie at the boundary, clip for a facet hop, or
+      the earned tunnel for a cross-facet jump (>1 facet). */
+  const dispatchExit = (from: number, to: number) => {
+    const distance = Math.abs(to - from);
+    const id = distance > 1 ? "tunnel" : "clip";
+    emitV3Effect("genie", "start");
+    emitV3Effect(id, "start");
+    if (!animated) {
+      emitV3Effect(id, "end");
+      emitV3Effect("genie", "end");
+      return;
+    }
+    effectTimers.current.push(
+      window.setTimeout(() => {
+        emitV3Effect(id, "end");
+        emitV3Effect("genie", "end");
+      }, distance > 1 ? 900 : 420),
+    );
+  };
+
+  /** FX-03 DOM mirror. Reduced/OFF write the committed rest state at once. */
+  const rotate = (degrees: -15 | 0 | 15) => {
+    const next = animated ? degrees : 0;
+    effectTimers.current.forEach((timer) => window.clearTimeout(timer));
+    effectTimers.current = [];
+    setMomentum(next);
+    setMomentumStatus(next === 0 ? "REST" : `${next > 0 ? "+" : ""}${next}°`);
+    setMomentumDetail(
+      next === 0 ? "Rest — no inertia" : `Rotated ${next > 0 ? "+" : ""}${next}° — settling`,
+    );
+    emitV3Effect("momentum", "start", next);
+    if (!animated) {
+      emitV3Effect("momentum", "end", next);
+      return;
+    }
+    effectTimers.current.push(
+      window.setTimeout(() => emitV3Effect("momentum", "end", next), 900),
+    );
+  };
+
+  /** FX-06 dock control. The reading-side layer brief and every Data
+      unavailable state stay mounted while the illustrative plates separate. */
+  const toggleExplode = () => {
+    const next = !exploded;
+    effectTimers.current.forEach((timer) => window.clearTimeout(timer));
+    effectTimers.current = [];
+    setExploded(next);
+    effectBus.trigger("flip", next ? 1 : 0);
+    emitV3Effect("flip", "start", next ? 1 : 0);
+    setFlipStatus(next ? "Exploded — documented layers shown" : "Layers assembled");
+    setFlipDockStatus(next ? "EXPLODED" : "ASSEMBLED");
+    if (!animated) {
+      emitV3Effect("flip", "end", next ? 1 : 0);
+      return;
+    }
+    effectTimers.current.push(
+      window.setTimeout(() => emitV3Effect("flip", "end", next ? 1 : 0), 900),
+    );
+  };
+
   const close = () => {
     emitStationClear(project.slug);
+    emitV3Effect("genie", "start");
+    emitV3Effect("genie", "end");
     setInspectorOpen(false);
     setSelected(null);
     if (pathname !== "/research") router.push("/research");
   };
 
   const navigate = (slug: (typeof projects)[number]["slug"]) => {
+    const from = projects.findIndex((item) => item.slug === project.slug);
+    const to = projects.findIndex((item) => item.slug === slug);
+    dispatchExit(from, to);
     setActiveStation(slug);
     setInspectorOpen(true);
     setExpanded(false);
@@ -103,9 +196,9 @@ export function SpatialInspector({ project }: { project: Project }) {
       case "evidence-network":
         return <EvidenceNetwork onStageChange={setStageLabel} />;
       case "knowledge-engine":
-        return <KnowledgeEngine onStageChange={setStageLabel} />;
+        return <KnowledgeEngine rotation={momentum} onStageChange={setStageLabel} />;
       case "thermal-field":
-        return <ThermalEnvironment onStageChange={setStageLabel} />;
+        return <ThermalEnvironment exploded={exploded} onStageChange={setStageLabel} />;
     }
   })();
 
@@ -299,7 +392,9 @@ export function SpatialInspector({ project }: { project: Project }) {
   return (
     <section className={styles.inspector} aria-label={`${project.title} inspector`}>
       <div className={styles.stage}>
-        <SceneMount className={styles.scene} />
+        <SceneGate>
+          <SceneMount className={styles.scene} />
+        </SceneGate>
         <div className={styles.stageKicker} aria-hidden="true">
           Instrument / {project.visualizer}
         </div>
@@ -313,7 +408,14 @@ export function SpatialInspector({ project }: { project: Project }) {
           {instrument}
         </div>
 
-        <div key={`${project.slug}-dock`} className={styles.dock} role="group" aria-label="Instrument dock">
+        <div
+          key={`${project.slug}-dock`}
+          className={`${styles.dock} ${
+            project.visualizer !== "evidence-network" ? styles.dockWithEffects : ""
+          }`}
+          role="group"
+          aria-label="Instrument dock"
+        >
           <span className={styles.dockId}>
             {project.index} / {project.station}
           </span>
@@ -321,6 +423,39 @@ export function SpatialInspector({ project }: { project: Project }) {
           <span className={styles.dockStage} title="Current documented stage">
             {stageLabel}
           </span>
+          {project.visualizer === "knowledge-engine" ? (
+            <div className={styles.dockEffects} role="group" aria-label="Momentum controls">
+              <button type="button" className={styles.effectButton} onClick={() => rotate(-15)}>
+                ROTATE −15°
+              </button>
+              <button type="button" className={styles.effectButton} onClick={() => rotate(15)}>
+                ROTATE +15°
+              </button>
+              <button type="button" className={styles.effectButton} onClick={() => rotate(0)}>
+                REST
+              </button>
+              <span className={styles.effectStatus} role="status" aria-live="polite">
+                {momentumStatus}
+                <span className={styles.srOnly}> — {momentumDetail}</span>
+              </span>
+            </div>
+          ) : null}
+          {project.visualizer === "thermal-field" ? (
+            <div className={styles.dockEffects} role="group" aria-label="Specimen view control">
+              <button
+                type="button"
+                className={styles.effectButton}
+                aria-pressed={exploded}
+                onClick={toggleExplode}
+              >
+                VIEW / EXPLODE
+              </button>
+              <span className={styles.effectStatus} role="status" aria-live="polite">
+                {flipDockStatus}
+                <span className={styles.srOnly}> — {flipStatus}</span>
+              </span>
+            </div>
+          ) : null}
           <button
             type="button"
             className={styles.expandButton}
@@ -366,6 +501,31 @@ export function SpatialInspector({ project }: { project: Project }) {
             </button>
           ))}
         </div>
+
+        {project.visualizer === "thermal-field" ? (
+          <section className={styles.layerBrief} aria-label="Documented cross-section layers">
+            <span className={styles.layerKicker}>Documented cross-section layers</span>
+            <ol className={styles.layerList}>
+              <li>Separator</li>
+              <li>Electrode layers (Si-C / graphite)</li>
+              <li>{thermalGeometryAnnotations.slab}</li>
+              <li>
+                {thermalGeometryAnnotations.nodes} · {thermalGeometryAnnotations.spacing}
+              </li>
+              <li>{thermalGeometryAnnotations.fourier}</li>
+              <li>{thermalGeometryAnnotations.threshold}</li>
+            </ol>
+            <p className={styles.layerNote}>{thermalGeometryAnnotations.illustrativeNote}</p>
+            <DataUnavailable
+              title={unavailableThermalSeries[1].title}
+              reason={unavailableThermalSeries[1].reason}
+              compact
+            />
+            <p className={styles.layerStatus} role="status" aria-live="polite">
+              {flipStatus}
+            </p>
+          </section>
+        ) : null}
 
         <div className={styles.panelScroll}>
           <div

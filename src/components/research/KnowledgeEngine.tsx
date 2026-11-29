@@ -17,6 +17,8 @@ import {
   quantizations,
 } from "@/data/cheme";
 import { DataUnavailable } from "./DataUnavailable";
+import { emitV3Effect, useAnimatedMotion } from "./effectEvents";
+import { LiquidAnnotations } from "./LiquidAnnotations";
 import {
   emitStationStage,
   useEnergySignal,
@@ -33,6 +35,8 @@ import styles from "./research.module.css";
  */
 export interface KnowledgeEngineProps {
   onStageChange?: (label: string) => void;
+  /** FX-03 DOM mirror of the faceted core's committed rest orientation. */
+  rotation?: -15 | 0 | 15;
 }
 
 const SLUG = "cheme-llm" as const;
@@ -51,7 +55,7 @@ function retrievalPoints(index: number): string {
   return `${queryX},${queryY} ${queryX + 36},${y + 26} ${430 + index * 28},${y + 26} ${coreX - 34},${coreY}`;
 }
 
-export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
+export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngineProps) {
   const [selectedId, setSelectedId] = useState(engineStages[0].id);
   const selected = engineStages.find((stage) => stage.id === selectedId) ?? engineStages[0];
   const selectedIndex = engineStages.findIndex((stage) => stage.id === selectedId);
@@ -59,10 +63,22 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
   const coreRef = useRef<SVGGElement>(null);
   const rotationRef = useRef(0);
   const mountedRef = useRef(false);
-  const { state } = useField();
+  const probeTimers = useRef<number[]>([]);
+  const [probing, setProbing] = useState(false);
+  const [probeStatus, setProbeStatus] = useState("Probe at rest");
+  const { state, effectBus } = useField();
+  const animated = useAnimatedMotion();
   const motionRef = useRef(state.motion);
 
   useStationPresence(SLUG);
+
+  useEffect(
+    () => () => {
+      probeTimers.current.forEach((timer) => window.clearTimeout(timer));
+      probeTimers.current = [];
+    },
+    [],
+  );
 
   useEffect(() => {
     motionRef.current = state.motion;
@@ -97,6 +113,34 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
   }, [selectedId]);
 
   const select = (id: string) => setSelectedId(id);
+
+  /**
+   * FX-04 keyboard/screen-reader trigger. The DOM reading panel and the
+   * documented detail stay untouched; only the illustrative faceted core is
+   * dimmed for the probe beat. Reduced/OFF write the reassembled end state
+   * synchronously with no particle beat.
+   */
+  const probe = () => {
+    probeTimers.current.forEach((timer) => window.clearTimeout(timer));
+    probeTimers.current = [];
+    effectBus.trigger("disintegration", 1);
+    emitV3Effect("disintegration", "start");
+    if (!animated) {
+      setProbing(false);
+      setProbeStatus("Probing … reassembled");
+      emitV3Effect("disintegration", "end");
+      return;
+    }
+    setProbing(true);
+    setProbeStatus("Probing …");
+    probeTimers.current.push(
+      window.setTimeout(() => {
+        setProbing(false);
+        setProbeStatus("Probing … reassembled");
+        emitV3Effect("disintegration", "end");
+      }, 1800),
+    );
+  };
 
   const onSlabKeyDown = (event: KeyboardEvent<SVGGElement>, id: string) => {
     if (event.key === "Enter" || event.key === " ") {
@@ -171,12 +215,20 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
             );
           })}
 
-          {/* Faceted model core — no sphere, no glow. */}
-          <g className={styles.core} ref={coreRef} aria-hidden="true">
-            <path d={`M ${coreX} ${coreY - 36} L ${coreX + 32} ${coreY - 18} L ${coreX + 32} ${coreY + 18} L ${coreX} ${coreY + 36} L ${coreX - 32} ${coreY + 18} L ${coreX - 32} ${coreY - 18} Z`} />
-            <path className={styles.coreFacetA} d={`M ${coreX} ${coreY - 36} L ${coreX + 32} ${coreY - 18} L ${coreX} ${coreY} Z`} />
-            <path className={styles.coreFacetB} d={`M ${coreX} ${coreY} L ${coreX + 32} ${coreY + 18} L ${coreX} ${coreY + 36} Z`} />
-            <path className={styles.coreFacetC} d={`M ${coreX} ${coreY - 36} L ${coreX - 32} ${coreY - 18} L ${coreX} ${coreY} Z`} />
+          {/* Faceted model core — no sphere, no glow. The outer group carries
+              the FX-03 ±15° DOM mirror and the FX-04 probe dim; the inner group
+              keeps the documented one-step 4° selection tick. */}
+          <g
+            className={styles.coreMomentum}
+            data-momentum={rotation}
+            data-probing={probing ? "true" : undefined}
+          >
+            <g className={styles.core} ref={coreRef} aria-hidden="true">
+              <path d={`M ${coreX} ${coreY - 36} L ${coreX + 32} ${coreY - 18} L ${coreX + 32} ${coreY + 18} L ${coreX} ${coreY + 36} L ${coreX - 32} ${coreY + 18} L ${coreX - 32} ${coreY - 18} Z`} />
+              <path className={styles.coreFacetA} d={`M ${coreX} ${coreY - 36} L ${coreX + 32} ${coreY - 18} L ${coreX} ${coreY} Z`} />
+              <path className={styles.coreFacetB} d={`M ${coreX} ${coreY} L ${coreX + 32} ${coreY + 18} L ${coreX} ${coreY + 36} Z`} />
+              <path className={styles.coreFacetC} d={`M ${coreX} ${coreY - 36} L ${coreX - 32} ${coreY - 18} L ${coreX} ${coreY} Z`} />
+            </g>
           </g>
 
           {/* One travelling dash, replayed once per selection, to the core.
@@ -204,6 +256,16 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
         and this site does not connect to a live LLM.
       </p>
 
+      {/* FX-01: documented layer purposes, never a query or an invention. */}
+      <LiquidAnnotations
+        label="Architecture annotations (documented)"
+        items={engineStages.map((stage) => ({
+          id: stage.id,
+          label: stage.label,
+          value: stage.purpose,
+        }))}
+      />
+
       <div className={styles.layerList} role="group" aria-label="Architecture layers">
         {engineStages.map((stage, index) => (
           <button
@@ -217,6 +279,20 @@ export function KnowledgeEngine({ onStageChange }: KnowledgeEngineProps) {
             <span>{stage.label.replace(/^\d+ \/ /, "")}</span>
           </button>
         ))}
+      </div>
+
+      <div className={styles.probeControl} role="group" aria-label="Probe control">
+        <button
+          type="button"
+          className={styles.probeButton}
+          aria-pressed={probing}
+          onClick={probe}
+        >
+          PROBE / DISPERSE
+        </button>
+        <p className={styles.probeStatus} role="status" aria-live="polite">
+          {probeStatus}
+        </p>
       </div>
 
       <section className={styles.engineDetail} aria-live="polite" aria-labelledby="engine-detail-title">

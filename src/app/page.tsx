@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { SectionSync } from "@/components/section-sync";
 import SceneMount from "@/components/scene/SceneMount";
-import { KineticText } from "@/components/ui";
+import { SceneGate, SwarmConstruction } from "@/components/shell";
+import { IrisReveal, KineticText } from "@/components/ui";
 import { site } from "@/data/site";
 import styles from "./page.module.css";
 
@@ -24,12 +25,16 @@ export default function FieldPage() {
     <>
       <SectionSync section="field" />
 
-      <div className={styles.field}>
-        <div className={styles.sceneLayer} aria-hidden="true">
-          <SceneMount />
+      <div className={styles.field} data-swarm="hero">
+        <div className={styles.sceneLayer} aria-hidden="true" data-swarm="scene">
+          <SceneGate>
+            <SceneMount />
+          </SceneGate>
         </div>
 
-        <div className={styles.scale} aria-hidden="true">
+        <SwarmConstruction />
+
+        <div className={styles.scale} aria-hidden="true" data-swarm="scale">
           {scaleMarks.map((value, index) => (
             <span className={styles.scaleMark} key={index}>
               <span className={styles.scaleLeader} />
@@ -38,7 +43,7 @@ export default function FieldPage() {
           ))}
         </div>
 
-        <section className={styles.label} aria-labelledby="field-title">
+        <section className={styles.label} aria-labelledby="field-title" data-swarm="label">
           <KineticText
             as="p"
             className={styles.kicker}
@@ -46,8 +51,16 @@ export default function FieldPage() {
             mode="letter"
             reveal
             delay={120}
+            dataSwarm="kicker"
           />
-          <h1 id="field-title" className={styles.title}>
+          <IrisReveal
+            as="h1"
+            id="field-title"
+            className={styles.title}
+            dataSwarm="name"
+            blade={0}
+            phase={0}
+          >
             <KineticText
               as="span"
               className={styles.titleLine}
@@ -66,7 +79,7 @@ export default function FieldPage() {
               trackFrom={-0.01}
               trackTo={-0.015}
             />
-          </h1>
+          </IrisReveal>
           {/* Real, non-visual phase anchors. Position:absolute keeps them out
               of flow, so the composition and document height are unchanged. */}
           <h2 id="phase-threshold" className="field-sr-only" aria-current="step">
@@ -81,6 +94,7 @@ export default function FieldPage() {
             text="Chemical Engineering / Computational Modelling / Applied AI"
             reveal
             delay={420}
+            dataSwarm="discipline"
           />
           <KineticText
             as="p"
@@ -89,7 +103,7 @@ export default function FieldPage() {
             reveal
             delay={520}
           />
-          <Link className={styles.cta} href="/research">
+          <Link className={styles.cta} href="/research" data-swarm="cta">
             <span className={styles.ctaIndex}>01</span>
             <KineticText
               as="span"
@@ -106,15 +120,17 @@ export default function FieldPage() {
         <div className={styles.traverseInner}>
           <header className={styles.traverseHead}>
             <p className={styles.kicker}>FIELD / 01 — RESEARCH STATIONS</p>
-            <KineticText
-              as="h2"
-              id="traverse-title"
-              text="Three apparatuses. One measurement field."
-              reveal
-              delay={800}
-              scaleFrom={1}
-              scaleTo={0.985}
-            />
+            <IrisReveal as="div" blade={3} phase={3}>
+              <KineticText
+                as="h2"
+                id="traverse-title"
+                text="Three apparatuses. One measurement field."
+                reveal
+                delay={800}
+                scaleFrom={1}
+                scaleTo={0.985}
+              />
+            </IrisReveal>
             <h2 id="phase-calibration" className="field-sr-only">
               Phase 02 — Calibration: probe active.
             </h2>
@@ -137,7 +153,7 @@ export default function FieldPage() {
 
           <ol className={styles.stationList}>
             <li>
-              <Link href="/research/parallm-pybamm">
+              <Link href="/research/parallm-pybamm" data-swarm-station="01 / EVIDENCE TRACE">
                 <span className={styles.stationIndex}>01</span>
                 <span className={styles.stationName}>ParaLLM-PyBaMM</span>
                 <span className={styles.stationNote}>Evidence trace / provenance</span>
@@ -145,7 +161,7 @@ export default function FieldPage() {
               </Link>
             </li>
             <li>
-              <Link href="/research/cheme-llm">
+              <Link href="/research/cheme-llm" data-swarm-station="02 / KNOWLEDGE ENGINE">
                 <span className={styles.stationIndex}>02</span>
                 <span className={styles.stationName}>ChemE-LLM</span>
                 <span className={styles.stationNote}>Knowledge engine / RAG</span>
@@ -153,7 +169,7 @@ export default function FieldPage() {
               </Link>
             </li>
             <li>
-              <Link href="/research/battery-thermal">
+              <Link href="/research/battery-thermal" data-swarm-station="03 / THERMAL FIELD">
                 <span className={styles.stationIndex}>03</span>
                 <span className={styles.stationName}>Battery thermal modelling</span>
                 <span className={styles.stationNote}>Thermal field / Si-C vs graphite</span>
