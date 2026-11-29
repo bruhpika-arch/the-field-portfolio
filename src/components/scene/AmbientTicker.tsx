@@ -45,7 +45,7 @@ export function AmbientTicker({ quality }: { quality: SceneQuality }) {
     // so the ticker never queues more frames than SwiftShader can draw.
     const fps =
       quality === "software"
-        ? 30
+        ? 28
         : state.media === "desktop"
           ? sceneConfig.ambientTicker.desktopFps
           : sceneConfig.ambientTicker.compactFps;

@@ -99,7 +99,9 @@ export function createEffectsGate(bus: EffectBus): EffectsGate {
         bus.activate(null);
         // Advisory end so scene consumers always tear down the old hero instead
         // of leaving an invisible hit plane or a stuck canvas on stage.
-        dispatchEffect(previous, "end");
+        // Momentum already emits its own paired end on release; skip a second
+        // advisory end for it (duplicate at the same millisecond).
+        if (previous !== "momentum") dispatchEffect(previous, "end");
         if (now - lastStartAt <= HANDOFF_MS) {
           handoffUntil = now + HANDOFF_MS;
           const timer = setTimeout(() => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { gsap } from "gsap";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -17,12 +18,20 @@ import { stationOffset } from "@/components/scene/StationApparatus";
 
 type Vec3 = [number, number, number];
 
-function burstCentre(sceneMode: string, station: ProjectSlug | null): Vec3 {
-  if (station && (sceneMode === "inspector" || sceneMode === "stations")) {
-    const offset = stationOffset(station);
-    // The inspector canvas occupies only the left 58%; shift the burst into
-    // the mandated x330..750 crop while keeping the DOM reading side intact.
+function burstCentre(
+  sceneMode: string,
+  station: ProjectSlug | null,
+  pathStation: ProjectSlug | null,
+): Vec3 {
+  if (sceneMode === "inspector" || sceneMode === "stations") {
+    // On a direct inspector boot `activeStation` may be null while the camera
+    // uses the generic inspector preset (target 0,0,0); anchor there and shift
+    // right into the x330..750 crop. With a selected station, shift from its
+    // own centre so the burst tracks the camera target.
+    const known = station ?? pathStation;
+    const offset = known ? stationOffset(known) : null;
     if (offset) return [offset[0] + 1.2, offset[1] + 0.02, offset[2] + 0.35];
+    return [1.2, 0.05, 0];
   }
   // Hero probe tip: assembly group offset [0.72,0,0] + local PROBE_TIP.
   return [1.34, -0.34, 0.92];
@@ -37,9 +46,11 @@ function burstCentre(sceneMode: string, station: ProjectSlug | null): Vec3 {
  */
 export function DisintegrationBurst() {
   const { state, effectBus } = useField();
+  const pathname = usePathname();
   const invalidate = useThree((s) => s.invalidate);
   const live = animated(state);
   const count = live ? sceneConfig.particles[state.media] : 0;
+  const pathStation = (pathname.match(/^\/research\/(parallm-pybamm|cheme-llm|battery-thermal)/)?.[1] ?? null) as ProjectSlug | null;
 
   const geometry = useMemo(() => createVolumeSamples(count, [0, 0, 0]), [count]);
   const base = useMemo(
@@ -60,7 +71,7 @@ export function DisintegrationBurst() {
   // once from the same buffer; no geometry is created in a frame loop.
   const arcGeometry = useMemo(() => {
     const positions: number[] = [];
-    const half = 0.032;
+    const half = 0.05;
     for (let i = 0; i < base.length; i += 3) {
       const ax = base[i];
       const ay = base[i + 1];
@@ -94,7 +105,7 @@ export function DisintegrationBurst() {
     () =>
       new THREE.PointsMaterial({
         color: tokens.frost,
-        size: 0.16,
+        size: 0.2,
         sizeAttenuation: true,
         transparent: true,
         opacity: 0,
@@ -147,11 +158,11 @@ export function DisintegrationBurst() {
           invalidate();
         },
       })
-      // Out 0.6 s + back 0.7 s (each <=900 ms). The peak dwell keeps the
-      // measured beat legible through a slow software-rendered capture.
-      .to(progress.current, { value: 1, duration: 0.6, ease: "power2.out" })
-      .to(progress.current, { value: 1, duration: 1.2 })
-      .to(progress.current, { value: 0, duration: 0.7, ease: "power2.inOut" });
+      // V04: out 0.5 s + back 0.6 s (each <=900 ms), total 1.3 s <=1.8 s.
+      // A short 0.2 s dwell keeps the peak legible without a long residual.
+      .to(progress.current, { value: 1, duration: 0.25, ease: "power2.out" })
+      .to(progress.current, { value: 1, duration: 1.0 })
+      .to(progress.current, { value: 0, duration: 0.5, ease: "power2.inOut" });
   };
 
   useEffect(() => {
@@ -178,8 +189,12 @@ export function DisintegrationBurst() {
   }, [live, count, invalidate]);
 
   useFrame(() => {
-    const centre = burstCentre(state.sceneMode, state.activeStation);
-    if (group.current) group.current.position.set(...centre);
+    const centre = burstCentre(state.sceneMode, state.activeStation, pathStation);
+    if (group.current) {
+      group.current.position.set(...centre);
+      const inspection = state.sceneMode === "inspector" || state.sceneMode === "stations";
+      group.current.scale.setScalar(inspection ? 1.8 : 1);
+    }
     const signal = effectBus.signals.disintegration;
     if (live && signal > 0.5 && lastTrigger.current <= 0.5 && !timeline.current) startBeat();
     lastTrigger.current = signal;
@@ -209,7 +224,7 @@ export function DisintegrationBurst() {
     }
     attribute.needsUpdate = true;
     pointsRef.current.opacity = 0.6 + 0.4 * dispersion;
-    pointsRef.current.size = 0.2 + 0.14 * dispersion;
+    pointsRef.current.size = 0.2 + 0.1 * dispersion;
     arcRef.current.opacity = 0.34 * dispersion;
   });
 

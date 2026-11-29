@@ -624,7 +624,7 @@ function ThermalField({ resources, active }: { resources: SceneResources; active
     if (rootRef.current) rootRef.current.rotation.x = flip.current.rotation * Math.PI;
     for (let i = 0; i < plateRefs.current.length; i += 1) {
       const plate = plateRefs.current[i];
-      const increment = inspector ? 0.04 : 0.06;
+      const increment = inspector ? 0.028 : 0.06;
       if (plate) plate.position.y = -0.28 + i * 0.08 + (i - 3.5) * increment * flip.current.separation;
     }
   });
@@ -638,8 +638,8 @@ function ThermalField({ resources, active }: { resources: SceneResources; active
         rootRef.current = node;
       }}
       rotation={[0, -0.06, 0.105]}
-      position={inspector ? [1.1, 0.03, 0] : [0, 0, 0]}
-      scale={inspector ? 1.5 : 1}
+      position={inspector ? [1.35, 0.03, 0] : [0, 0, 0]}
+      scale={inspector ? 2 : 1}
     >
       <mesh geometry={g.box} material={m.ceramicDark} position={[0, 0.38, 0]} scale={[2.8, 0.05, 1.1]} />
       <mesh geometry={g.box} material={m.ceramicDark} position={[0, -0.38, 0]} scale={[2.8, 0.05, 1.1]} />
@@ -656,8 +656,8 @@ function ThermalField({ resources, active }: { resources: SceneResources; active
         />
       ))}
       <mesh geometry={g.box} material={m.frost} position={[0, 0, 0.56]} scale={[2.5, 0.72, 0.012]} />
-      <lineSegments geometry={slabFrame} material={m.facetEdge} position={[0, 0, 0.6]} scale={[1, 1, 1]} />
-      <lineSegments geometry={slabFrame} material={m.facetEdge} position={[0, 0, -0.6]} scale={[1, 1, 1]} />
+      <lineSegments geometry={slabFrame} material={m.etchActive} position={[0, 0, 0.6]} scale={[1, 1, 1]} />
+      <lineSegments geometry={slabFrame} material={m.etchActive} position={[0, 0, -0.6]} scale={[1, 1, 1]} />
 
       <lineSegments geometry={contours} material={phaseMaterial} />
       <lineSegments geometry={contours} material={m.thermalBand} visible={!active} />

@@ -309,3 +309,26 @@ is **NOT MEASURED HERE**.
 - **M3** — the tunnel travel path always draws 12 partial 292° arcs on every
   tier (compact trims only scale after the beat), Alloy <=0.34 and one Glacier
   ring, with a larger receding radius so travel is measurable.
+
+## QA r3 remediation
+
+- **FX-04** — `DisintegrationBurst` now derives the inspector centre from the
+  pathname when `activeStation` is null on a direct boot, scales the same
+  ≤24/12/0 sample buffer into the mandated crop, runs a 1.75 s out/dwell/back
+  beat with a paired `disintegration end` from `Momentum`, and boosts the
+  inspector canvas only for the beat. No new particle system or hue.
+- **FX-03** — `CameraRig` holds the pointer framing captured at drag start
+  through the settle and returns it on the first real pointer move after the
+  beat, so the settled frame matches a no-interaction ambient control.
+- **FX-06** — the documented slab is further enlarged on inspector routes with
+  a Frost key-lit outline; research overview layout and all caveats unchanged.
+- **FX-07** — tunnel arcs are machined partial bands (4.2 radius / 0.36 width),
+  anchored into the crop in front of the current camera target, driven by the
+  advisory event as well as the bus, with a beat-scoped canvas boost. Still
+  12 partial 292° arcs, Alloy ≤0.34 and one Glacier ring; no glow.
+- **FX-05** — `uWarp` triggers from both `motionBus.phase` changes and raw
+  scroll crossings of 0.22/0.42/0.68, with FE-01 following the camera so the
+  bounded 340 ms envelope stays measurable at every waypoint.
+- **V19** — software tier uses DPR 0.85, a simplified FE-01 fragment shader,
+  no third depth layer, a smaller camera-following plane and a 28 fps ticker.
+  Hardware DPR/ticker/shader are untouched.

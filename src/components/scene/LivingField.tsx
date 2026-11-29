@@ -77,6 +77,7 @@ export function LivingField({
   const lastGenie = useRef(0);
   const lastTunnel = useRef(0);
   const lastPhase = useRef(0);
+  const lastProgress = useRef(motionBus.signals.scrollProgress);
   useEffect(
     () => () => {
       warpTl.current?.kill();
@@ -85,17 +86,23 @@ export function LivingField({
     [],
   );
 
-  const flow = useMemo(() => createFlowFieldMaterial() as FlowMaterial, []);
+  const flow = useMemo(() => createFlowFieldMaterial(software) as FlowMaterial, [software]);
   const flowRef = useRef(flow);
+  const flowMesh = useRef<THREE.Mesh>(null);
   useDispose(flow);
 
   // Generous frustum cover: the camera travels z 4.55..12, so the plane is
   // sized for the nearest framing plus margin and never shows an edge.
   const planeSize = useMemo(() => {
-    const halfHeight = Math.tan((38 * Math.PI) / 360) * (7.2 + 4.2) * 1.55;
+    // The plane follows the camera (see useFrame below): software needs only
+    // enough cover for the nearest 4.2-unit framing, not the whole WP0..WP5
+    // envelope. Hardware keeps the original full-frame cover unchanged.
+    const distance = software ? 5.6 : 11.4;
+    const margin = software ? 1.2 : 1.55;
+    const halfHeight = Math.tan((38 * Math.PI) / 360) * distance * margin;
     const height = halfHeight * 2;
     return { width: height * Math.max(1, size.width / Math.max(1, size.height)), height };
-  }, [size.width, size.height]);
+  }, [size.width, size.height, software]);
 
   const filamentCount = software
     ? state.media === "mobile"
@@ -145,7 +152,7 @@ export function LivingField({
     layersRef.current = layers;
   }, [flow, filaments, layers]);
 
-  useFrame(() => {
+  useFrame((frameState) => {
     if (!full) {
       // Reduced/OFF apply the final shader state synchronously: no lens, warp
       // or tunnel trace, no ambient loop and no bus writes.
@@ -184,6 +191,19 @@ export function LivingField({
       if (boundary) startWarp();
       lastPhase.current = signals.phase;
     }
+
+    // The bus phase has a deadband and a 180 ms lockout, so a short QA scroll
+    // injection can cross 0.42/0.68 without changing `phase`. Detect the raw
+    // crossing as well; it is still canvas-only, bounded and reversible.
+    const progress = signals.scrollProgress;
+    for (const edge of [0.22, 0.42, 0.68]) {
+      if ((lastProgress.current - edge) * (progress - edge) < 0) startWarp();
+    }
+    lastProgress.current = progress;
+
+    // Keep FE-01 filling the frame at every waypoint (WP0..WP5); otherwise the
+    // warp is invisible at far camera distances on the software tier.
+    if (flowMesh.current) flowMesh.current.position.z = frameState.camera.position.z - 4.2;
 
     if (effects.tunnel > 0.5 && lastTunnel.current <= 0.5) {
       tunnelTl.current?.kill();
@@ -245,6 +265,7 @@ export function LivingField({
     <group>
       {/* M1: one FE-01 pass on every tier; software uses the tier-scaled alpha. */}
       <mesh
+        ref={flowMesh}
         geometry={resources.geometries.plane}
         position={[0, 0, -4.2]}
         scale={[planeSize.width, planeSize.height, 1]}
@@ -257,7 +278,7 @@ export function LivingField({
           warpGroup.current = node;
         }}
       >
-        {LAYER_Z.map((z, index) => (
+        {LAYER_Z.map((z, index) => software && index === 2 ? null : (
           <DepthLayer
             key={z}
             z={z}

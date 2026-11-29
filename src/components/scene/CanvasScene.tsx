@@ -19,7 +19,7 @@ import { AmbientTicker } from "./AmbientTicker";
 import { ArrivalProvider } from "./arrival";
 import { CameraRig } from "./CameraRig";
 import { LivingField } from "./LivingField";
-import { detectSoftwareWebGL, type SceneQuality } from "./quality";
+import { detectSoftwareWebGL, SOFTWARE_DPR, type SceneQuality } from "./quality";
 import { StationApparatus } from "./StationApparatus";
 import { useSceneResources } from "./resources";
 
@@ -94,7 +94,7 @@ export default function CanvasScene() {
       <SwarmBridge />
       <Canvas
         frameloop="demand"
-        dpr={software ? 1 : sceneConfig.dpr[state.media]}
+        dpr={software ? SOFTWARE_DPR : sceneConfig.dpr[state.media]}
         camera={{
           position: sceneConfig.camera.field.position,
           fov: 38,
@@ -126,7 +126,7 @@ export default function CanvasScene() {
           </group>
           <StationApparatus resources={resources} />
           <DisintegrationBurst />
-          <TunnelTransition resources={resources} compact={software || state.media !== "desktop"} />
+          <TunnelTransition compact={software || state.media !== "desktop"} />
           <StationCarousel resources={resources} compact={software || state.media !== "desktop"} />
         </ArrivalProvider>
       </Canvas>

@@ -43,6 +43,7 @@ export function Momentum({ children }: { children: ReactNode }) {
   const lastX = useRef(0);
   const lastTime = useRef(0);
   const returnTween = useRef<gsap.core.Tween | null>(null);
+  const dissolveEnd = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Our own drag dispatches advisory events; the window listener must not
   // interpret them as DOM dock commands (that used to start a return tween
   // mid-drag and leave a residual rotation at rest).
@@ -81,6 +82,7 @@ export function Momentum({ children }: { children: ReactNode }) {
   useEffect(
     () => () => {
       returnTween.current?.kill();
+      if (dissolveEnd.current) clearTimeout(dissolveEnd.current);
     },
     [],
   );
@@ -140,6 +142,13 @@ export function Momentum({ children }: { children: ReactNode }) {
     target?.releasePointerCapture?.(event.pointerId);
     if (Math.abs(impulse.current) >= DISINTEGRATE_AT) {
       dispatchEffect("disintegration", "start", Math.min(1, Math.abs(impulse.current) / 60));
+      // The FX-04 beat is 1.3 s; always close it with a paired advisory end so
+      // no hero stays active and the reassembled frame has no residual.
+      if (dissolveEnd.current) clearTimeout(dissolveEnd.current);
+      dissolveEnd.current = setTimeout(() => {
+        dispatchEffect("disintegration", "end");
+        dissolveEnd.current = null;
+      }, 1700);
     }
     emit("end");
     startReturn();

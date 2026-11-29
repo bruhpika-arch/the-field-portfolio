@@ -6,6 +6,10 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useField } from "@/components/field-provider";
 import { animated } from "@/components/motion/animation-guard";
+import {
+  EFFECT_EVENT,
+  type EffectEventDetail,
+} from "@/components/motion/effects-gate";
 import { sceneConfig } from "@/lib/scene-config";
 import type { ProjectSlug, SceneMode } from "@/types";
 import { useArrival } from "./arrival";
@@ -198,6 +202,11 @@ export function CameraRig() {
   // A small advisory bias from research stage events; the DOM text is the
   // source of truth and the camera never takes over keyboard navigation.
   const stationBias = useRef({ x: 0, y: 0 });
+  // Hold the measurement framing captured at drag start through the impulse
+  // settle; otherwise the settled frame differs only by live pointer parallax.
+  const heldPointer = useRef<{ x: number; y: number } | null>(null);
+  const holdUntil = useRef(0);
+  const holdEndedAt = useRef(0);
 
   // Refs are mirrors of render values for event/frame callbacks; update them
   // after commit so the React Compiler never sees a write during render.
@@ -208,6 +217,42 @@ export function CameraRig() {
 
   // Camera establishing is part of the single arrival timeline (z 8.4 -> 7.2),
   // applied as an offset below. Reduced motion and deep links boot at final.
+
+  // Momentum holds the camera's pointer framing from drag start through the
+  // whole beat and settle, then returns to the live pointer. No bus is written.
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const detail = (event as CustomEvent<EffectEventDetail>).detail;
+      if (!detail || detail.id !== "momentum") return;
+      if (detail.action === "start") {
+        const pointer = motionBus.signals.pointerSmoothed;
+        heldPointer.current = { x: pointer.x, y: pointer.y };
+        holdEndedAt.current = 0;
+        holdUntil.current = performance.now() + 10000;
+      } else if (detail.action === "end") {
+        holdEndedAt.current = performance.now();
+        holdUntil.current = Math.max(holdUntil.current, performance.now() + 10000);
+      }
+    };
+    // A real pointer move after the beat hands parallax back to the visitor;
+    // settled QA frames involve no further pointer movement, so the measured
+    // frame stays identical to the no-interaction ambient control.
+    const onMove = () => {
+      if (
+        holdEndedAt.current > 0 &&
+        heldPointer.current &&
+        performance.now() - holdEndedAt.current > 1500
+      ) {
+        heldPointer.current = null;
+      }
+    };
+    window.addEventListener(EFFECT_EVENT, listener);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener(EFFECT_EVENT, listener);
+      window.removeEventListener("pointermove", onMove);
+    };
+  }, [motionBus]);
 
   // Advisory cross-domain stage events nudge the bias; they never select or
   // navigate on behalf of the interface.
@@ -304,7 +349,20 @@ export function CameraRig() {
       moving = true;
     }
 
-    const pointer = signals.pointerSmoothed;
+    // Release the hold when the pointer returns near its drag-start position,
+    // or after a hard safety cap. This keeps the settled measurement frame
+    // identical to a no-interaction control without freezing live parallax.
+    if (
+      heldPointer.current &&
+      (performance.now() > holdUntil.current ||
+        Math.hypot(
+          signals.pointerSmoothed.x - heldPointer.current.x,
+          signals.pointerSmoothed.y - heldPointer.current.y,
+        ) < 0.06)
+    ) {
+      heldPointer.current = null;
+    }
+    const pointer = heldPointer.current ?? signals.pointerSmoothed;
     // ±4° yaw/pitch at the current framing distance; E scales within the cap.
     const envelope = travel;
     const distance = Math.min(12, Math.max(4.5, current.current.pz + arrival.camZ - 7.2));

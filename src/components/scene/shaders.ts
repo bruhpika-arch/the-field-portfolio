@@ -123,6 +123,47 @@ const FLOW_FRAGMENT = /* glsl */ `
   }
 `;
 
+/**
+ * Software-tier FE-01: same three V3 uniforms, same palette and ≤0.06 alpha,
+ * but only two low-frequency terms and no full-frame Glacier/recede work.
+ * The lens tick layer and warp contribution remain measurable (V01/V05).
+ */
+const FLOW_FRAGMENT_SIMPLE = /* glsl */ `
+  precision highp float;
+  varying vec2 vUv;
+  uniform float uTime;
+  uniform float uEnergy;
+  uniform vec2 uPointer;
+  uniform vec3 uVoid;
+  uniform vec3 uGraphite;
+  uniform vec3 uAlloy;
+  uniform float uAlpha;
+  uniform float uAspect;
+  uniform vec2 uMaskOrigin;
+  uniform vec2 uMaskSize;
+  uniform vec3 uLiquid;
+  uniform float uWarp;
+  void main() {
+    vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) * 3.4;
+    p.y += uWarp * 0.28 * sin(p.x * 1.6);
+    float f = sin(p.x * 3.2 + uTime * 0.22) * 0.46
+            + sin(p.y * 2.6 - uTime * 0.17 + uPointer.x * 0.1) * 0.32;
+    float bands = smoothstep(-0.18, 0.28, f);
+    float alpha = uAlpha * bands * (0.78 + 0.22 * sin(uTime * 0.4 + 0.3))
+                + uWarp * 0.06 * bands;
+    float lens = (1.0 - smoothstep(0.04, 0.22, distance(vUv, uLiquid.xy))) * uLiquid.z;
+    float localLines = smoothstep(0.62, 0.96, sin((p.x + p.y * 0.7) * 18.0)) * lens * 0.06;
+    float scaleTicks = smoothstep(0.58, 0.94, sin((p.x * 1.1 + p.y * 0.35) * 26.0)) * lens * 0.4;
+    vec3 outColour = uVoid
+      + (uGraphite - uVoid) * min(0.12, alpha + localLines)
+      + (uAlloy - uVoid) * scaleTicks;
+    vec2 q = (vUv - uMaskOrigin) / uMaskSize;
+    float inside = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
+    outColour = mix(outColour, uVoid, inside);
+    gl_FragColor = vec4(outColour, 1.0);
+  }
+`;
+
 export interface FlowUniforms {
   uTime: { value: number };
   uEnergy: { value: number };
@@ -138,7 +179,7 @@ export interface FlowUniforms {
   uTunnel: { value: number };
 }
 
-export function createFlowFieldMaterial(): THREE.ShaderMaterial {
+export function createFlowFieldMaterial(simple = false): THREE.ShaderMaterial {
   const uniforms = {
     uTime: { value: 0 },
     uEnergy: { value: 0 },
@@ -159,7 +200,7 @@ export function createFlowFieldMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms,
     vertexShader: QUAD_VERTEX,
-    fragmentShader: FLOW_FRAGMENT,
+    fragmentShader: simple ? FLOW_FRAGMENT_SIMPLE : FLOW_FRAGMENT,
     depthWrite: false,
   });
 }
