@@ -69,7 +69,7 @@ export default function FieldPage() {
           </h1>
           {/* Real, non-visual phase anchors. Position:absolute keeps them out
               of flow, so the composition and document height are unchanged. */}
-          <h2 id="phase-threshold" className="field-sr-only">
+          <h2 id="phase-threshold" className="field-sr-only" aria-current="step">
             Phase 00 — Threshold: observation field at rest.
           </h2>
           <h2 id="phase-observation" className="field-sr-only">

@@ -23,6 +23,16 @@ const phaseFromProgress = (progress: number) => {
   return phase;
 };
 
+/** Real DOM anchors for the six bands, in phase order (see app/page.tsx). */
+const ANCHOR_IDS = [
+  "phase-threshold",
+  "phase-observation",
+  "phase-calibration",
+  "phase-stations",
+  "phase-profile",
+  "phase-signal",
+] as const;
+
 /** Mirrors `motionBus.signals.phase` into the fixed rail. The bus is read in
  *  rAF; DOM writes happen only when the phase changes (≤10 Hz), never as React
  *  state. Reduced motion uses the same synchronous end state with no animation. */
@@ -49,18 +59,30 @@ export function PhaseReadout() {
       root.setAttribute("aria-label", `Phase ${number}: ${label}`);
       if (full) full.textContent = `PHASE ${number} / ${label}`;
       if (short) short.textContent = `P${number} ${label}`;
+
+      // Same ≤10 Hz, DOM-only write path: exactly one phase anchor is current.
+      for (const id of ANCHOR_IDS) {
+        document.getElementById(id)?.removeAttribute("aria-current");
+      }
+      document.getElementById(ANCHOR_IDS[index])?.setAttribute(
+        "aria-current",
+        "step",
+      );
     };
 
-    paint(current());
+    // The first write also waits for a frame: mutating the server-rendered
+    // anchors inside the effect itself can race with React hydration.
     let frame = 0;
+    let first = true;
     let lastWrite = 0;
     let lastPhase = current();
 
     const tick = (now: number) => {
       frame = window.requestAnimationFrame(tick);
-      if (now - lastWrite < 100) return;
+      if (!first && now - lastWrite < 100) return;
       const phase = current();
-      if (phase === lastPhase) return;
+      if (!first && phase === lastPhase) return;
+      first = false;
       lastWrite = now;
       lastPhase = phase;
       paint(phase);
