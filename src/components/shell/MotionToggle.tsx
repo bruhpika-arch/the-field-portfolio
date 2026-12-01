@@ -16,7 +16,7 @@ const OPTIONS: ReadonlyArray<{
   {
     value: "normal",
     label: "NORMAL",
-    detail: "Full motion, following the device setting",
+    detail: "Full motion, always on",
   },
   {
     value: "reduced",
@@ -30,14 +30,15 @@ const OPTIONS: ReadonlyArray<{
   },
 ];
 
-/** Four legible motion settings. AUTO and NORMAL follow the OS live; REDUCED
- *  and OFF are explicit overrides. The provider owns persistence and the only
- *  `document[data-motion]` write — this control reports the visitor's choice. */
+/** Four legible motion settings. NORMAL performs by default; AUTO follows the
+ *  OS live; REDUCED and OFF are explicit overrides. The provider owns
+ *  persistence and the only `document[data-motion]` write — this control
+ *  reports the visitor's choice. */
 export function MotionToggle() {
   const { state, setMotionPreference } = useField();
   const preference = state.motionPreference;
   const deviceMotion = state.motion === "reduced" ? "reduced" : "full";
-  const followsOS = preference === "auto" || preference === "normal";
+  const followsOS = preference === "auto";
 
   return (
     <div className="field-motion" role="group" aria-label="Motion setting">
@@ -67,8 +68,10 @@ export function MotionToggle() {
       </div>
       <span className="field-motion__status field-mono" aria-hidden="true">
         {followsOS
-          ? `${preference.toUpperCase()} · OS ${deviceMotion.toUpperCase()}`
-          : `${preference.toUpperCase()} · OVERRIDE`}
+          ? `AUTO · OS ${deviceMotion.toUpperCase()}`
+          : preference === "normal"
+            ? "NORMAL · FULL"
+            : `${preference.toUpperCase()} · OVERRIDE`}
       </span>
     </div>
   );

@@ -154,7 +154,7 @@ Full sourcing notes are in [`docs/RESEARCH_DATA.md`](docs/RESEARCH_DATA.md).
 ## Accessibility and performance
 
 - Semantic landmarks, heading hierarchy, skip link, keyboard navigation and visible focus states.
-- `prefers-reduced-motion` support with a persistent **AUTO / NORMAL / REDUCED / OFF** setting; AUTO/NORMAL follow OS changes live, REDUCED simplifies motion at the same final composition, and OFF is a static site with full navigation and no canvas.
+- `prefers-reduced-motion` support with a persistent **AUTO / NORMAL / REDUCED / OFF** setting; NORMAL is the default full-motion setting, AUTO follows OS changes live, REDUCED simplifies motion at the same final composition, and OFF is a static site with full navigation and no canvas.
 - Native cursor restored on controls, links and text selection; all critical facts remain DOM text outside the canvas.
 - Distinct desktop, tablet and mobile treatments; no hover-only essential content or scroll hijacking.
 - Lazy 3D, one coordinated ambient frame ticker (paused when hidden/off-screen), adaptive DPR, capped effect budgets, simplified mobile tier, static WebGL fallback and route-level loading/error boundaries.

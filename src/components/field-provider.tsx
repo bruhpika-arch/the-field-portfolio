@@ -62,16 +62,19 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const [motionBus] = useState(createMotionBus);
   const [effectBus] = useState(createEffectBus);
   const [motionPreference, setMotionPreference] =
-    useState<MotionPreference>("auto");
+    useState<MotionPreference>("normal");
   const [preferenceHydrated, setPreferenceHydrated] = useState(false);
   const preferenceTouched = useRef(false);
   const media = useMediaMode();
   const prefersReduced = useReducedMotion();
 
-  // AUTO and NORMAL follow the OS live; REDUCED/OFF are explicit overrides.
+  // NORMAL always performs; AUTO is the explicit opt-in that follows the OS.
+  // REDUCED/OFF remain explicit overrides.
   const motionOff = motionPreference === "off";
   const motion: MotionSetting =
-    motionOff || motionPreference === "reduced" || prefersReduced
+    motionOff ||
+    motionPreference === "reduced" ||
+    (motionPreference === "auto" && prefersReduced)
       ? "reduced"
       : "full";
 
@@ -91,7 +94,11 @@ export function FieldProvider({ children }: { children: ReactNode }) {
             stored === "off"
           ) {
             // V2 stored "full"; V3 calls that explicit state "normal".
-            setMotionPreference(stored === "full" ? "normal" : stored);
+            // "auto" was the V3 default that could silently disable motion when
+            // the OS requested reduced motion, so migrate it to explicit NORMAL.
+            setMotionPreference(
+              stored === "full" || stored === "auto" ? "normal" : stored,
+            );
           }
         }
       } catch {
