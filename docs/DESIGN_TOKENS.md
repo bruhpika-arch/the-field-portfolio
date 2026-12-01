@@ -36,7 +36,7 @@ Three self-hosted families, declared with `@font-face` in `globals.css`
 
 | Variable | Family / files | Role | Fallback stack |
 |---|---|---|---|
-| `--font-display` | Instrument Serif `normal-400`, `italic-400` | Editorial display, gallery labels, mastheads | Iowan Old Style / Palatino / Georgia / serif |
+| `--font-display` | Bodoni Moda `normal-400`, `italic-400` | Editorial display, gallery labels, mastheads | Didot / Bodoni 72 / Iowan Old Style / Georgia / serif |
 | `--font-interface` | Inter Tight `normal-400.woff2` declared as variable weight `100 900` | Body copy, UI labels, controls | Helvetica Neue / Arial / system-ui |
 | `--font-instrument` | IBM Plex Mono `normal-400`, `normal-500` | Measurements, IDs, indices, statuses | ui-monospace / Menlo / Consolas |
 
@@ -44,15 +44,15 @@ Type scale (desktop / mobile px):
 
 | Use | Font | Size | Rules |
 |---|---|---|---|
-| Section masthead | Instrument Serif | 56 / 36 | Uppercase, tracking −0.015em, line-height 1.02, weight 400 |
-| Project / station / record title | Instrument Serif | 32 / 24 | Sentence case, line-height 1.1, weight 400 |
-| Home gallery name | Instrument Serif | 40 / 28 | Uppercase, two lines, tracking −0.01em, line-height 1.05 |
-| Pull / caption (italic) | Instrument Serif italic | 24 / 20 | Editorial emphasis only, never labels |
+| Section masthead | Bodoni Moda | 56 / 36 | Uppercase, tracking −0.015em, line-height 1.02, weight 400 |
+| Project / station / record title | Bodoni Moda | 32 / 24 | Sentence case, line-height 1.1, weight 400 |
+| Home gallery name | Bodoni Moda | 40 / 28 | Uppercase, natural wrap (three lines at 1440, two at 390), tracking −0.01em, line-height 1.05 |
+| Pull / caption (italic) | Bodoni Moda italic | 24 / 20 | Editorial emphasis only, never labels |
 | Body / summary | Inter Tight 400 | 15 / 15 | Line-height 1.55, max 62ch, Frost |
 | UI label / tab / control | Inter Tight 500 | 13 / 13 | Uppercase, tracking 0.08em, Alloy; active Frost |
 | Measurement / ID / scale | IBM Plex Mono 400 | 11 / 11 | Uppercase, tracking 0.13em, tabular numerals |
 
-**Contrast rule:** paragraphs are Inter Tight or Instrument Serif; measurements
+**Contrast rule:** paragraphs are Inter Tight or Bodoni Moda; measurements
 are mono. Never set a paragraph in mono, a measurement in serif, or wide
 tracking on serif. Utility classes: `.field-display`, `.field-mono`,
 `.field-muted`, `.field-faint`, `.field-sr-only`, `.field-pull`.

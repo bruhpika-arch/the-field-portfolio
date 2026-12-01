@@ -43,7 +43,7 @@ All eight observations below are visible in `docs/screenshots/baseline/`; each i
 
 | # | Baseline decision | Why it reads as generic | What must be eliminated / replacement |
 |---|---|---|---|
-| 1 | **Oversized name** ("Harshith Bhardwaz Kenkari" at ~90 px, two lines, top-left) | Shouts instead of inviting; turns the hero into a résumé header and competes with the object. | Remove giant display type. Name becomes a small gallery label in Instrument Serif, lower-left. |
+| 1 | **Oversized name** ("Harshith Bhardwaz Kenkari" at ~90 px, two lines, top-left) | Shouts instead of inviting; turns the hero into a résumé header and competes with the object. | Remove giant display type. Name becomes a small gallery label in Bodoni Moda, lower-left. |
 | 2 | **Flat concentric linework** — dozens of full, evenly spaced circles and a wall of hairline contours | Reads as a 2D HUD overlay or screensaver, not a machined object; no depth, no thickness, no occlusion. | Delete all full circles and full-frame isoline stacks. Replace with partial, offset, thickness-bearing arcs with end caps and one localized contour volume. |
 | 3 | **Wallpaper 3D** — ring stack sits behind the copy as flat backdrop | Object has no silhouette, no lighting hierarchy, no reason to be looked at; interface floats on top of it. | Make the apparatus the subject: three-quarter camera, lighting, occlusion, core/probe focal point, 65–75% of frame, copy subordinate. |
 | 4 | **Three identical stations** — ParallM, ChemE and thermal all show the same rings with a different label | Pretends to be three instruments while being one; destroys research credibility. | Three genuinely different geometries, axes, colour behaviours and interactions (§5). Shared material set only. |
@@ -143,7 +143,7 @@ arcs back into circles. Station cameras may change axis deliberately (§5).
   background field is Void with the localized contour volume only.
 - **Gallery label, lower-left** (starting at `--field-gutter`, bottom band ≈ 62–72%
   of viewport height, max width 26rem):
-  - `HARSHITH BHARDWAZ KENKARI` — Instrument Serif 400, uppercase, **40 px desktop /
+  - `HARSHITH BHARDWAZ KENKARI` — Bodoni Moda 400, uppercase, **40 px desktop /
     28 px mobile**, line-height 1.05, letter-spacing −0.01em, Frost. Two lines
     maximum. Never larger than the object's core in visual weight.
   - Discipline line — Inter Tight 13 px, uppercase, tracking 0.10em, Alloy:
@@ -171,7 +171,7 @@ arcs back into circles. Station cameras may change axis deliberately (§5).
   Each preview is a *different piece of geometry* (§5), not a thumbnail or a card.
 - Each station carries a thin DOM label positioned at its spatial location with a
   hairline leader: station number (IBM Plex Mono), station name (Inter Tight 13 px
-  uppercase), project name (Instrument Serif 22 px). Labels are pointer-inert; the
+  uppercase), project name (Bodoni Moda 22 px). Labels are pointer-inert; the
   station itself is the hit target.
 - **Spatial selection:** hover/click a station moves the camera to that station's
   preset and sets `activeStation`; keyboard users select the same station from a
@@ -267,7 +267,7 @@ updates `docs/DESIGN_TOKENS.md` to match):
 
 | Variable | Family / files | Role |
 |---|---|---|
-| `--font-display` | Instrument Serif `normal-400`, `italic-400` | Editorial display and gallery labels |
+| `--font-display` | Bodoni Moda `normal-400`, `italic-400` | Editorial display and gallery labels |
 | `--font-interface` | Inter Tight `normal-400/500/600` | Interface and body copy |
 | `--font-instrument` | IBM Plex Mono `normal-400/500` | Measurements, labels, IDs, statuses |
 
@@ -275,17 +275,17 @@ Type scale (desktop px / mobile px):
 
 | Use | Font | Size | Rules |
 |---|---|---|---|
-| Section masthead | Instrument Serif | 56 / 36 | Uppercase, tracking −0.015em, line-height 1.02 |
-| Project / station title | Instrument Serif | 32 / 24 | Sentence case, line-height 1.1 |
-| Home gallery name | Instrument Serif | 40 / 28 | Uppercase, **restrained**, never hero-sized |
-| Pull / caption (italic) | Instrument Serif italic | 24 / 20 | Editorial emphasis only, never labels |
+| Section masthead | Bodoni Moda | 56 / 36 | Uppercase, tracking −0.015em, line-height 1.02 |
+| Project / station title | Bodoni Moda | 32 / 24 | Sentence case, line-height 1.1 |
+| Home gallery name | Bodoni Moda | 40 / 28 | Uppercase, **restrained**, never hero-sized |
+| Pull / caption (italic) | Bodoni Moda italic | 24 / 20 | Editorial emphasis only, never labels |
 | Body / summary | Inter Tight 400 | 15 / 15 | Line-height 1.55, max 62ch, Frost |
 | UI label / tab | Inter Tight 500 | 13 / 13 | Uppercase, tracking 0.08em, Alloy; active Frost |
 | Micro annotation | Inter Tight 400 | 12 / 12 | Alloy, hairline-separated |
 | Measurement / ID | IBM Plex Mono 400 | 11 / 11 | Uppercase, tracking 0.13em, tabular numerals |
 | Scale tick / index | IBM Plex Mono 500 | 10 / 10 | Alloy; Glacier only when active |
 
-**Contrast rule:** editorial voice = Instrument Serif, sentence or uppercase case,
+**Contrast rule:** editorial voice = Bodoni Moda, sentence or uppercase case,
 tight tracking, generous leading, no hairline box. Technical voice = IBM Plex Mono,
 uppercase, wide tracking, numbered, aligned to a hairline. Never set a paragraph
 in mono, never set a measurement in serif, never apply wide tracking to serif.
@@ -333,7 +333,7 @@ to the brief's numbered criteria and flag any mismatch to the manager.
 | C04 | Asymmetry / partial arcs | Three offset arcs with visible gaps and end caps; open negative-space wedge upper-right | Any full circle or evenly nested ring is visible |
 | C05 | Material and lighting hierarchy | Alloy specular breaks, matte dark core, two frosted planes, one probe highlight; three-light setup | Flat unlit linework, uniform shine, or glow standing in for lighting |
 | C06 | Homepage dominance | Apparatus occupies ~65–75% of frame height, centred right, lower-left clear | Object is wallpaper, too small, or collides with the label |
-| C07 | Gallery label | Name in restrained Instrument Serif lower-left, discipline line, one CTA | Name is oversized, more than one hero CTA, or serif replaced by grotesk |
+| C07 | Gallery label | Name in restrained Bodoni Moda lower-left, discipline line, one CTA | Name is oversized, more than one hero CTA, or serif replaced by grotesk |
 | C08 | No right panel / negative space | No information panel on the right; upper-right and lower-right predominantly Void | Old metadata block or any opaque right-hand panel remains |
 | C09 | Measurement annotation | One vertical mono scale on a single edge, hairline ticks, non-essential | Scale duplicated on both edges, oversized, or overlapping content |
 | C10 | Three distinct stations | Evidence = documents/paths, Knowledge = strata/core, Thermal = cross-section/contours; screenshots visibly differ | Two stations share the same dominant geometry or camera |

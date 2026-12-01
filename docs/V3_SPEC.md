@@ -23,7 +23,7 @@ a hard constraint; a V3 effect that breaks one of them is rejected regardless of
 
 | Locked asset | Exact preservation requirement |
 |---|---|
-| Typography | Instrument Serif / Inter Tight / IBM Plex Mono, self-hosted, with the sizes, tracking, case and roles in `ART_DIRECTION.md` §7. Motion may change transform, opacity, `clip-path` and tracking **within ±0.01 em**; never family, size, weight, line breaks or layout. |
+| Typography | Bodoni Moda / Inter Tight / IBM Plex Mono, self-hosted, with the sizes, tracking, case and roles in `ART_DIRECTION.md` §7. Motion may change transform, opacity, `clip-path` and tracking **within ±0.01 em**; never family, size, weight, line breaks or layout. |
 | Palette | Void `#0A1013`, Graphite `#182125`, Frost `#E6ECEB`, Alloy `#A9B9BC`, Glacier `#91BEB4` (active/selected only), Interference `#89849F` (documented warning only). No additions, no hue shift, no bloom, no glow, no generic gradient, no glassmorphism, no floating particle cloud. **One Glacier focal role per frame.** |
 | Project data | All committed facts, caveats and numerics stay verbatim DOM text: 94.6 / 92.8 / 37-item evidence, 763 / 774 and `does not connect to a live LLM`, `Data unavailable`, `Illustrative geometry — no spatial temperature-field data was supplied`, 8 mm slab, 20 nodes / dz 0.4211 mm, Fo 0.4, 45 °C throttle. Canvas never asserts a result. |
 | Routing | `/`, `/research`, `/research/[slug]` (3 slugs), `/profile`, `/contact`. Every route boots directly at its final state; no arrival gate, no forced scroll, no `preventDefault`, no focus steal. The effects live inside these routes; there is no separate demo route. |

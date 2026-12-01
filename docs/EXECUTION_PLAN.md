@@ -19,7 +19,7 @@ Owner: Portfolio Manager (main OpenCode session). This is a redesign of the exis
 
 ## Phase 2 — Art direction and architecture
 
-- Self-hosted Instrument Serif, Inter Tight and IBM Plex Mono in `public/fonts/` (no runtime font service).
+- Self-hosted Bodoni Moda, Inter Tight and IBM Plex Mono in `public/fonts/` (no runtime font service).
 - Creative Direction agent authors `docs/ART_DIRECTION.md`; manager approves before parallel implementation.
 - Shared contracts and non-overlapping ownership in `docs/CONTRACTS.md`.
 - Agents: Creative Direction; 3D Environment; Research Visualisation; Interface & Interaction; QA & Performance (independent review).

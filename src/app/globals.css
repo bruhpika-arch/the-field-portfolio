@@ -8,16 +8,16 @@
 /* Self-hosted editorial type. No runtime font service; Inter Tight ships as a
    variable face so every UI weight resolves from the one 400 file. */
 @font-face {
-  font-family: "Instrument Serif";
-  src: url("/fonts/instrument-serif-normal-400.woff2") format("woff2");
+  font-family: "Bodoni Moda";
+  src: url("/fonts/bodoni-moda-normal-400.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Instrument Serif";
-  src: url("/fonts/instrument-serif-italic-400.woff2") format("woff2");
+  font-family: "Bodoni Moda";
+  src: url("/fonts/bodoni-moda-italic-400.woff2") format("woff2");
   font-style: italic;
   font-weight: 400;
   font-display: swap;
@@ -77,8 +77,8 @@
 
   /* Three typographic roles: editorial serif, interface sans, instrument
      mono. Each self-hosted face is declared above; the stacks are fallbacks. */
-  --font-display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype",
-    Georgia, "Times New Roman", serif;
+  --font-display: "Bodoni Moda", Didot, "Bodoni 72", "Iowan Old Style",
+    Palatino, Georgia, "Times New Roman", serif;
   --font-interface: "Inter Tight", "Helvetica Neue", Arial, system-ui,
     sans-serif;
   --font-instrument: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo,

@@ -23,7 +23,7 @@ new move must be guided, purposeful, damped, reversible and backed by DOM text.
   (documented warning only). No new hue, neon, bloom, post-processing, generic CSS
   gradient, glassmorphism, giant glowing cursor or random particle cloud. Glacier
   occupies **one focal role per frame**.
-- **Typography:** Instrument Serif (editorial), Inter Tight (interface), IBM Plex Mono
+- **Typography:** Bodoni Moda (editorial), Inter Tight (interface), IBM Plex Mono
   (instrument). Sizes, tracking and case in `docs/ART_DIRECTION.md` §7 are frozen.
   Motion may change transform, opacity, clip and tracking **within ±0.01 em**. It must
   never change family, size, weight or line breaks, and must never introduce a layout shift.
@@ -286,7 +286,7 @@ The animation is a visual metaphor for the committed dataset, never a new result
 **6.4 Station selection choreography.** One camera travel to `stationPreset(id)`
 (900 ms `power2.inOut`, direction follows prev/next) + environment crossfade 400 ms
 (old station alpha→0, new→1, never two Glacier roles at once) + station title reveal
-(Instrument Serif 32 px, words 60 ms apart, tracking →−0.015em) + inspector reveal
+(Bodoni Moda 32 px, words 60 ms apart, tracking →−0.015em) + inspector reveal
 (reading-side blocks 90 ms apart, dock 140 ms). Total ≤1.4 s. A direct URL
 `/research/[slug]` boots **already at the selected final state** — no arrival from the
 overview and no forced scroll. Keyboard selection from the semantic list mirrors

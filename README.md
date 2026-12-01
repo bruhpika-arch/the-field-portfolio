@@ -34,7 +34,7 @@ The authoritative visual contract is [`docs/ART_DIRECTION.md`](docs/ART_DIRECTIO
 - **Navigation** — purposeful, damped and reversible camera choreography, direct section access and a quiet status band kept out of the canvas safe area. No game-like controls, no forced sequence, no scroll hijacking.
 - **Composition** — the apparatus dominates; editorial typography and technical annotations occupy deliberately chosen negative space. No right-hand readout panel, no card-grid index, no opaque panel over the visualisation.
 - **Palette** — Void `#0A1013`, Graphite `#182125`, Frost `#E6ECEB`, Alloy `#A9B9BC`, Glacier `#91BEB4`, Interference `#89849F`. Glacier marks active states only; no glow, neon, gradient or glass-card aesthetic.
-- **Typography** — self-hosted Instrument Serif (editorial), Inter Tight (interface) and IBM Plex Mono (measurements and annotations), with no runtime font service.
+- **Typography** — self-hosted Bodoni Moda (editorial), Inter Tight (interface) and IBM Plex Mono (measurements and annotations), with no runtime font service.
 - **V3 motion layer** — ten staged, gated effects (`FX-01…FX-10`): liquid cursor reveal, six-waypoint 3D flythrough, object momentum, particle disintegration, genie distortion, battery specimen flip, hyperspace tunnel, iris clip reveals, station cylinder carousel and a first-visit-only swarm cursor construction. They are integrated into the journey, not shown as disconnected demos; `docs/V3_SPEC.md` is authoritative.
 
 The visual language is original. It takes environmental storytelling and motion quality as inspiration, not layouts or source code from any existing site. The retired `harshithport.vercel.app` site was not used as a reference.
