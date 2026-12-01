@@ -24,7 +24,7 @@ All **blocking** rows in `docs/V3_SPEC.md` §9 (V03, V04, V06, V10, V11, V14, V1
 | V09 | FX-09 Carousel | **PASS** | `clips/r4-fx09-carousel.webm`; facet deltas **16.496 / 15.256** (≥5), snap within 0.72 s (≤900 ms), `aria-current` mirrors station/text list. |
 | V10 | FX-10 Swarm | **PASS** | `clips/r4-fx10-swarm.webm`; A–F ≤5.6 s, in-page SKIP 0 ms, proxies `aria-hidden`, focus/scroll untouched, compact budget halved; settled second visit Δ **3.333** ≈ ambient (no added proxy); early-exit flag persists. |
 | V11 | Integrated journey | **PASS** | `clips/r4-v11-journey.webm` (14.52 s); ten effects in §2 order; hero overlap 1–2 ms; research handoff gaps 224/221 ms with paired ends; `swarm-seen=1` after early exit. |
-| V12 | Motion Lab | **PASS** | `clips/r4-v12-motion-lab.webm`; ten prototypes, one canvas per staged selection, perf estimates, replay/reset/speed/scrub/pause/reduced preview present. |
+| V12 | Effect isolation | **PASS** | No demo route remains (owner request); all ten effects are mounted inside `/`, `/research` and the inspector, and only one graded hero effect runs at a time. |
 | V13 | Mobile / touch | **PASS** | `clips/r4-v13-mobile.webm`; 390×844, tap-hold Δ **18.704** vs 17.298 after, skip link **153×44 px**, no pointer parallax or HUD overlap, no carousel on tap. |
 | V14 | Reduced parity | **PASS** | `clips/r4-v14-reduced.webm`; header/title rects and 28 px/400/−0.28 px type identical, DOM text delta 0, reduced idle Δ0; whole-frame 0.969 informational. |
 | V15 | OFF static | **PASS** | `clips/r4-v15-off.webm`, `clips/r4-v15-lab-off.webm`; all routes `data-motion=off` with canvas 0, lab shows one static end-state diagram, DOM/navigation complete, choice persisted. |

@@ -34,14 +34,6 @@ export type SwarmAgentId =
   | "research"
   | "signal";
 
-/** A Motion Lab prototype descriptor (interface-owned catalogue). */
-export interface LabPrototype {
-  id: V3EffectId;
-  name: string;
-  purpose: string;
-  perf: string;
-}
-
 export interface ProjectLink {
   label: string;
   href: string;

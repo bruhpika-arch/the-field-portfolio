@@ -26,7 +26,7 @@ a hard constraint; a V3 effect that breaks one of them is rejected regardless of
 | Typography | Instrument Serif / Inter Tight / IBM Plex Mono, self-hosted, with the sizes, tracking, case and roles in `ART_DIRECTION.md` §7. Motion may change transform, opacity, `clip-path` and tracking **within ±0.01 em**; never family, size, weight, line breaks or layout. |
 | Palette | Void `#0A1013`, Graphite `#182125`, Frost `#E6ECEB`, Alloy `#A9B9BC`, Glacier `#91BEB4` (active/selected only), Interference `#89849F` (documented warning only). No additions, no hue shift, no bloom, no glow, no generic gradient, no glassmorphism, no floating particle cloud. **One Glacier focal role per frame.** |
 | Project data | All committed facts, caveats and numerics stay verbatim DOM text: 94.6 / 92.8 / 37-item evidence, 763 / 774 and `does not connect to a live LLM`, `Data unavailable`, `Illustrative geometry — no spatial temperature-field data was supplied`, 8 mm slab, 20 nodes / dz 0.4211 mm, Fo 0.4, 45 °C throttle. Canvas never asserts a result. |
-| Routing | `/`, `/research`, `/research/[slug]` (3 slugs), `/profile`, `/contact` plus the new `/motion-lab`. Every route boots directly at its final state; no arrival gate, no forced scroll, no `preventDefault`, no focus steal. |
+| Routing | `/`, `/research`, `/research/[slug]` (3 slugs), `/profile`, `/contact`. Every route boots directly at its final state; no arrival gate, no forced scroll, no `preventDefault`, no focus steal. The effects live inside these routes; there is no separate demo route. |
 | HUD bands | Header and lower rail stay in reserved bands outside `<main>`; canvas safe area is `100vh − header − rail − gutters`. No V3 label, proxy, cursor lens or effect control may enter those bands or overlap reading text. Touch targets ≥44 px. |
 | Reduced-motion parity | Full and reduced settle at the **same element rects, same framing, same DOM text (delta 0)**; see `QA_REPORT.md` M04. V3 reduced/OFF must not weaken this. |
 | WebGL fallback | With WebGL off, all copy and controls are present from first paint; `SceneFallback` remains `aria-hidden`; zero page errors. V3 effects never gate DOM readiness. |
@@ -40,7 +40,7 @@ measurement, causality or arrival*, it is cut.
 
 ## 2. The ten effects in one coherent journey
 
-Effect IDs `FX-01`…`FX-10` are the stable names used in code, Motion Lab and QA. They are
+Effect IDs `FX-01`…`FX-10` are the stable names used in code and QA. They are
 **staged by phase and route, never simultaneous**. A single canonical effect-bus gate (§8.1) allows at
 most **one hero effect** on screen; a deliberate handoff may overlap two for **≤200 ms**, never
 with two Glacier roles. `FX-02` (flythrough) is the ambient camera layer beneath the others; its
@@ -248,25 +248,24 @@ owns the matching update to `docs/V3_CONTRACTS.md` §18–24 so the two document
 
 ---
 
-## 7. Motion Lab — `/motion-lab`
+## 7. Effect integration (as-built)
 
-A **tool route, not a replacement homepage.** Canonical `/` keeps its QA-passed composition;
-the lab is reachable from INDEX and only for inspecting effects in isolation.
+The effects are part of the site itself, not a separate demo route. There is no `/motion-lab`.
 
-- Ten registered prototypes: one per `FX-01`…`FX-10`. Each entry exposes: stable id + display
-  name, one-line purpose, a **live preview** (isolated canvas stage or DOM sandbox), **controls**
-  (trigger / play-pause / speed / phase or waypoint scrub where relevant), **replay**, **reset**,
-  a **perf estimate** (expected draw calls, shader passes, frame-tier label), and a
-  **reduced-motion preview** that shows the synchronous end state.
-- **Staged activation:** a single `activeEffectId` in lab state. Selecting a prototype kills all
-  other timelines, disposes their geometry/materials and unmounts their canvas before mounting
-  the new one. At most one preview runs at a time; no stacked effects, no inherited scroll state.
-- Lab previews read the same manager-owned `effectBus` interface as production but use local fixtures; they
-  do not mutate project data, DOM facts or the home bus. Lab is absent/hidden in OFF only in the
-  sense that previews render their static end state; the route itself always loads.
-- **Ownership:** Interface agent owns `src/app/motion-lab/**` and the shell link; 3D agent owns
-  the prototype scene engines under `src/components/motion/lab/**`. Manager adds the route to
-  `CONTRACTS.md` ownership and the 13-route build check.
+- **FX-01 liquid cursor reveal** — pointer lens on the hero field and annotation layers on the
+  three research stations.
+- **FX-02 flythrough** — six-waypoint camera travel on `/` and station entry.
+- **FX-03 momentum** — drag inertia on the hero object plus the research dock rotation mirror.
+- **FX-04 disintegration** — `PROBE / DISPERSE` on inspector routes and the hero impulse beat.
+- **FX-05 genie** — bounded warp at scroll phase boundaries.
+- **FX-06 specimen flip** — thermal specimen rotation on the inspector station.
+- **FX-07 hyperspace tunnel** — multi-facet station jumps.
+- **FX-08 clip-path iris** — home section reveals and routed content entries.
+- **FX-09 cylinder carousel** — `/research` station selection.
+- **FX-10 swarm construction** — first-visit hero construction, skippable and bounded to 6 s.
+
+Each effect remains gated by the shared `effectBus`, honours NORMAL/REDUCED/OFF, and is
+verified through the recorded proof packet in `docs/screenshots/v3-proof/`.
 
 ---
 
@@ -324,7 +323,7 @@ DOM components dispatch, 3D components listen, and DOM text remains authoritativ
 |---|---|
 | Manager | `src/types/**` (new ids + settings), `src/lib/**` **including canonical `src/lib/effect-bus.ts`** (`EffectId`, `EffectSignals`, `EffectBus`, `createEffectBus()`), `src/components/field-provider.tsx` (exposes `effectBus`, `motionOff`, swarm persistence), root configs, `docs/CONTRACTS.md`, `docs/V3_CONTRACTS.md`, `docs/EXECUTION_PLAN.md`, `docs/AGENT_DECISIONS.md`. Owns the `auto|normal|reduced|off` migration (legacy `full`→`normal`) and adds the lab route to the build check. |
 | 3D Environment | `src/components/motion/**` (FX engines, lab scene prototypes, **thin re-export/gate helper only — bus lives in `src/lib/effect-bus.ts`**) + `src/components/scene/**` (integration into `CanvasScene`, `CameraRig`, `ApertureAssembly`, `shaders.ts`, `LivingField`). |
-| Interface & Interaction | `src/app/motion-lab/**`, `src/components/shell/**` (MotionToggle AUTO/NORMAL/REDUCED/OFF, `SwarmConstruction` proxy layer + SKIP control, discreet lab link), `src/components/ui/**` (iris clip wrapper, kinetic type proxies). |
+| Interface & Interaction | `src/components/shell/**` (MotionToggle AUTO/NORMAL/REDUCED/OFF, `SwarmConstruction` proxy layer + SKIP control), `src/components/ui/**` (iris clip wrapper, kinetic type proxies). |
 | Research Visualisation | Station integrations only: Knowledge Engine drag core, battery flip labels, `field:station-stage/metric/clear` events, data-integrity labels; no fabricated values. |
 | Creative Direction | `docs/V3_SPEC.md` (this file) — read-only on implementation. |
 | QA & Performance | `docs/QA_REPORT.md`, `docs/screenshots/v3-proof/**`; Playwright video + FFmpeg frame differences for V01–V20. |
@@ -356,7 +355,7 @@ must pass; 0 console/page errors in every clip.
 | V09 | FX-09 Carousel | Clip shows drag → snap ≤900 ms; crop Δ≥5/255 between facets; front panel fully legible; `aria-current` mirrors selection | Continuous rotation, side facet legible as front, or pointer-only selection |
 | V10 | FX-10 Swarm | Clip shows Phases A–F ≤6 s with six agent signatures; proxy crop Δ≥4/255; second visit Δ=0; skip <400 ms; proxies `aria-hidden` | Over 6 s, no persistence, focus moved, or proxies replace DOM text |
 | V11 | Integrated journey | One clip from first visit through all ten effects in §2 order; at most one hero effect at a time, handoff overlap ≤200 ms, never two Glacier roles | Two effects stacked, order broken, or simultaneous Glacier roles |
-| V12 | Motion Lab | `/motion-lab` lists ten prototypes; selecting one shows others' timelines killed and canvases unmounted; replay/reset/controls/reduced preview/perf estimate present on each | Two prototypes run together, missing control, or lab replaces `/` |
+| V12 | Effect isolation | No demo route exists; every effect is reachable inside the real site, and only one graded effect is active at a time | A separate demo route, two protagonists competing, or an effect that only exists in isolation |
 | V13 | Mobile / touch | 390×844 clip: no pointer parallax, tap-hold FX-01, halved proxy budget, particles 0/≤12, touch targets ≥44 px, no HUD overlap | Hover-only content, pointer response on touch, or overlap |
 | V14 | Reduced parity | NORMAL vs REDUCED: element rects and final framing identical, `body.innerText` delta 0, reduced object frames byte-identical at rest; no swarm/warp/tunnel/flip animation | Different rects, any text delta, animation in reduced, or final composition differs |
 | V15 | OFF static | OFF boots every route with canvas absent, no ticker/bus writes, native navigation and all DOM text; reload preserves choice | Any effect runs, canvas mounted, or navigation gated |

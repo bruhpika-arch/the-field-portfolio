@@ -263,16 +263,14 @@ in OFF.
   F completion. The proxy layer, SKIP control and first-visit persistence are
   interface-owned; the scene draws no agents.
 
-## Motion Lab
+## Effect integration
 
-`src/components/motion/lab/registry.ts` exports `labRegistry` with one
-`LabPrototypeEntry` per `V3EffectId` and `LabPreviewProps {active, reduced}`.
-Each engine is self-contained under `lab/`, wrapped by `LabStage` in its own
-isolated R3F canvas with a private effect bus + gate (`useLabEngine`). Lab
-controls dispatch `field:v3-effect`; start/replay resets the local clock. `active`
-drives the invalidation ticker; `reduced` writes the synchronous end state and
-starts no timeline. Unmount kills timelines/listeners and disposes geometry and
-materials, so selecting another prototype leaves no stacked effect or canvas.
+There is no isolated lab route. Every engine under `src/components/motion/**`
+is mounted by the real site (`CanvasScene`, research stations or the shell) and
+gated by the shared `effectBus`. Start/replay is driven by real interaction;
+REDUCED/OFF write the synchronous end state and start no timeline. Unmount kills
+timelines/listeners and disposes geometry and materials, so navigation never
+leaves a stacked effect or canvas.
 
 ## Verification notes
 

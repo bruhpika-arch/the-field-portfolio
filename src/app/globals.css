@@ -1210,19 +1210,6 @@ canvas {
   padding-top: var(--space-4);
 }
 
-.field-index__lab-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--alloy);
-  text-decoration: none;
-  transition: color 160ms var(--field-ease);
-}
-
-.field-index__lab-link:hover {
-  color: var(--glacier);
-}
-
 /* --------------------------------------------------------------------------
    Shell — arrival calibration
    -------------------------------------------------------------------------- */

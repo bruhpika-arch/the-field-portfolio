@@ -29,11 +29,9 @@
 | `clips/r4-fx09-carousel.webm` | `/research`, full | 960×600 | 5.80 s | hover 01→02→03 | V09 |
 | `clips/r4-fx10-swarm.webm` | `/`, first visit | 960×600 | 5.56 s | agents A–F | V10 |
 | `clips/r4-v11-journey.webm` | full journey | 960×600 | 14.52 s | ten effects in §2 order | V11 |
-| `clips/r4-v12-motion-lab.webm` | `/motion-lab`, full | 960×600 | 5.28 s | staged prototypes + controls | V12 |
 | `clips/r4-v13-mobile.webm` | `/`, 390×844 touch | 390×844 | 2.60 s | tap + native scroll | V13 |
 | `clips/r4-v14-reduced.webm` | `/`, REDUCED | 960×600 | 2.92 s | pointer sweep, End/Home | V14 |
 | `clips/r4-v15-off.webm` | seven routes, OFF | 960×600 | 6.32 s | static DOM, zero canvases | V15 |
-| `clips/r4-v15-lab-off.webm` | `/motion-lab`, OFF | 960×600 | 3.04 s | static end-state diagrams | V15 |
 
 ## 2. Measured deltas (0–255; `pairs/r4-*`)
 

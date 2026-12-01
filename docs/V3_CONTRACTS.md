@@ -63,24 +63,9 @@ Cross-domain events: `window.dispatchEvent(new CustomEvent("field:v3-effect", { 
 | 09 | Cylinder Carousel | 3D + Research | `src/components/motion/StationCarousel.tsx`; three stations snap front-facing |
 | 10 | Swarm Construction | Interface | `src/components/shell/SwarmConstruction.tsx`; first visit only, skippable, persistent |
 
-## Motion Lab
+## Effect integration
 
-New production-adjacent route `/motion-lab`, owned by Interface. Ten independent prototypes, one active at a time, each with: name, live preview, controls, replay, reset, performance estimate, reduced-motion preview. Prototypes may import components from `src/components/motion/**` and research components, but must not alter production routes. Add a discreet dev-only link from the shell (not part of primary nav).
-
-## Motion Lab registry contract
-
-The 3D agent owns `src/components/motion/lab/registry.ts`:
-
-```ts
-export interface LabPreviewProps { active: boolean; reduced: boolean }
-export interface LabPrototypeEntry {
-  id: V3EffectId; name: string; purpose: string; perf: string;
-  Component: ComponentType<LabPreviewProps>;
-}
-export const labRegistry: Record<V3EffectId, LabPrototypeEntry>;
-```
-
-Each prototype component must dispose timelines/listeners/geometry on unmount and respect `reduced` by showing the static end state. The Interface agent imports this registry (via `next/dynamic` where useful) for `/motion-lab`; it must not create a competing effect implementation.
+There is no separate demo route. Each effect is mounted inside the real journey and gated by the shared `effectBus`; at most one graded hero effect runs at a time. Effects must dispose timelines/listeners/geometry on unmount and respect REDUCED/OFF by rendering their synchronous final state. No competing implementation may exist outside `src/components/motion/**` and `src/components/scene/**`.
 
 ## Non-negotiable
 

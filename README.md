@@ -124,7 +124,6 @@ See [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for shared interfaces and path owne
 | `/research/battery-thermal` | Battery thermal modelling inspector |
 | `/profile` | Operator record, print-ready web CV and downloadable PDF CV |
 | `/contact` | Open channel / signal (verified contact links) |
-| `/motion-lab` | V3 effect inspector: ten isolated prototypes, one active at a time (not a homepage replacement) |
 
 All routes work when loaded directly.
 

@@ -115,10 +115,9 @@ The DOM-free `ScrollProbe` is mounted once in the root layout (inside
   `clip-path` polygon animated 420 ms by anime.js. Text is real DOM from first
   paint; reduced/OFF apply the final clip synchronously. No reflow and no
   tracking change.
-- **Motion Lab** — `/motion-lab` is a tool route linked discreetly from the
-  INDEX overlay foot (`FX INDEX / MOTION LAB`), never from primary navigation.
-  The ten-effect catalogue is interface-owned; prototype engines come from the
-  manager-owned registry in `@/components/motion/lab/registry`.
+- **Effect integration** — there is no demo/lab route. The ten effects are
+  embedded in the real journey (`/`, `/research`, `/research/[slug]`) and are
+  gated by the shared `effectBus` so only one graded effect runs at a time.
 - **Kinetic type** — `KineticText` (from `@/components/ui`) splits a plain string
   into word or letter units and animates translateY 0.28em→0, clip and opacity
   with anime.js (55 ms / 18 ms stagger, 420 ms / 260 ms `outCubic`). A hidden
