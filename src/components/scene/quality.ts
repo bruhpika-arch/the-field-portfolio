@@ -5,6 +5,13 @@ import type * as THREE from "three";
 export type SceneQuality = "full" | "software";
 
 /**
+ * Software renderers (SwiftShader in CI) pay per fragment. A sub-1 DPR keeps
+ * the one FE-01 pass and the effects measurable while restoring the frame
+ * budget; hardware tiers keep `sceneConfig.dpr` untouched.
+ */
+export const SOFTWARE_DPR = 0.85;
+
+/**
  * Identifies software WebGL implementations (SwiftShader, llvmpipe, softpipe,
  * Mesa's offscreen renderer, WARP). Hardware GPUs keep the full tier.
  * `WEBGL_debug_renderer_info` is the primary signal; the generic RENDERER

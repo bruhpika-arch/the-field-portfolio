@@ -23,6 +23,8 @@ export interface KineticTextProps {
   /** Scroll-tied scale endpoints; capped at 1.03. */
   scaleFrom?: number;
   scaleTo?: number;
+  /** Stable hook for the FX-10 proxy layer; no layout or styling effect. */
+  dataSwarm?: string;
 }
 
 const clamp = (value: number, min: number, max: number) =>
@@ -46,6 +48,7 @@ export function KineticText({
   trackTo,
   scaleFrom,
   scaleTo,
+  dataSwarm,
 }: KineticTextProps) {
   const { state, motionBus } = useField();
   const rootRef = useRef<HTMLSpanElement>(null);
@@ -157,7 +160,7 @@ export function KineticText({
   // already a normal, readable sentence, so they stay a single text node set.
   const splitForScreenReaders = mode === "letter";
   return (
-    <Tag id={id} className={className}>
+    <Tag id={id} className={className} data-swarm={dataSwarm}>
       {splitForScreenReaders ? <span className="field-sr-only">{text}</span> : null}
       <span
         className="kinetic"

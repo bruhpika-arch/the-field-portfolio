@@ -5,6 +5,8 @@ import { gsap } from "gsap";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { useField } from "@/components/field-provider";
+import { animated } from "@/components/motion/animation-guard";
+import { useIrisReveal } from "@/components/motion/IrisReveal";
 import { useArrival } from "./arrival";
 import {
   createArcBandGeometry,
@@ -95,9 +97,10 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
   const { state, motionBus, setHovered, setSelected, setActiveStation, setInspectorOpen } =
     useField();
   const { valuesRef } = useArrival();
+  const iris = useIrisReveal();
   const invalidate = useThree((s) => s.invalidate);
   const active = state.hovered === "aperture" || state.selected === "aperture";
-  const full = state.motion === "full";
+  const full = animated(state);
 
   const gimbal = useMemo(() => GIMBAL.map(createArcBandGeometry), []);
   const inner = useMemo(() => INNER.map(createArcBandGeometry), []);
@@ -254,10 +257,15 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
     }
     if (coreRef.current) coreRef.current.scale.setScalar(0.92 + 0.08 * v.core);
 
-    // Iris blades rotate 8° -> 0° once on arrival, then hold.
+    // Iris blades rotate 8° -> 0° once on arrival, then hold. FX-08 adds a
+    // bounded 6° sweep on each phase settle; GSAP owns only the scalar.
+    const settleSweep = v.done > 0.5 ? (1 - iris.current.value) * 6 * DEG : 0;
     for (let i = 0; i < irisRefs.current.length; i += 1) {
       const blade = irisRefs.current[i];
-      if (blade) blade.rotation.z = (i / 6) * Math.PI * 2 + Math.PI / 2 + (1 - v.iris) * 8 * DEG;
+      if (blade) {
+        blade.rotation.z =
+          (i / 6) * Math.PI * 2 + Math.PI / 2 + (1 - v.iris) * 8 * DEG + settleSweep;
+      }
     }
 
     // Two discrete probe taps; the Glacier tip dims so the travelling beat

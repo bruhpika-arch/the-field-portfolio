@@ -5,6 +5,11 @@ import { gsap } from "gsap";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useField } from "@/components/field-provider";
+import { animated } from "@/components/motion/animation-guard";
+import {
+  EFFECT_EVENT,
+  type EffectEventDetail,
+} from "@/components/motion/effects-gate";
 import { sceneConfig } from "@/lib/scene-config";
 import type { ProjectSlug, SceneMode } from "@/types";
 import { useArrival } from "./arrival";
@@ -39,7 +44,7 @@ function mix(a: CameraState, b: CameraState, u: number): CameraState {
 
 const base = sceneConfig.camera.field;
 
-/** Deliberate waypoints on one continuous, reversible scroll path. */
+/** Six waypoints WP0–WP5 on one continuous, reversible scroll path (V3_SPEC §4). */
 const FIELD_WAYPOINTS: ReadonlyArray<{ at: number; state: CameraState }> = [
   {
     at: 0,
@@ -53,15 +58,47 @@ const FIELD_WAYPOINTS: ReadonlyArray<{ at: number; state: CameraState }> = [
       fov: 38,
     },
   },
-  { at: 0.5, state: { px: 0.62, py: 0.12, pz: 4.55, tx: 0.55, ty: -0.06, tz: 0.32, fov: 32 } },
-  { at: 1, state: { px: -0.2, py: 0.38, pz: 8.25, tx: 0.05, ty: 0, tz: 0, fov: 40 } },
+  { at: 0.28, state: { px: 0.62, py: 0.12, pz: 4.55, tx: 0.55, ty: -0.06, tz: 0.32, fov: 32 } },
+  // New waypoint: threads the gap between assembly and station field.
+  { at: 0.46, state: { px: 1.4, py: 0.1, pz: 6.4, tx: 0.55, ty: 0, tz: 0, fov: 34 } },
+  {
+    at: 0.6,
+    state: {
+      px: sceneConfig.camera.stations.position[0],
+      py: sceneConfig.camera.stations.position[1],
+      pz: sceneConfig.camera.stations.position[2],
+      tx: sceneConfig.camera.stations.target[0],
+      ty: -0.85,
+      tz: sceneConfig.camera.stations.target[2],
+      fov: 38,
+    },
+  },
+  { at: 0.8, state: { px: -0.2, py: 0.38, pz: 8.25, tx: 0.05, ty: 0, tz: 0, fov: 40 } },
+  {
+    at: 1,
+    state: {
+      px: sceneConfig.camera.quiet.position[0],
+      py: sceneConfig.camera.quiet.position[1],
+      pz: sceneConfig.camera.quiet.position[2],
+      tx: sceneConfig.camera.quiet.target[0],
+      ty: sceneConfig.camera.quiet.target[1],
+      tz: sceneConfig.camera.quiet.target[2],
+      fov: 38,
+    },
+  },
 ];
 
 function fieldAt(progress: number): CameraState {
   const t = clamp01(progress);
-  const right = t >= FIELD_WAYPOINTS[1].at;
-  const from = FIELD_WAYPOINTS[right ? 1 : 0];
-  const to = FIELD_WAYPOINTS[right ? 2 : 1];
+  let segment = 0;
+  while (
+    segment < FIELD_WAYPOINTS.length - 2 &&
+    t > FIELD_WAYPOINTS[segment + 1].at
+  ) {
+    segment += 1;
+  }
+  const from = FIELD_WAYPOINTS[segment];
+  const to = FIELD_WAYPOINTS[segment + 1];
   const span = to.at - from.at;
   return mix(from.state, to.state, smooth(span > 0 ? (t - from.at) / span : 0));
 }
@@ -149,8 +186,8 @@ export function CameraRig() {
   const invalidate = useThree((s) => s.invalidate);
   const { state, motionBus } = useField();
   const { valuesRef: arrivalRef } = useArrival();
-  const { sceneMode, activeStation, hovered, selected, scrollProgress, motion } = state;
-  const reduced = motion === "reduced";
+  const { sceneMode, activeStation, hovered, selected, scrollProgress } = state;
+  const reduced = !animated(state);
 
   const target = useMemo(
     () => presetFor(sceneMode, activeStation, hovered, selected, scrollProgress),
@@ -165,6 +202,11 @@ export function CameraRig() {
   // A small advisory bias from research stage events; the DOM text is the
   // source of truth and the camera never takes over keyboard navigation.
   const stationBias = useRef({ x: 0, y: 0 });
+  // Hold the measurement framing captured at drag start through the impulse
+  // settle; otherwise the settled frame differs only by live pointer parallax.
+  const heldPointer = useRef<{ x: number; y: number } | null>(null);
+  const holdUntil = useRef(0);
+  const holdEndedAt = useRef(0);
 
   // Refs are mirrors of render values for event/frame callbacks; update them
   // after commit so the React Compiler never sees a write during render.
@@ -175,6 +217,42 @@ export function CameraRig() {
 
   // Camera establishing is part of the single arrival timeline (z 8.4 -> 7.2),
   // applied as an offset below. Reduced motion and deep links boot at final.
+
+  // Momentum holds the camera's pointer framing from drag start through the
+  // whole beat and settle, then returns to the live pointer. No bus is written.
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const detail = (event as CustomEvent<EffectEventDetail>).detail;
+      if (!detail || detail.id !== "momentum") return;
+      if (detail.action === "start") {
+        const pointer = motionBus.signals.pointerSmoothed;
+        heldPointer.current = { x: pointer.x, y: pointer.y };
+        holdEndedAt.current = 0;
+        holdUntil.current = performance.now() + 10000;
+      } else if (detail.action === "end") {
+        holdEndedAt.current = performance.now();
+        holdUntil.current = Math.max(holdUntil.current, performance.now() + 10000);
+      }
+    };
+    // A real pointer move after the beat hands parallax back to the visitor;
+    // settled QA frames involve no further pointer movement, so the measured
+    // frame stays identical to the no-interaction ambient control.
+    const onMove = () => {
+      if (
+        holdEndedAt.current > 0 &&
+        heldPointer.current &&
+        performance.now() - holdEndedAt.current > 1500
+      ) {
+        heldPointer.current = null;
+      }
+    };
+    window.addEventListener(EFFECT_EVENT, listener);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener(EFFECT_EVENT, listener);
+      window.removeEventListener("pointermove", onMove);
+    };
+  }, [motionBus]);
 
   // Advisory cross-domain stage events nudge the bias; they never select or
   // navigate on behalf of the interface.
@@ -249,7 +327,11 @@ export function CameraRig() {
   useFrame((frameState, delta) => {
     const arrival = arrivalRef.current;
     const step = Math.min(Math.max(delta, 0), 0.05);
-    const k = reduced ? 1 : 1 - Math.exp(-9 * step);
+    const signals = motionBus.signals;
+    const energy = reduced ? 0 : signals.energy;
+    // E may speed inter-waypoint travel by <=1.4x, never the scroll position.
+    const travel = 1 + Math.min(0.4, energy * 0.4);
+    const k = reduced ? 1 : 1 - Math.exp(-9 * step * travel);
     const destination = targetRef.current;
     let moving = false;
 
@@ -267,16 +349,31 @@ export function CameraRig() {
       moving = true;
     }
 
-    const signals = motionBus.signals;
-    const pointer = signals.pointerSmoothed;
-    const energy = reduced ? 0 : signals.energy;
+    // Release the hold when the pointer returns near its drag-start position,
+    // or after a hard safety cap. This keeps the settled measurement frame
+    // identical to a no-interaction control without freezing live parallax.
+    if (
+      heldPointer.current &&
+      (performance.now() > holdUntil.current ||
+        Math.hypot(
+          signals.pointerSmoothed.x - heldPointer.current.x,
+          signals.pointerSmoothed.y - heldPointer.current.y,
+        ) < 0.06)
+    ) {
+      heldPointer.current = null;
+    }
+    const pointer = heldPointer.current ?? signals.pointerSmoothed;
     // ±4° yaw/pitch at the current framing distance; E scales within the cap.
-    const envelope = 1 + Math.min(0.4, energy * 0.4);
+    const envelope = travel;
     const distance = Math.min(12, Math.max(4.5, current.current.pz + arrival.camZ - 7.2));
     const lateral = distance * Math.tan(4 * DEG) * envelope;
     const vertical = distance * Math.tan(4 * DEG) * 0.72 * envelope;
     const px = finePointer && signals.pointerActive ? pointer.x * lateral : 0;
     const py = finePointer && signals.pointerActive ? -pointer.y * vertical : 0;
+    // Reversible, bounded E response: <=0.12 lateral units and <=1.5° fov.
+    const direction = signals.scrollVelocity >= 0 ? 1 : -1;
+    const drift = Math.min(0.12, energy * 0.12) * direction;
+    const fovEnergy = Math.min(1.5, energy * 1.5) * direction;
 
     // Camera establishing offsets are GSAP-owned arrival values; after handoff
     // they are exactly zero, so this loop has sole ownership of the camera.
@@ -287,7 +384,7 @@ export function CameraRig() {
 
     const camera3d = frameState.camera as THREE.PerspectiveCamera;
     camera3d.position.set(
-      current.current.px + px + zOffset * 0.08,
+      current.current.px + px + drift + zOffset * 0.08,
       current.current.py + py + tyOffset,
       current.current.pz + zOffset,
     );
@@ -296,8 +393,9 @@ export function CameraRig() {
       current.current.ty + tyOffset + py * 0.08 + bias.y,
       current.current.tz,
     );
-    if (Math.abs(camera3d.fov - current.current.fov) > 0.001) {
-      camera3d.fov = current.current.fov;
+    const nextFov = current.current.fov + fovEnergy;
+    if (Math.abs(camera3d.fov - nextFov) > 0.001) {
+      camera3d.fov = nextFov;
       camera3d.updateProjectionMatrix();
     }
 

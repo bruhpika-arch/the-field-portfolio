@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useField } from "@/components/field-provider";
+import { animated } from "@/components/motion/animation-guard";
 import { sceneConfig } from "@/lib/scene-config";
 import type { SceneQuality } from "./quality";
 
@@ -16,15 +17,18 @@ import type { SceneQuality } from "./quality";
 export function AmbientTicker({ quality }: { quality: SceneQuality }) {
   const invalidate = useThree((s) => s.invalidate);
   const gl = useThree((s) => s.gl);
-  const { motionBus, state } = useField();
-  const full = state.motion === "full";
+  const { motionBus, effectBus, state } = useField();
+  const full = animated(state);
   const active = useRef(false);
 
-  // Only this callback writes the bus. Reading `delta` from the render loop
-  // guarantees one advance per rendered frame, even if GSAP or a pointer
+  // Only this callback advances the buses. Reading `delta` from the render
+  // loop guarantees one advance per rendered frame, even if GSAP or a pointer
   // event coalesces an extra invalidate into the same frame.
   useFrame((_, delta) => {
-    if (active.current) motionBus.advance(delta);
+    if (active.current) {
+      motionBus.advance(delta);
+      effectBus.advance(delta);
+    }
   });
 
   const stop = useCallback(() => {
@@ -41,7 +45,7 @@ export function AmbientTicker({ quality }: { quality: SceneQuality }) {
     // so the ticker never queues more frames than SwiftShader can draw.
     const fps =
       quality === "software"
-        ? 30
+        ? 28
         : state.media === "desktop"
           ? sceneConfig.ambientTicker.desktopFps
           : sceneConfig.ambientTicker.compactFps;

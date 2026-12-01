@@ -14,23 +14,30 @@ const OPTIONS: ReadonlyArray<{
     detail: "Follow the device setting",
   },
   {
-    value: "full",
-    label: "FULL",
-    detail: "Full motion override",
+    value: "normal",
+    label: "NORMAL",
+    detail: "Full motion, following the device setting",
   },
   {
     value: "reduced",
     label: "REDUCED",
-    detail: "Still, reduced motion override",
+    detail: "Still motion override",
+  },
+  {
+    value: "off",
+    label: "OFF",
+    detail: "Static site override: no canvas or effects",
   },
 ];
 
-/** Three-option motion setting. The provider owns persistence and the single
- *  document[data-motion] write; this control only reports the visitor's choice. */
+/** Four legible motion settings. AUTO and NORMAL follow the OS live; REDUCED
+ *  and OFF are explicit overrides. The provider owns persistence and the only
+ *  `document[data-motion]` write — this control reports the visitor's choice. */
 export function MotionToggle() {
   const { state, setMotionPreference } = useField();
   const preference = state.motionPreference;
-  const deviceMotion = state.motion === "reduced" ? "REDUCED" : "FULL";
+  const deviceMotion = state.motion === "reduced" ? "reduced" : "full";
+  const followsOS = preference === "auto" || preference === "normal";
 
   return (
     <div className="field-motion" role="group" aria-label="Motion setting">
@@ -40,10 +47,10 @@ export function MotionToggle() {
       <div className="field-motion__options">
         {OPTIONS.map((option) => {
           const selected = preference === option.value;
-          const description =
-            option.value === "auto"
-              ? `${option.detail} — device is set to ${deviceMotion.toLowerCase()} motion`
-              : option.detail;
+          const follows = option.value === "auto" || option.value === "normal";
+          const description = follows
+            ? `${option.detail} — device is set to ${deviceMotion} motion`
+            : `${option.detail} — manual override`;
           return (
             <button
               key={option.value}
@@ -59,8 +66,8 @@ export function MotionToggle() {
         })}
       </div>
       <span className="field-motion__status field-mono" aria-hidden="true">
-        {preference === "auto"
-          ? `AUTO · OS ${deviceMotion}`
+        {followsOS
+          ? `${preference.toUpperCase()} · OS ${deviceMotion.toUpperCase()}`
           : `${preference.toUpperCase()} · OVERRIDE`}
       </span>
     </div>

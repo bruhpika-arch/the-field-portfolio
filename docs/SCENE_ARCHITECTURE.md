@@ -183,3 +183,170 @@ no renderer string is stored or sent anywhere.
 - Because the DOM arrival control owns `calibrationDone`, the visible length
   of the scene arrival follows that control; the scene timeline is ≤4 s and
   jumps to its final state on any skip.
+
+---
+
+# V3 additions (FX-01 … FX-10)
+
+Owner: 3D / Motion Environment. The V2 sections above remain authoritative for
+the frozen composition; everything below is additive and preserves that identity.
+
+## Effect architecture
+
+```
+CanvasScene
+  └─ EffectsGateProvider ── createEffectsGate(useField().effectBus)
+       ├─ SwarmBridge (FX-10 final state only)
+       └─ <Canvas frameloop="demand">
+            └─ AmbientTicker  → motionBus.advance(dt) + effectBus.advance(dt)
+                 (single writer of both buses, once per rendered frame)
+            └─ CameraRig (FX-02, six waypoints WP0–WP5)
+            └─ LivingField (FE-01 uLiquid/uWarp/uTunnel, FE-02/03)
+            └─ ApertureAssembly (FX-01 lens target, FX-08 blade sweep)
+                 └─ Momentum (FX-03, wrapper group only)
+            └─ ContourField (FX-04 reuses the existing <=24 sample buffer)
+            └─ StationApparatus (FX-06 SpecimenFlip wraps ThermalField)
+            └─ TunnelTransition (FX-07, 12 partial arcs / 8 compact)
+            └─ StationCarousel (FX-09, hidden until carousel is the hero)
+```
+
+`src/components/motion/effects-gate.ts` is a thin staging helper only: it listens
+for advisory `field:v3-effect` CustomEvents (`{id, action, value?}`), calls
+`effectBus.activate/trigger`, deactivates the previous hero before activating
+the next, allows a visual handoff overlap of at most 200 ms and exposes
+`snapshot()` for QA. It animates no property: GSAP owns scene/camera/uniform
+scalars, anime.js owns interface micro-interactions, and the two never write
+the same property. `src/components/motion/gate-context.tsx` provides one gate
+per canvas.
+
+`src/components/motion/animation-guard.ts` exports `animated(state)` =
+`state.motion === "full" && !state.motionOff`. Every scene effect uses it.
+`SceneMount` skips the WebGL probe entirely when `state.motionOff` and renders
+the static, `aria-hidden` `SceneFallback`; no canvas, ticker or bus write exists
+in OFF.
+
+## Effect notes
+
+- **FX-01** — `useLiquidLens` smooths `effectBus.signals.liquid` into FE-01's
+  `uLiquid` (vec3: xy uv + strength). Touch tap-hold is mirrored from
+  `field:v3-effect` events; the lens changes Void→Graphite alpha by ≤0.06 with
+  no glow, hue or layout change. The mirrored DOM label stays interface-owned.
+- **FX-02** — `FIELD_WAYPOINTS` now has six reversible scroll anchors
+  (0 / 0.28 / 0.46 / 0.60 / 0.80 / 1). Energy from `motionBus` may scale travel
+  by ≤1.4×, fov by ≤±1.5° and lateral drift by ≤0.12 units; it never touches
+  scroll position, layout or hit targets. Deep links keep their direct preset.
+- **FX-03** — `Momentum` wraps the Aperture in its own group. Drag impulse is
+  clamped to ≤60°/s, decays with `k = 1 − exp(−3.2·dt)`, is limited to ≤35°
+  travel, then returns to rest in ≤900 ms via one GSAP tween. Above 45°/s it
+  dispatches the FX-04 disintegration trigger. DOM dock buttons are mirrored.
+- **FX-04** — `ContourField` displaces the same `createVolumeSamples` buffer
+  along deterministic out+back arcs (900 ms each) and dims contour alpha to
+  0.12 at peak. A GSAP scalar is the only new owner; there is no new cloud.
+- **FX-05** — `uWarp` is driven by a bounded 340 ms GSAP envelope, triggered by
+  phase anchors 1/2/3 and station exit (read from `motionBus`) or an advisory
+  `genie` event. DOM text is never warped.
+- **FX-06** — `SpecimenFlip` provides a flip scalar via context; `ThermalField`
+  applies 0→180° about the long axis (900 ms) then ≤0.06 plate increments
+  (500 ms), reversible. Only documented material layers exist in canvas.
+- **FX-07** — `TunnelTransition` uses 12 partial 292° arcs (8 on compact/software),
+  one Glacier ring, an entry/exit iris and a fixed 900 ms duration. It only
+  reacts to a `tunnel` trigger, which is reserved for >1 facet jumps.
+- **FX-08** — `useIrisReveal` applies a 420 ms `power2.out` six-blade settle on
+  phase change; `ApertureAssembly` adds a bounded 6° blade sweep.
+  `irisClipPolygon(index, progress)` is exported for the interface DOM half;
+  full text is in the DOM from first paint.
+- **FX-09** — `StationCarousel` is mounted in station mode but visible only
+  while `carousel` is the active hero. Drag, passive wheel and Arrow keys rotate
+  a three-facet cylinder (radius ≈5); release snaps in ≤900 ms. Front facet has
+  alpha 1, sides ≤0.4, back hidden. DOM keeps `aria-current`.
+- **FX-10** — `SwarmBridge` mirrors progress into the bus and commits arrival at
+  F completion. The proxy layer, SKIP control and first-visit persistence are
+  interface-owned; the scene draws no agents.
+
+## Motion Lab
+
+`src/components/motion/lab/registry.ts` exports `labRegistry` with one
+`LabPrototypeEntry` per `V3EffectId` and `LabPreviewProps {active, reduced}`.
+Each engine is self-contained under `lab/`, wrapped by `LabStage` in its own
+isolated R3F canvas with a private effect bus + gate (`useLabEngine`). Lab
+controls dispatch `field:v3-effect`; start/replay resets the local clock. `active`
+drives the invalidation ticker; `reduced` writes the synchronous end state and
+starts no timeline. Unmount kills timelines/listeners and disposes geometry and
+materials, so selecting another prototype leaves no stacked effect or canvas.
+
+## Verification notes
+
+`npx tsc --noEmit` and `npx eslint src/components/motion/ src/components/scene/`
+are green. Playwright/SwiftShader proof is recorded in `/tmp/opencode/v3-proof`
+(home liquid/disintegration/momentum/scroll clips, lab staging and OFF boot).
+SwiftShader numbers are judged against the software tier only; hardware 60 fps
+is **NOT MEASURED HERE**.
+
+## QA remediation (C1, C2, M1, M2, M3)
+
+- **C1** — `StationCarousel` renders its hit plane only on the research stage
+  in FULL motion, and its handlers additionally require a visible parent. A
+  hero drag on `/` therefore emits only `momentum start/end` (and an
+  above-threshold `disintegration start`), never a ghost `carousel start`.
+  `effects-gate` now dispatches an advisory `end` for the previous hero, arms
+  an 1800 ms watchdog and ends everything on `pagehide`/hidden visibility.
+  `Momentum` ignores its own advisory events and zeroes the impulse when the
+  GSAP return starts, so no late second rotation remains.
+- **C2** — `DisintegrationBurst` is a production FX-04 engine driven by
+  `effectBus.signals.disintegration` and `field:v3-effect`, using
+  `createVolumeSamples` at the existing 24/12/0 tier budget and deterministic
+  precomputed ribbon arcs into the probe-tip ellipsoid (0.6 s out, 1.2 s peak
+  dwell, 0.7 s back). The Knowledge Engine strata dim to 0.12 on the same
+  beat. `boostScene` raises the inspector canvas only for the beat and removes
+  the inline override afterwards.
+- **M1** — FE-01's `uLiquid`, `uWarp` and `uTunnel` are written on both render
+  tiers; the software tier keeps a tier-scaled Void→Graphite alpha (<=0.06)
+  and a bounded tick layer revealed inside the lens. FX-05 also displaces the
+  existing measurement layers vertically inside one bounded GSAP envelope.
+- **M2** — on an inspector route the documented 8 mm slab is enlarged and
+  centred into the x330..750 crop with an Alloy outline; the research overview
+  keeps its V2 layout, caveats stay in DOM and the boost is beat-scoped.
+- **M3** — the tunnel travel path always draws 12 partial 292° arcs on every
+  tier (compact trims only scale after the beat), Alloy <=0.34 and one Glacier
+  ring, with a larger receding radius so travel is measurable.
+
+## QA r3 remediation
+
+- **FX-04** — `DisintegrationBurst` now derives the inspector centre from the
+  pathname when `activeStation` is null on a direct boot, scales the same
+  ≤24/12/0 sample buffer into the mandated crop, runs a 1.75 s out/dwell/back
+  beat with a paired `disintegration end` from `Momentum`, and boosts the
+  inspector canvas only for the beat. No new particle system or hue.
+- **FX-03** — `CameraRig` holds the pointer framing captured at drag start
+  through the settle and returns it on the first real pointer move after the
+  beat, so the settled frame matches a no-interaction ambient control.
+- **FX-06** — the documented slab is further enlarged on inspector routes with
+  a Frost key-lit outline; research overview layout and all caveats unchanged.
+- **FX-07** — tunnel arcs are machined partial bands (4.2 radius / 0.36 width),
+  anchored into the crop in front of the current camera target, driven by the
+  advisory event as well as the bus, with a beat-scoped canvas boost. Still
+  12 partial 292° arcs, Alloy ≤0.34 and one Glacier ring; no glow.
+- **FX-05** — `uWarp` triggers from both `motionBus.phase` changes and raw
+  scroll crossings of 0.22/0.42/0.68, with FE-01 following the camera so the
+  bounded 340 ms envelope stays measurable at every waypoint.
+- **V19** — software tier uses DPR 0.85, a simplified FE-01 fragment shader,
+  no third depth layer, a smaller camera-following plane and a 28 fps ticker.
+  Hardware DPR/ticker/shader are untouched.
+
+## Final QA remediation (r3 / 016a727)
+
+- **V04 research peak** — `DisintegrationBurst.tsx`: the inspector/research
+  branch alone widens the precomputed ribbons (`half = 0.07`), scales the same
+  ≤24/12/0 sample buffer to 2.0, raises Frost point size to 0.34–0.48 and
+  point alpha to 0.9–1.0, and caps Alloy ribbon alpha at 0.35. The hero branch
+  keeps its previously verified magnitudes and ambient-relative rest.
+- **V05** — `LivingField.tsx` debounces boundary beats to one per 420 ms and
+  shortens the envelope to 0.1 s + 0.18 s (280 ms, inside 260–420 ms), with a
+  larger bounded canvas-only displacement; `shaders.ts` keeps the Void→Graphite
+  warp alpha at ≤0.06 while increasing the domain warp to 0.5. DOM text and
+  layout are untouched. The p≈0.71 boundary is visible in-scene but mostly
+  outside the mandated crop because the hero canvas has scrolled away.
+- **V07** — `TunnelTransition.tsx`: machined partial bands are 6.0 radius /
+  0.62 width at Alloy 0.35 (one Glacier ring), anchored at x=2.8 on the
+  overview and scaled to 0.5 at a station camera; >1-facet gating and the
+  900 ms paired lifecycle are unchanged.

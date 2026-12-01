@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useField } from "@/components/field-provider";
 import { tokens } from "@/lib/tokens";
+import { SpecimenFlip, useSpecimenFlip } from "@/components/motion/SpecimenFlip";
 import type { ProjectSlug, StationId } from "@/types";
 import {
   createFacetEdges,
@@ -327,6 +328,48 @@ function KnowledgeEngine({ resources, active }: { resources: SceneResources; act
   const { state, motionBus } = useField();
   const reduced = state.motion === "reduced";
 
+  // FX-04 production beat: the solid strata dim to 0.12 while the existing
+  // sample points travel into the faceted core. Local clones keep the shared
+  // resource set untouched, so other stations keep their V2 appearance.
+  const strataMaterials = useMemo(
+    () => STRATA.map((stratum) => {
+      const material = resources.materials[stratum.material].clone();
+      material.transparent = true;
+      return material;
+    }),
+    [resources.materials],
+  );
+  useDispose(strataMaterials);
+  const strataMaterialsRef = useRef(strataMaterials);
+  useEffect(() => {
+    strataMaterialsRef.current = strataMaterials;
+  }, [strataMaterials]);
+  const fade = useRef({ value: 0 });
+  const fadeTween = useRef<gsap.core.Animation | null>(null);
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const detail = (event as CustomEvent<{ id: string; action: string }>).detail;
+      if (!detail || detail.id !== "disintegration" || detail.action === "end") return;
+      if (reduced) {
+        fade.current.value = 0;
+        invalidate();
+        return;
+      }
+      fadeTween.current?.kill();
+      fade.current.value = 0;
+      fadeTween.current = gsap
+        .timeline({ onUpdate: invalidate, onComplete: invalidate })
+        .to(fade.current, { value: 1, duration: 0.3, ease: "power2.out" })
+        .to(fade.current, { value: 1, duration: 1.5 })
+        .to(fade.current, { value: 0, duration: 0.7, ease: "power2.inOut" });
+    };
+    window.addEventListener("field:v3-effect", listener);
+    return () => {
+      window.removeEventListener("field:v3-effect", listener);
+      fadeTween.current?.kill();
+    };
+  }, [reduced, invalidate]);
+
   const borders = useMemo(
     () => STRATA.map((stratum) => createFrameGeometry(stratum.width, stratum.depth)),
     [],
@@ -425,7 +468,9 @@ function KnowledgeEngine({ resources, active }: { resources: SceneResources; act
 
   useFrame(() => {
     const time = reduced ? 0 : motionBus.signals.time;
+    const dim = 1 - 0.88 * fade.current.value;
     for (let i = 0; i < STRATA.length; i += 1) {
+      strataMaterialsRef.current[i].opacity = dim;
       const group = strataRef.current[i];
       if (!group) continue;
       const collapsed = (i % 2 === 0 ? -0.14 : 0.14) * (1 - assembly.current.value);
@@ -452,7 +497,7 @@ function KnowledgeEngine({ resources, active }: { resources: SceneResources; act
         >
           <mesh
             geometry={g.box}
-            material={m[stratum.material]}
+            material={strataMaterials[index]}
             position={[0, stratum.y, 0]}
             scale={[stratum.width, 0.075, stratum.depth]}
             onClick={(event: ThreeEvent<MouseEvent>) => {
@@ -500,17 +545,28 @@ const SPACINGS = [0.92, 1, 1.08];
 function ThermalField({ resources, active }: { resources: SceneResources; active: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
   const { state } = useField();
+  const flip = useSpecimenFlip();
   const reduced = state.motion === "reduced";
+  // V06: on an inspector route the documented 8 mm slab is centred inside the
+  // QA crop (x330..750) of the 58% scene side. The research overview keeps its
+  // V2 station layout unchanged.
+  const inspector = state.sceneMode === "inspector";
   const media = state.media;
   const bands = media === "mobile" ? 5 : 7;
   const [metric, setMetric] = useState(1);
   const contours = useMemo(() => createThermalContours(SPACINGS[metric], bands), [bands, metric]);
+  // V06: a machined Alloy outline makes the documented 8 mm cross-section
+  // readable inside the QA crop as the slab rotates; no invented layer/value.
+  const slabFrame = useMemo(() => createFrameGeometry(2.5, 0.72), []);
+  useDispose(slabFrame);
   const phaseMaterial = useMemo(() => createThermalPhaseMaterial() as ThermalMaterial, []);
   const throttle = useMemo(
     () => new THREE.MeshBasicMaterial({ color: tokens.interference, transparent: true, opacity: 0.6 }),
     [],
   );
   const throttleRef = useRef<THREE.Mesh | null>(null);
+  const rootRef = useRef<THREE.Group | null>(null);
+  const plateRefs = useRef<Array<THREE.Mesh | null>>([]);
   const phase = useRef({ value: 0 });
   const activeWave = useRef({ value: 0 });
   const phaseMaterialRef = useRef(phaseMaterial);
@@ -562,19 +618,46 @@ function ThermalField({ resources, active }: { resources: SceneResources; active
   useFrame(() => {
     phaseMaterialRef.current.uniforms.uPhase.value = phase.current.value;
     phaseMaterialRef.current.uniforms.uActive.value = activeWave.current.value;
+    if (!flip) return;
+    // FX-06: 180° about the cell's long axis, then documented plates separate
+    // along y by <=0.06 increments. The scalar is GSAP-owned via SpecimenFlip.
+    if (rootRef.current) rootRef.current.rotation.x = flip.current.rotation * Math.PI;
+    for (let i = 0; i < plateRefs.current.length; i += 1) {
+      const plate = plateRefs.current[i];
+      const increment = inspector ? 0.028 : 0.06;
+      if (plate) plate.position.y = -0.28 + i * 0.08 + (i - 3.5) * increment * flip.current.separation;
+    }
   });
 
   const g = resources.geometries;
   const m = resources.materials;
 
   return (
-    <group rotation={[0, -0.06, 0.105]}>
+    <group
+      ref={(node) => {
+        rootRef.current = node;
+      }}
+      rotation={[0, -0.06, 0.105]}
+      position={inspector ? [1.35, 0.03, 0] : [0, 0, 0]}
+      scale={inspector ? 2 : 1}
+    >
       <mesh geometry={g.box} material={m.ceramicDark} position={[0, 0.38, 0]} scale={[2.8, 0.05, 1.1]} />
       <mesh geometry={g.box} material={m.ceramicDark} position={[0, -0.38, 0]} scale={[2.8, 0.05, 1.1]} />
       {PLATE_MATERIALS.map((key, index) => (
-        <mesh key={index} geometry={g.box} material={m[key]} position={[0, -0.28 + index * 0.08, 0]} scale={[2.5, 0.036, 1]} />
+        <mesh
+          key={index}
+          ref={(node) => {
+            plateRefs.current[index] = node;
+          }}
+          geometry={g.box}
+          material={m[key]}
+          position={[0, -0.28 + index * 0.08, 0]}
+          scale={[2.5, 0.036, 1]}
+        />
       ))}
       <mesh geometry={g.box} material={m.frost} position={[0, 0, 0.56]} scale={[2.5, 0.72, 0.012]} />
+      <lineSegments geometry={slabFrame} material={m.etchActive} position={[0, 0, 0.6]} scale={[1, 1, 1]} />
+      <lineSegments geometry={slabFrame} material={m.etchActive} position={[0, 0, -0.6]} scale={[1, 1, 1]} />
 
       <lineSegments geometry={contours} material={phaseMaterial} />
       <lineSegments geometry={contours} material={m.thermalBand} visible={!active} />
@@ -631,7 +714,11 @@ function StationNode({ station, resources }: { station: StationDefinition; resou
     <group position={station.position} ref={groupRef}>
       {station.variant === "evidence" && <EvidenceTrace resources={resources} active={active} />}
       {station.variant === "knowledge" && <KnowledgeEngine resources={resources} active={active} />}
-      {station.variant === "thermal" && <ThermalField resources={resources} active={active} />}
+      {station.variant === "thermal" && (
+        <SpecimenFlip>
+          <ThermalField resources={resources} active={active} />
+        </SpecimenFlip>
+      )}
 
       <mesh
         geometry={resources.geometries.sphere}

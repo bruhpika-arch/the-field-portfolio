@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { useField } from "@/components/field-provider";
 import { hasWebGL } from "@/lib/webgl-detect";
 import SceneFallback from "./SceneFallback";
 import { SceneErrorBoundary } from "./SceneErrorBoundary";
@@ -21,13 +22,18 @@ export interface SceneMountProps {
  * The canvas is decorative; all critical information exists as DOM text.
  */
 export default function SceneMount({ className }: SceneMountProps) {
+  const { state } = useField();
   const [supported, setSupported] = useState<boolean | null>(null);
 
   useEffect(() => {
+    // OFF is a static site: never probe WebGL, never mount the canvas, never
+    // start a ticker or write either bus. The fallback is aria-hidden and all
+    // critical copy already lives in DOM.
+    if (state.motionOff) return;
     // Deferred so the static fallback paints first and React can batch the swap.
     const frame = requestAnimationFrame(() => setSupported(hasWebGL()));
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [state.motionOff]);
 
   return (
     <div
@@ -36,7 +42,7 @@ export default function SceneMount({ className }: SceneMountProps) {
       data-scene-mount="true"
     >
       <SceneErrorBoundary>
-        {supported ? <CanvasScene /> : <SceneFallback />}
+        {!state.motionOff && supported ? <CanvasScene /> : <SceneFallback />}
       </SceneErrorBoundary>
     </div>
   );

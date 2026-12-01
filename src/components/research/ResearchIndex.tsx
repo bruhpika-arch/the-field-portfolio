@@ -1,12 +1,24 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 import Link from "next/link";
 import { SceneMount } from "@/components/scene";
 import { KineticText } from "@/components/ui";
+import { SceneGate } from "@/components/shell";
 import { useField } from "@/components/field-provider";
 import { projects } from "@/data/projects";
-import type { ProjectSlug } from "@/types";
+import {
+  CLIP_MS,
+  dispatchTravelEffects,
+  useEffectTimeline,
+  useAnimatedMotion,
+} from "./effectEvents";
 import { StationPreview, type PreviewVariant } from "./StationPreview";
 import styles from "./research.module.css";
 
@@ -15,22 +27,125 @@ const railTicks = ["0.00", "0.25", "0.50", "0.75", "1.00"];
 
 /**
  * One measurement stage with three spatially separated apparatuses, not a card
- * grid. Hover or focus changes the active station; the text list below is the
+ * grid. Hover/focus/arrow keys select a station; the text list below is the
  * complete keyboard/screen-reader equivalent and mirrors the same selection.
+ *
+ * FX-09: when the 3D cylinder rotates, `effectBus.signals.carouselIndex` is
+ * mirrored into aria-current and station highlighting at ≤10 Hz. The mirror
+ * writes DOM attributes through refs only; it never sets React state per frame.
  */
 export function ResearchIndex() {
-  const { setHovered, setActiveStation, setInspectorOpen } = useField();
-  const [active, setActive] = useState<ProjectSlug>(projects[0].slug);
+  const { setHovered, setActiveStation, setInspectorOpen, effectBus } = useField();
+  const animated = useAnimatedMotion();
+  const stationRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  const linkRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  const railRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const mirrored = useRef(0);
+  const timeline = useEffectTimeline();
 
-  const activate = (slug: ProjectSlug) => {
-    setActive(slug);
-    setHovered(slug);
-    setActiveStation(slug);
+  const applyMirror = useCallback((index: number) => {
+    mirrored.current = index;
+    stationRefs.current.forEach((station, position) => {
+      if (!station) return;
+      const active = position === index;
+      station.classList.toggle(styles.stationActive, active);
+      station.dataset.mirrored = active ? "true" : "false";
+      if (active) station.setAttribute("aria-current", "true");
+      else station.removeAttribute("aria-current");
+    });
+    linkRefs.current.forEach((link, position) => {
+      if (!link) return;
+      const active = position === index;
+      link.classList.toggle(styles.linkActive, active);
+      if (active) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    });
+    railRefs.current.forEach((mark, position) => {
+      mark?.setAttribute("data-active", position === index ? "true" : "false");
+    });
+    if (statusRef.current) {
+      statusRef.current.textContent = `Station ${projects[index].index} / ${projects[index].station} selected`;
+    }
+  }, []);
+
+  /** FX-02 ambient + genie boundary, then clip/tunnel after a clean handoff. */
+  const dispatchTravel = useCallback(
+    (from: number, to: number) => {
+      dispatchTravelEffects(
+        timeline,
+        Math.abs(to - from),
+        animated,
+        () => effectBus.signals.active === "flythrough",
+      );
+    },
+    [animated, effectBus, timeline],
+  );
+
+  const selectStation = useCallback(
+    (index: number, source: "pointer" | "keyboard") => {
+      const target = Math.max(0, Math.min(projects.length - 1, index));
+      const previous = mirrored.current;
+      applyMirror(target);
+      effectBus.setCarouselIndex(target);
+      if (target !== previous) {
+        dispatchTravel(previous, target);
+        setActiveStation(projects[target].slug);
+      }
+      setHovered(source === "pointer" ? projects[target].slug : null);
+    },
+    [applyMirror, dispatchTravel, effectBus, setActiveStation, setHovered],
+  );
+
+  // Initial DOM state is written from the bus (0 on a deep link or first load)
+  // before the first paint-sensitive effect; FX-08 entry settle follows.
+  useEffect(() => {
+    applyMirror(effectBus.signals.carouselIndex);
+    timeline.start("clip");
+    if (!animated) {
+      timeline.end("clip");
+      return;
+    }
+    timeline.after(CLIP_MS, () => timeline.end("clip"));
+  }, [animated, applyMirror, effectBus, timeline]);
+
+  useEffect(() => {
+    if (!animated) {
+      applyMirror(effectBus.signals.carouselIndex);
+      return;
+    }
+    let frame = 0;
+    let lastWrite = 0;
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      if (now - lastWrite < 100) return;
+      lastWrite = now;
+      const index = effectBus.signals.carouselIndex;
+      if (index !== mirrored.current) applyMirror(index);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [animated, applyMirror, effectBus]);
+
+  const onFieldKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const step = event.key === "ArrowRight" ? 1 : -1;
+    const target = (mirrored.current + step + projects.length) % projects.length;
+    selectStation(target, "keyboard");
+    stationRefs.current[target]?.focus();
+  };
+
+  const openStation = (index: number) => {
+    selectStation(index, "pointer");
+    setInspectorOpen(true);
   };
 
   return (
     <section className={styles.index} aria-label="Research station index">
-      <SceneMount className={styles.indexScene} />
+      <SceneGate>
+        <SceneMount className={styles.indexScene} />
+      </SceneGate>
       <div className={styles.indexBody}>
         <header className={styles.indexMasthead}>
           <span className={styles.vizKicker}>Research / instrument 03 / three stations</span>
@@ -45,33 +160,38 @@ export function ResearchIndex() {
         </header>
 
         <div className={styles.instrumentStage} role="group" aria-label="Three spatial research stations">
-          <div className={styles.railTop} aria-hidden="true">
-            <span>Station rail / 01—03</span>
-            <span>Illustrative previews</span>
+          <div className={styles.railTop}>
+            <span aria-hidden="true">Station rail / 01—03</span>
+            <span aria-hidden="true">Illustrative previews</span>
+            <span className={styles.stationMirrorStatus} ref={statusRef} role="status" aria-live="polite">
+              Station 01 / EVIDENCE TRACE selected
+            </span>
           </div>
 
-          <div className={styles.stationField}>
+          <div
+            className={styles.stationField}
+            role="group"
+            aria-label="Station facets. Use the left and right arrow keys to select a station."
+            onKeyDown={onFieldKeyDown}
+          >
             {projects.map((project, index) => {
-              const isActive = active === project.slug;
               return (
                 <Link
                   key={project.slug}
                   href={`/research/${project.slug}`}
-                  className={`${styles.station} ${isActive ? styles.stationActive : ""}`}
+                  ref={(element) => {
+                    stationRefs.current[index] = element;
+                  }}
+                  className={styles.station}
                   data-variant={variants[index]}
                   style={{ "--station-index": index } as CSSProperties}
-                  aria-current={isActive ? "true" : undefined}
+                  aria-current={index === 0 ? "true" : undefined}
                   aria-label={`Station ${project.index}, ${project.station}. ${project.title}. ${project.subtitle} Open inspector.`}
-                  onMouseEnter={() => activate(project.slug)}
+                  onMouseEnter={() => selectStation(index, "pointer")}
                   onMouseLeave={() => setHovered(null)}
-                  onFocus={() => activate(project.slug)}
+                  onFocus={() => selectStation(index, "pointer")}
                   onBlur={() => setHovered(null)}
-                  onClick={() => {
-                    setActive(project.slug);
-                    setActiveStation(project.slug);
-                    setInspectorOpen(true);
-                    setHovered(null);
-                  }}
+                  onClick={() => openStation(index)}
                 >
                   <span className={styles.stationPreview}>
                     <StationPreview variant={variants[index]} />
@@ -104,7 +224,13 @@ export function ResearchIndex() {
           <div className={styles.stageRail} aria-hidden="true">
             {railTicks.map((tick, index) => (
               <span className={styles.railTick} key={tick}>
-                <span className={styles.railMark} data-active={index === projects.findIndex((p) => p.slug === active)} />
+                <span
+                  className={styles.railMark}
+                  ref={(element) => {
+                    railRefs.current[index] = element;
+                  }}
+                  data-active={index === 0 ? "true" : "false"}
+                />
                 <span className={styles.railValue}>{tick}</span>
               </span>
             ))}
@@ -117,22 +243,21 @@ export function ResearchIndex() {
             <p>A complete text view of the three stations, usable without the spatial stage.</p>
           </div>
           <ol className={styles.researchList}>
-            {projects.map((project) => (
+            {projects.map((project, index) => (
               <li key={project.slug} className={styles.researchListItem}>
                 <span className={styles.listMeta}>
                   {project.index} / {project.station}
                 </span>
                 <h3>
                   <Link
-                    className={`${styles.link} ${active === project.slug ? styles.linkActive : ""}`}
-                    href={`/research/${project.slug}`}
-                    aria-current={active === project.slug ? "true" : undefined}
-                    onFocus={() => activate(project.slug)}
-                    onClick={() => {
-                      setActive(project.slug);
-                      setActiveStation(project.slug);
-                      setInspectorOpen(true);
+                    className={styles.link}
+                    ref={(element) => {
+                      linkRefs.current[index] = element;
                     }}
+                    href={`/research/${project.slug}`}
+                    aria-current={index === 0 ? "true" : undefined}
+                    onFocus={() => selectStation(index, "pointer")}
+                    onClick={() => openStation(index)}
                   >
                     <KineticText as="span" text={project.title} />
                   </Link>

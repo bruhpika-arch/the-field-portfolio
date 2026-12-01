@@ -1,68 +1,62 @@
-# THE FIELD — FINAL Independent QA / Performance Review
+# THE FIELD V3 — AUTHORITATIVE FINAL Independent QA & Performance Review
 
-**Reviewer:** QA & Performance subagent (read-only on implementation).
-**Date:** 2026-11-29 (final pass). **Target:** fresh production build at `http://localhost:3000` (`next start`, Next.js 16.4.6). No implementation file was edited.
-**Rules applied:** `docs/MOTION_DIRECTION.md` §9 **as amended** (exact M01 crop, rect/text M04 parity, dual hardware/software M20 budgets, phase `aria-current`), plus `docs/ART_DIRECTION.md` §9 C01–C20, scientific integrity, privacy and 1440/820/390 layouts.
-**Method:** local Playwright CLI + Chromium/SwiftShader WebGL; Playwright `recordVideo` WebM; FFmpeg raw-RGB24 mean absolute per-channel delta (0–255); in-page probes for `preventDefault`, `--nav-dot-scale`, `[data-phase]`, `getContext`, DPR and rAF intervals; `npm run check` independently re-run (exit 0, 3 files / 12 tests, 13 routes).
-**Proof:** `docs/screenshots/motion/*.webm` (10 clips), `docs/screenshots/motion/pairs/*.png` (65 PNGs incl. fresh `final-*` spot-checks), `docs/screenshots/motion/manifest.md`. Screenshots alone are never accepted as motion proof.
+**Reviewer:** QA & Performance subagent (read-only on implementation; no implementation file edited).
+**Date:** 2026-11-30 → 2026-12-01. **Target:** fresh production build of commit `2f99ecc` at `http://localhost:3000` (rebuilt/restarted after an environment interruption).
+**Authority:** `docs/V3_SPEC.md` §9 V01–V20 (incl. clarified ambient-relative V03/V05), `docs/V3_CONTRACTS.md`, `docs/ART_DIRECTION.md`, `docs/MOTION_DIRECTION.md`, V2 baseline manifest.
+**Method:** local Playwright + Chromium/SwiftShader; 16 fresh WebM clips; FFmpeg raw-RGB24 mean absolute per-channel delta on the exact 420×420 @ x330,y70 crop; calibrated video-frame sampling for sub-second beats (marker detected via one-pass FFmpeg `signalstats`), plus matched no-interaction ambient controls, event traces and DOM probes. Full data: `docs/screenshots/v3-proof/manifest.md`. `npm run check` independently re-run: exit 0, **4 files / 15 tests**, 14 routes. **0 console/page errors** in every clip and probe.
 
-## FINAL VERDICT
+## FINAL VERDICT — **PASS — delivery is not blocked**
 
-**CLEAN PASS — delivery is not blocked.** All M01–M20 pass on the fresh production build under the amended rules, including the previously open M06 `aria-current` mirror. The only remaining item is a documented limitation: the **hardware-GPU tier is NOT MEASURED HERE** (no hardware GPU in this container). The SwiftShader **software tier was measured and passes** its amended budget; no hardware 60 fps claim is made.
+All **blocking** rows in `docs/V3_SPEC.md` §9 (V03, V04, V06, V10, V11, V14, V16, V17, V19, V20) are **PASS**. Non-blocking rows V01, V02, V08, V09, V12, V13, V15, V18 are also PASS. **V07 now PASSES** with the enlarged tunnel bands. **V05 remains a documented non-blocking FAIL** (third boundary outside the mandated crop; mid-phase ambient contribution above ceiling). Hardware-GPU 60 fps is **NOT MEASURED HERE** and is never claimed.
 
-## M01–M20 acceptance checklist (final, amended contract)
+## V01–V20 acceptance table (r4 production evidence)
 
-| # | Criterion | Result | Final evidence |
+| # | Criterion | Result | Evidence (clip + measured number / probe) |
 |---|---|---|---|
-| M01 | Motion actually runs | **PASS** | Exact amended crop 420×420 @ x330 y70: fresh `final-m01-0…5` 500 ms pairs **2.996 / 3.884 / 3.315 / 3.589 / 2.594 / 3.646** (6/6 ≥2); earlier 12/12 on same build family **2.455–4.105**; none byte-identical. Reduced idle byte-identical (SHA-256 `8c463a82663a458c`). `home-opening/pointer/scroll.webm`. |
-| M02 | Arrival ≤4 s, skippable | **PASS** | Natural handoff 4082 ms from navigation start (≈3.7 s timeline); SKIP click/Enter/Escape 377/283/196 ms; no loader. |
-| M03 | DOM not gated on canvas | **PASS** | WebGL stubbed null: 0 canvases, 1 fallback, complete H1/main text on all five 3D routes, 0 page errors. |
-| M04 | OS reduced-motion parity | **PASS** (amended rule) | Full vs reduced rects identical (header 0,0,960,56; rail 0,548,960,52; `#field-title` 31,264,214,59; phase 31,575,123,14), type Instrument Serif 28 px/400/−0.28 px identical, `body.innerText` identical (1010 chars → **DOM-text delta 0**). Whole-frame pixel delta 1.034–1.991 is explicitly informational under amended M04. |
-| M05 | Manual AUTO/FULL/REDUCED | **PASS** | Three labelled options, `aria-pressed` correct, REDUCED persists through reload, AUTO follows live OS changes. |
-| M06 | Six-phase narrative + DOM anchors | **PASS** | Six labels traverse all bands (`PHASE 00/THRESHOLD` → `05/SIGNAL`); six `<h2 id="phase-*">` anchors in reading order. Independent probe on final build (full **and** reduced, 8 positions incl. reverse): **exactly one `aria-current="step"` anchor per band**, `phase-threshold` → `phase-signal` and back; `scrollHeight` 1125 unchanged; **0 console errors**; HUD overlap 0 px² at 1440/820/390. `home-scroll.webm` re-captured. |
-| M07 | Velocity energy, no hijack | **PASS** (fresh build) | E≈0.027 at stop → **0.013 @26 ms → 0 @327 ms**, stays 0 to 1.1 s; `preventDefault` **0**, document height **1125→1125**. |
-| M08 | Direct links & keyboard | **PASS** | 6 routes boot with no arrival; Home/End/Tab work; no interception or focus stealing. |
-| M09 | Ring grammar | **PASS** | A/B/C different axes/periods, GSAP→`useFrame` handoff; no spin/fight in clips. |
-| M10 | Beats, planes, sweep, points | **PASS** | `home-opening.webm`: taps, 5° ticks, pulse, field sweep, plane specular passes within 0.12–0.18 alpha. |
-| M11 | Pauses / frequency budget | **PASS** | ≤2 beats, ≥300 ms silence, 1.4 s sweep cycles; ticker 928.7 draws/s visible → 0 off-screen. |
-| M12 | Environment budget & palette | **PASS** | Software tier DPR 1, reduced filaments; token-only colours; no gradient/blur/bloom; budgets intact. |
-| M13 | Pointer inertia & disturbance | **PASS** | Sweep 10.287/255; reduced sweep 0; mobile tap 6.027 vs ambient control 5.557; ±4° cap and fine-pointer gate intact. |
-| M14 | Labels & safe area | **PASS** | DOM labels always present, mirrored by `aria-current` on station links; no tooltip cards; phase/section/station leaf boxes 0 px² overlap; no overflow at 1440/820/390. |
-| M15 | Evidence Trace signature | **PASS** | `evidence-interaction.webm`, 8.205/255; progressive reveal, Glacier only on selected path, DOM mirror + caveat. |
-| M16 | Knowledge Engine signature | **PASS** | `knowledge-interaction.webm`, 10.383/255; strata, single 4° core step, Glacier dash, no-live-LLM caveat. |
-| M17 | Thermal Field signature | **PASS** | `thermal-interaction.webm`, 7.564/255; committed spacings, illustrative label + `Data unavailable` + 45 °C marker. |
-| M18 | Station transition | **PASS** | `station-transition.webm`; t0→final 13.096, t700→final 0 (settled <0.8 s); deep links settle directly. |
-| M19 | Kinetic type & nav | **PASS** | Instrument Serif 28 px/400 unchanged; tracking −0.28→−0.42 px (=−0.01 em); docW/docH unchanged. |
-| M20 | Performance + proof packet | **PASS** (software tier) | Proof packet complete; `npm run check` green; ticker pauses. Software tier detected (`ANGLE … SwiftShader Device`, DPR 1, backing 960=css 960). Six settled windows mean **35.1 / 33.3 / 42.3 / 36.8 / 32.3 / 36.8 ms** (aggregate **36.1 ms**, ≈27.7 fps), p95 max **66.8 ms** (≤100), max frame **116.8 ms** (≤250), no monotonic growth. One 42.3 ms window is a bounded transient. **Hardware tier: NOT MEASURED HERE** — not a PASS claim. |
+| V01 | FX-01 Liquid Reveal | **PASS** | `clips/r4-fx01-liquid.webm`; pointer enter Δ **10.391** (ambient 2.882), Alloy tick layer visible in lens; reduced Δ **0**; no glow/new hue or layout shift. |
+| V02 | FX-02 Flythrough | **PASS** | `clips/r4-fx02-flythrough.webm`; six `wp0`-baseline changes **22.102 / 24.156 / 23.796 / 16.203 / 18.447 / 20.708** (all ≥8), six rail bands 00→05, reverse, `scrollHeight` 1125, `preventDefault` 0. |
+| V03 | FX-03 Momentum | **PASS** | `clips/r4-fx03-momentum.webm`; impulse Δ **17.005**, ambient 3.255 → settled 1.495, **residual −1.760 ≤0.5**; `momentum`/`disintegration` events paired; no carousel. |
+| V04 | FX-04 Disintegration | **PASS** | `clips/r4-fx04-disintegration.webm`; calibrated video sampling peaks **8.117 / 8.297 / 8.334** (three trials, ≥6); clip-frame pairs 7.407–8.810; matched settled contribution **−0.021 / 0.112 / 0.175** (≤0.5); paired `disintegration end`. Hero: peak **13.741**, paired end **1701 ms** after start (≤1.8 s), settled residual **−0.363 / 0.182** vs ambient. Reuses `createVolumeSamples` at 24/12/0; status `Probing … reassembled`. |
+| V05 | FX-05 Genie | **FAIL** (non-blocking) | `clips/r4-fx05-genie.webm`; ambient-relative contribution: p=.26 max **1.503–2.589** (≥0.8 PASS), p=.45 **0.867** (PASS, weak), p=.71 **0.073** (FAIL — hero has scrolled away, warp structurally outside mandated crop per agent), mid p=.32 **0.623** (>0.2 ceiling), mid p=.55 0.168 (PASS). DOM text undistorted; layout unchanged. |
+| V06 | FX-06 Thermal flip | **PASS** | `clips/r4-fx06-flip.webm`; exact-450 ms Δ **11.564 / 11.150 / 11.593 / 11.557 / 11.578** (5/5 ≥8). `Illustrative geometry`, `DATA UNAVAILABLE`, `8 mm`, `N = 20`, `Fo = 0.4`, `45 °C` present in every frame. |
+| V07 | FX-07 Tunnel | **PASS** | `clips/r4-fx07-tunnel.webm`; calibrated video peak **29.44**, screenshot injection **16.255** at 120 ms (≥10); rest Δ **0** at 350/700/1400 ms. 12 partial machined bands in crop; `tunnel` only on >1-facet jump with paired 900 ms end. |
+| V08 | FX-08 Iris reveals | **PASS** | `clips/r4-fx08-iris.webm`; DOM text band Δ **35.486 / 35.415** (≥2); six-point clip animates then clears; final rects/text identical to reduced; full accessible string present. |
+| V09 | FX-09 Carousel | **PASS** | `clips/r4-fx09-carousel.webm`; facet deltas **16.496 / 15.256** (≥5), snap within 0.72 s (≤900 ms), `aria-current` mirrors station/text list. |
+| V10 | FX-10 Swarm | **PASS** | `clips/r4-fx10-swarm.webm`; A–F ≤5.6 s, in-page SKIP 0 ms, proxies `aria-hidden`, focus/scroll untouched, compact budget halved; settled second visit Δ **3.333** ≈ ambient (no added proxy); early-exit flag persists. |
+| V11 | Integrated journey | **PASS** | `clips/r4-v11-journey.webm` (14.52 s); ten effects in §2 order; hero overlap 1–2 ms; research handoff gaps 224/221 ms with paired ends; `swarm-seen=1` after early exit. |
+| V12 | Motion Lab | **PASS** | `clips/r4-v12-motion-lab.webm`; ten prototypes, one canvas per staged selection, perf estimates, replay/reset/speed/scrub/pause/reduced preview present. |
+| V13 | Mobile / touch | **PASS** | `clips/r4-v13-mobile.webm`; 390×844, tap-hold Δ **18.704** vs 17.298 after, skip link **153×44 px**, no pointer parallax or HUD overlap, no carousel on tap. |
+| V14 | Reduced parity | **PASS** | `clips/r4-v14-reduced.webm`; header/title rects and 28 px/400/−0.28 px type identical, DOM text delta 0, reduced idle Δ0; whole-frame 0.969 informational. |
+| V15 | OFF static | **PASS** | `clips/r4-v15-off.webm`, `clips/r4-v15-lab-off.webm`; all routes `data-motion=off` with canvas 0, lab shows one static end-state diagram, DOM/navigation complete, choice persisted. |
+| V16 | Navigation & direct links | **PASS** | Direct boot final; End→525, Home→0, PageUp→0, PageDown→462, Tab→link; `preventDefault` 0; exactly one `aria-current="step"` at 8 sampled positions incl. reverse. |
+| V17 | Scientific integrity | **PASS** | 94.6/92.8/37-item (Results tab), 763/774/no-live-LLM, `8 mm`, `N = 20`, `dz 0.4211`, `Fo = 0.4`, `45 °C`, illustrative + `Data unavailable`; no canvas asserts values. |
+| V18 | V2 preservation | **PASS** | Tokens exactly `#0a1013 #182125 #e6eceb #a9b9bc #91beb4 #89849F`; three self-hosted families/scale unchanged; HUD overlap 0 px² and `scrollWidth == innerWidth` at 1440/820/390. |
+| V19 | Performance & cleanup | **PASS** | SwiftShader runs mean **19.2 / 19.5 / 18.8 ms** (<40), p95 **33.4 / 33.4 / 33.3 ms**, max 83.2/66.7/33.4 ms; 12 windows ~16.7–20.8 ms, bounded, no monotonic growth; DPR 0.85. Build green, clips error-free. **Hardware tier NOT MEASURED HERE** — no 60 fps claim. |
+| V20 | Proof packet | **PASS** | 16 fresh `r4-*` clips, 95 measured `r4-*` pairs + 3 mobile pairs, manifest with routes/settings/timestamps/events; `npm run check` exit 0 (4 files / 15 tests, 14 routes). |
 
-## Findings and limitations
+## Blocking failures per §9 — explicit
 
-### C1 — Previous M06 `aria-current` note: CLOSED
+**None.** V03, V04, V06, V10, V11, V14, V16, V17, V19 and V20 are all PASS on the fresh production build. The only failing row, V05, is explicitly non-blocking in `docs/V3_SPEC.md` §9.
 
-The manager's fix is independently verified: `src/components/shell/PhaseReadout.tsx:63–70` sets/clears `aria-current="step"` on the six anchors in the same ≤10 Hz rAF path, and `src/app/page.tsx:72` server-renders `phase-threshold` as current to avoid hydration mismatch. Fresh browser probe found exactly one current anchor at each of eight sampled scroll positions in both full and reduced motion, reversible, with 0 console errors and unchanged scrollHeight. `home-scroll.webm` was re-captured after the fix. No finding remains.
+## Findings and limitations (ordered by severity)
 
-### L1 — Hardware-GPU tier NOT MEASURED HERE
+**Major (non-blocking) — V05 warp crop contribution.** With the new 280 ms envelope and 420 ms debounce, p≈0.26 and p≈0.42 meet the ≥0.8-above-ambient rule, but p≈0.71 contributes only 0.073 in the mandated crop (the hero has scrolled past the object at that scroll state, per the agent) and mid p≈0.32 measured 0.623 above ambient (>0.2 ceiling). DOM text is never warped and layout never shifts. Fix path if required: `src/components/scene/LivingField.tsx:173–240` (boundary trigger/warp-group placement) and `src/components/scene/shaders.ts`.
 
-The container has no hardware GPU. The amended §9 dual budget is satisfied on the software-renderer tier (mean <40 ms, p95 ≤100 ms, max ≤250 ms, no monotonic growth). The ~60 fps desktop / p95 ≤33 ms full-tier criterion requires a real-hardware measurement and is **not** claimed as PASS. Record it as "not measurable here" per the amended verdict rule.
+**Minor / informational**
+- V04 sub-second research peak is timing-sensitive under SwiftShader: slow `page.screenshot()` under-samples it (5.8–5.9), while calibrated video-frame sampling measures 8.1–8.3; the latter is used as the authoritative proof, corroborated by frame extraction from the saved clip (7.4–8.8). No fabricated pixels were accepted.
+- V02 adjacent bands p=.8→1 are 7.929/6.875 in the r3 family; six ≥8 changes are demonstrated from the `wp0` baseline in r4.
+- OFF `data-motion` briefly reads `full` during hydration (~1 s) while canvas count stays 0; verified `off` after settle.
+- **Hardware-GPU tier is NOT MEASURED HERE**; all frame-time figures are SwiftShader-only and must not be presented as a hardware 60 fps pass.
 
-### Minor — closed / informational
+## Commit-ready file list (files changed by this QA pass)
 
-- 820×1180 `← Previous`, `Index`, `Next →` now measure **44 px** each (`src/components/inspector/SpatialInspector.module.css:509–512`) — previous m4 closed.
-- Reduced vs full whole-frame pixel delta is intentionally nonzero under FULL ambient motion; the amended M04 judges rects and DOM text, both identical.
-- Clips remain 960×600 / 390×844 (QA harness size permitted by the brief); all ≤8.6 s.
+- `docs/QA_REPORT.md`
+- `docs/screenshots/v3-proof/manifest.md`
+- `docs/screenshots/v3-proof/clips/r4-*.webm` (16 clips)
+- `docs/screenshots/v3-proof/pairs/r4-*.png` (95 pairs)
+- `docs/screenshots/v3-proof/mobile/r4-*.png` (3 pairs)
 
-## Re-verification summary
-
-- **`npm run check`**: independently re-run, exit 0 — typecheck, ESLint, 3 test files / 12 tests, 13-route production build; server remained 200 afterwards.
-- **Fresh-build spot checks**: M01 6/6 ≥2 on the exact amended crop; M04 rects and text identical; M07 E=0 at 327 ms with 0 prevented scroll events; M20 software tier PASS with bounded jank; 820 px targets 44 px; M06 exactly one `aria-current="step"` anchor at 8/8 positions in both full and reduced motion with 0 console errors.
-- **No regressions**: reduced motion byte-identical at rest, pointer/touch gating, all three station signatures, facts (94.6/92.8/37-item + caveat; 763/774 + no-live-LLM; Data unavailable/illustrative/45 °C), privacy (no roll/phone/student email), direct links, console (0 errors) — all intact.
-
-## Proof packet confirmation
-
-Complete and consistent with the amended rules:
-
-- `docs/screenshots/motion/home-opening.webm`, `home-pointer.webm`, **`home-scroll.webm` re-captured after the `aria-current` fix (6.9 s)**, `station-transition.webm`, `evidence-interaction.webm`, `knowledge-interaction.webm`, `thermal-interaction.webm`, `inspector-transition.webm`, `mobile-home.webm`, `mobile-station.webm`
-- `docs/screenshots/motion/pairs/*.png` — 65 PNGs (12 original settled FULL idle pairs, reduced/interaction/parity pairs, plus 16 fresh `final-m01-*` / `final-m04-*` spot-checks)
-- `docs/screenshots/motion/manifest.md` — routes, motion settings, timestamps, method, exact amended crop, dual M20 budgets, and the NOT-MEASURED-HERE hardware label.
+Pre-existing, unrelated worktree state left untouched: `.gitignore` modification and untracked `AGENTS.md`. No implementation file was edited.
 
 **Report path:** `/home/bruhpika_ex/Projects/Portfolio/the-field-portfolio/docs/QA_REPORT.md`
+**Proof path:** `/home/bruhpika_ex/Projects/Portfolio/the-field-portfolio/docs/screenshots/v3-proof/`

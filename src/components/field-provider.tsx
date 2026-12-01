@@ -20,12 +20,14 @@ import type {
 } from "@/types";
 import { useMediaMode, useReducedMotion } from "@/hooks/useEnvironment";
 import { createMotionBus, type MotionBus } from "@/lib/motion-bus";
+import { createEffectBus, type EffectBus } from "@/lib/effect-bus";
 
 const PREF_KEY = "field:motion-preference";
 
 interface FieldContextValue {
   state: FieldState;
   motionBus: MotionBus;
+  effectBus: EffectBus;
   setSection: (section: Section) => void;
   setActiveStation: (station: ProjectSlug | null) => void;
   setHovered: (station: StationId | null) => void;
@@ -42,7 +44,7 @@ const FieldContext = createContext<FieldContextValue | null>(null);
 
 type InternalState = Omit<
   FieldState,
-  "media" | "motion" | "motionPreference" | "sceneMode"
+  "media" | "motion" | "motionPreference" | "motionOff" | "sceneMode"
 >;
 
 const initialState: InternalState = {
@@ -58,6 +60,7 @@ const initialState: InternalState = {
 export function FieldProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<InternalState>(initialState);
   const [motionBus] = useState(createMotionBus);
+  const [effectBus] = useState(createEffectBus);
   const [motionPreference, setMotionPreference] =
     useState<MotionPreference>("auto");
   const [preferenceHydrated, setPreferenceHydrated] = useState(false);
@@ -65,13 +68,12 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const media = useMediaMode();
   const prefersReduced = useReducedMotion();
 
-  // AUTO follows the OS live; explicit choices override it and persist.
+  // AUTO and NORMAL follow the OS live; REDUCED/OFF are explicit overrides.
+  const motionOff = motionPreference === "off";
   const motion: MotionSetting =
-    motionPreference === "auto"
-      ? prefersReduced
-        ? "reduced"
-        : "full"
-      : motionPreference;
+    motionOff || motionPreference === "reduced" || prefersReduced
+      ? "reduced"
+      : "full";
 
   useEffect(() => {
     let active = true;
@@ -84,9 +86,12 @@ export function FieldProvider({ children }: { children: ReactNode }) {
           if (
             stored === "auto" ||
             stored === "full" ||
-            stored === "reduced"
+            stored === "normal" ||
+            stored === "reduced" ||
+            stored === "off"
           ) {
-            setMotionPreference(stored);
+            // V2 stored "full"; V3 calls that explicit state "normal".
+            setMotionPreference(stored === "full" ? "normal" : stored);
           }
         }
       } catch {
@@ -110,22 +115,35 @@ export function FieldProvider({ children }: { children: ReactNode }) {
 
   // One global data attribute keeps CSS and JS motion states aligned.
   useEffect(() => {
-    document.documentElement.dataset.motion = motion;
-  }, [motion]);
+    document.documentElement.dataset.motion = motionOff ? "off" : motion;
+  }, [motion, motionOff]);
 
-  // A single passive pointer writer feeds the shared bus. Touch never drives
+  // A single passive pointer writer feeds both buses. Touch never drives
   // parallax; touch interaction remains available through native controls.
   useEffect(() => {
+    let lastX = 0;
+    let lastY = 0;
+    let lastTime = performance.now();
+    let hasLast = false;
     const onMove = (event: PointerEvent) => {
-      if (event.pointerType === "touch") return;
-      motionBus.setPointer(
-        (event.clientX / window.innerWidth) * 2 - 1,
-        (event.clientY / window.innerHeight) * 2 - 1,
-      );
+      const x = (event.clientX / window.innerWidth) * 2 - 1;
+      const y = (event.clientY / window.innerHeight) * 2 - 1;
+      if (event.pointerType !== "touch") motionBus.setPointer(x, y);
+      const now = performance.now();
+      const dt = Math.max(8, now - lastTime) / 1000;
+      const vx = hasLast ? (x - lastX) / dt : 0;
+      const vy = hasLast ? (y - lastY) / dt : 0;
+      lastX = x;
+      lastY = y;
+      lastTime = now;
+      hasLast = true;
+      // Touch tap-hold is handled by the DOM component; pointer velocity here
+      // only feeds the liquid reveal when the visitor is actually moving.
+      effectBus.setLiquid(x, y, event.pointerType === "touch" ? 0 : vx, event.pointerType === "touch" ? 0 : vy);
     };
     window.addEventListener("pointermove", onMove, { passive: true });
     return () => window.removeEventListener("pointermove", onMove);
-  }, [motionBus]);
+  }, [motionBus, effectBus]);
 
   const update = useCallback((patch: Partial<InternalState>) => {
     setState((prev) => ({ ...prev, ...patch }));
@@ -171,7 +189,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
 
   // Backwards-compatible alias used by existing consumers and tests.
   const setMotion = useCallback(
-    (next: MotionSetting) => choosePreference(next),
+    (next: MotionSetting) => choosePreference(next === "full" ? "normal" : next),
     [choosePreference],
   );
 
@@ -189,9 +207,11 @@ export function FieldProvider({ children }: { children: ReactNode }) {
         media,
         motion,
         motionPreference,
+        motionOff,
         sceneMode,
       },
       motionBus,
+      effectBus,
       setSection,
       setActiveStation,
       setHovered,
@@ -208,7 +228,9 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     media,
     motion,
     motionPreference,
+    motionOff,
     motionBus,
+    effectBus,
     setSection,
     setActiveStation,
     setHovered,

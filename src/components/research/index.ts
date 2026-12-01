@@ -5,3 +5,5 @@ export { ThermalChart } from "./ThermalChart";
 export { DataUnavailable } from "./DataUnavailable";
 export { ResearchIndex } from "./ResearchIndex";
 export { StationPreview, type PreviewVariant } from "./StationPreview";
+export { LiquidAnnotations } from "./LiquidAnnotations";
+export type { LiquidAnnotationItem } from "./LiquidAnnotations";

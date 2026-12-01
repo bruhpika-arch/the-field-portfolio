@@ -109,7 +109,7 @@ export function ArrivalProvider({ children }: { children: ReactNode }) {
     () => typeof window !== "undefined" && window.location.pathname === "/",
   );
   const [shouldArrive] = useState(
-    () => homeLoad && state.motion === "full" && !state.calibrationDone,
+    () => homeLoad && state.motion === "full" && !state.motionOff && !state.calibrationDone,
   );
   const values = useRef<ArrivalValues>(
     shouldArrive ? { ...INITIAL } : { ...FINAL },

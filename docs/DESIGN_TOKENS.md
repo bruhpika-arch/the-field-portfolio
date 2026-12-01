@@ -91,15 +91,34 @@ The DOM-free `ScrollProbe` is mounted once in the root layout (inside
   `aria-current`, `aria-selected`, `data-active`. Idle labels are Alloy.
 - **Warning** — Interference via `Status tone="warning"`.
 - **Motion** — the manager-owned `FieldProvider` resolves
-  `motionPreference: auto | full | reduced` against the OS preference, persists
-  it under `localStorage["field:motion-preference"]`, and is the sole writer of
-  `document.documentElement.dataset.motion`. `MotionToggle` is a three-option
-  segmented control (`AUTO` / `FULL` / `REDUCED`) with `aria-pressed` on each
-  option; in AUTO its status names the device state (`AUTO · OS FULL` /
-  `AUTO · OS REDUCED`), and explicit choices are labelled `OVERRIDE`. CSS
-  collapses transitions/animations for `prefers-reduced-motion: reduce` and
-  `:root[data-motion="reduced"]`. anime.js animates interface only; GSAP is
-  scene/camera only.
+  `motionPreference: auto | normal | reduced | off` (legacy `full` is migrated
+  to `normal`) against the OS preference, persists it under
+  `localStorage["field:motion-preference"]`, and is the sole writer of
+  `document.documentElement.dataset.motion` (`off` when `motionOff`, otherwise
+  the effective `full`/`reduced`). `MotionToggle` is a four-option segmented
+  control (`AUTO` / `NORMAL` / `REDUCED` / `OFF`) with 44px targets and
+  `aria-pressed` on each option. AUTO and NORMAL name the OS-following device
+  state in their status/label; REDUCED and OFF are labelled `OVERRIDE`. OFF is a
+  static site: `SceneGate` does not mount the canvas and no effect runs, while
+  all routes and DOM text remain complete. CSS collapses
+  transitions/animations for `prefers-reduced-motion: reduce`,
+  `:root[data-motion="reduced"]` and `:root[data-motion="off"]` with the same
+  static rules. anime.js animates interface only; GSAP is scene/camera only.
+- **Arrival proxies** — `SwarmConstruction` renders six aria-hidden,
+  pointer-inert SVG agents (STRUCTURE / TYPE / GEOMETRY / DATA / RESEARCH /
+  SIGNAL) over the real DOM in Phases A–F (≤5.6 s), first visit only via
+  `field:v3:swarm-seen`, skippable from the rail slot by click/Enter/Escape.
+  No focus move, no scroll lock, no effect inside the HUD bands; mobile halves
+  the proxy budget and uses a 600 ms tap reveal. REDUCED/OFF write the settled
+  state synchronously without creating a timeline.
+- **Iris reveals** — `IrisReveal` wraps key headings in a six-blade CSS
+  `clip-path` polygon animated 420 ms by anime.js. Text is real DOM from first
+  paint; reduced/OFF apply the final clip synchronously. No reflow and no
+  tracking change.
+- **Motion Lab** — `/motion-lab` is a tool route linked discreetly from the
+  INDEX overlay foot (`FX INDEX / MOTION LAB`), never from primary navigation.
+  The ten-effect catalogue is interface-owned; prototype engines come from the
+  manager-owned registry in `@/components/motion/lab/registry`.
 - **Kinetic type** — `KineticText` (from `@/components/ui`) splits a plain string
   into word or letter units and animates translateY 0.28em→0, clip and opacity
   with anime.js (55 ms / 18 ms stagger, 420 ms / 260 ms `outCubic`). A hidden

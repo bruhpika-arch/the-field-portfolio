@@ -47,6 +47,14 @@ Manager personally inspects every route at desktop, tablet and mobile sizes agai
 - `npm run check` passes: typecheck, lint, 9/9 tests and a 13-route production build.
 - Documented non-blocking deviations: continuous damped scroll (stable, C19 passes) instead of quantised zones with lockout; 5 mobile scale ticks; long reading aside below the scene band. Tablet touch targets were extended to ≤900px as a final accessibility polish.
 
+## V3 motion experience layer (2026-11-29)
+
+- Created and checked out feature branch `feat/v3-motion-experience` from the QA-passed V2 `main` baseline. User's uncommitted `.gitignore` change and generated `AGENTS.md` preserved.
+- Inspected the supplied `califa/swarm-site` reference (Vite/React, scroll-driven cursor agents drawing DOM/SVG); only the *idea* is borrowed. THE FIELD version is original choreography over real accessible DOM.
+- Creative Direction authored `docs/V3_SPEC.md` (FX-01…FX-10, swarm phases A–F, six-waypoint flythrough, interaction contracts, NORMAL/REDUCED/OFF, Motion Lab, QA V01–V20). Manager approved it after reconciling the effect bus into manager-owned `src/lib/effect-bus.ts`.
+- Shared contracts in `docs/V3_CONTRACTS.md`; manager implemented the foundation (four motion preferences with OFF/motionOff, legacy `full`→`normal` migration, `effectBus` with liquid/momentum/disintegration/genie/tunnel/clip/flip/carousel/swarm signals, pointer velocity feed).
+- Implementation agents launch with disjoint ownership: 3D/Motion (`src/components/motion/**`, `src/components/scene/**`), Interface (`/motion-lab`, shell, UI, globals, home), Research (station integrations/data). QA follows with recorded proof.
+
 ## Motion correction (owner's follow-up brief, 2026-11-28)
 
 ### Phase M1 — Diagnosis (complete)

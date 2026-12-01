@@ -701,7 +701,8 @@
 
 .stationField {
   position: relative;
-  /* Reserve the lower band so labels never meet the fixed lower rail. */
+  /* Reserve the lower band so labels never meet the fixed lower rail. The
+     mirrored status lives in railTop, so it never adds height here. */
   height: calc(100% - 3.75rem);
   min-height: 0;
 }
@@ -905,6 +906,17 @@
 .station[data-variant="thermal"] .stationSchematic {
   top: auto;
   bottom: var(--space-1);
+}
+
+.stationMirrorStatus {
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .stageRail {
@@ -1316,6 +1328,10 @@
   .index { padding-left: var(--space-3); padding-right: var(--space-3); }
   .indexMasthead h1 { font-size: 2.25rem; }
   .railTop { font-size: 0.5625rem; }
+  /* The mirrored status alone owns the rail line on phones; decorative labels
+     would push scrollWidth past the viewport. */
+  .railTop > span[aria-hidden="true"] { display: none; }
+  .stationMirrorStatus { white-space: normal; font-size: 0.5625rem; }
   .station,
   .station[data-variant="evidence"],
   .station[data-variant="knowledge"],
@@ -1325,4 +1341,208 @@
   .stationPreview { max-width: 16rem; }
   .fieldRow { grid-template-columns: 1fr; }
   .controls { flex-direction: column; gap: var(--space-2); }
+}
+
+/* --------------------------------------------------------------------------
+   V3 DOM mirrors (FX-01 / 03 / 04 / 06). Base styles are the final state;
+   reduced motion and OFF drop every transition and land on the same frame.
+   -------------------------------------------------------------------------- */
+
+/* FX-01: the lens mixes only Void → Graphite with Alloy/Frost text. All
+   annotations are documented text and readable without pointer or motion. */
+.liquidLayer {
+  position: relative;
+  isolation: isolate;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--field-line);
+}
+
+.liquidLens {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--graphite) 55%, var(--void));
+  clip-path: circle(78px at var(--liquid-x, -120px) var(--liquid-y, -120px));
+  filter: blur(8px);
+  opacity: calc(0.34 * var(--liquid-active, 0));
+}
+
+.liquidList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.liquidItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0.35rem 0.5rem;
+  border-left: 1px solid var(--field-line-strong);
+  opacity: calc(0.72 + 0.28 * var(--liquid-active, 0));
+  transition: opacity 200ms var(--field-ease), border-color 200ms var(--field-ease);
+}
+
+.liquidHold .liquidItem,
+.liquidLayer:focus-within .liquidItem,
+.liquidItem:hover {
+  opacity: 1;
+}
+
+.liquidItem:focus-visible {
+  outline: 2px solid var(--glacier);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+.liquidItemLabel {
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.5625rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.liquidItemValue {
+  color: var(--frost);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+
+/* FX-03 / FX-04: the faceted core carries two independent transforms — the
+   committed ±15° rest mirror and the probe dim. The reading detail is never
+   dimmed or removed. */
+.coreMomentum {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 900ms var(--field-ease), opacity 900ms var(--field-ease);
+}
+
+.coreMomentum[data-momentum="15"] { transform: rotate(15deg); }
+.coreMomentum[data-momentum="-15"] { transform: rotate(-15deg); }
+.coreMomentum[data-probing="true"] { opacity: 0.12; }
+
+/* A rotated core is lit by the same Frost key as the needle; only Alloy/Frost
+   are used, so no second Glacier focal role is introduced. */
+.coreMomentum[data-momentum="15"] .core path,
+.coreMomentum[data-momentum="-15"] .core path {
+  fill: color-mix(in srgb, var(--frost) 52%, var(--graphite)) !important;
+  stroke: var(--frost);
+}
+
+/* A large, damped orientation needle: the DOM-mirror half of FX-03 must be
+   measurable on its own, independent of the scene's inertia. */
+.momentumDial { pointer-events: none; }
+
+.dialArc {
+  fill: none;
+  stroke: color-mix(in srgb, var(--alloy) 50%, transparent);
+  stroke-width: 1;
+}
+
+.dialTick {
+  stroke: color-mix(in srgb, var(--alloy) 65%, transparent);
+  stroke-width: 1;
+}
+
+.dialTickCentre {
+  stroke: var(--frost);
+  stroke-width: 1.4;
+}
+
+.dialNeedleGroup {
+  transform-box: view-box;
+  transition: transform 900ms var(--field-ease);
+}
+
+.dialNeedleGroup[data-momentum="15"] { transform: rotate(15deg); }
+.dialNeedleGroup[data-momentum="-15"] { transform: rotate(-15deg); }
+
+.dialWedge {
+  fill: color-mix(in srgb, var(--frost) 60%, transparent);
+  stroke: none;
+}
+
+.dialNeedle {
+  stroke: var(--frost);
+  stroke-width: 6;
+}
+
+.dialPivot {
+  fill: var(--void);
+  stroke: var(--frost);
+  stroke-width: 1.4;
+}
+
+.probeControl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--field-line);
+}
+
+.probeButton {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  color: var(--frost);
+  background: transparent;
+  border: 1px solid var(--field-line-strong);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 160ms var(--field-ease), color 160ms var(--field-ease);
+}
+
+.probeButton:hover,
+.probeButton[aria-pressed="true"] {
+  color: var(--glacier);
+  border-color: var(--glacier);
+}
+
+.probeStatus {
+  margin: 0;
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+}
+
+.probeNote {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--alloy);
+  font-family: var(--font-instrument);
+  font-size: 0.5625rem;
+  letter-spacing: 0.06em;
+}
+
+/* FX-06: only the illustrative material plates separate; the 8 mm dimension,
+   node marks, throttle marker, caveat and unavailable states stay fixed. */
+.cellStratum {
+  transition: transform 500ms var(--field-ease);
+}
+
+.cellGroup[data-exploded="true"] .cellStratum {
+  transform: translateY(calc((var(--layer-index, 0) - 3.5) * 6px));
+}
+
+:global(:root[data-motion="reduced"]) .viz,
+:global(:root[data-motion="reduced"]) .viz *,
+:global(:root[data-motion="reduced"]) .index,
+:global(:root[data-motion="reduced"]) .index *,
+:global(:root[data-motion="off"]) .viz,
+:global(:root[data-motion="off"]) .viz *,
+:global(:root[data-motion="off"]) .index,
+:global(:root[data-motion="off"]) .index * {
+  animation: none !important;
+  transition: none !important;
 }

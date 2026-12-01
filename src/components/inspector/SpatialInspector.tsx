@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { SceneMount } from "@/components/scene";
 import { KineticText } from "@/components/ui";
+import { SceneGate } from "@/components/shell";
 import { useField } from "@/components/field-provider";
 import {
   DataUnavailable,
@@ -12,10 +13,19 @@ import {
   KnowledgeEngine,
   ThermalEnvironment,
 } from "@/components/research";
+import {
+  dispatchTravelEffects,
+  useEffectTimeline,
+  useAnimatedMotion,
+} from "@/components/research/effectEvents";
 import { emitStationClear } from "@/components/research/instrumentMotion";
 import { parallmCli } from "@/data/parallm";
 import { quantizations } from "@/data/cheme";
-import { documentedThermalDatasets, unavailableThermalSeries } from "@/data/thermal";
+import {
+  documentedThermalDatasets,
+  thermalGeometryAnnotations,
+  unavailableThermalSeries,
+} from "@/data/thermal";
 import { projects } from "@/data/projects";
 import type { Project } from "@/types";
 import styles from "./SpatialInspector.module.css";
@@ -37,12 +47,20 @@ const tabs: { id: TabId; label: string }[] = [
  * disposed during a render.
  */
 export function SpatialInspector({ project }: { project: Project }) {
-  const { setInspectorOpen, setActiveStation, setSelected } = useField();
+  const { setInspectorOpen, setActiveStation, setSelected, effectBus } = useField();
+  const animated = useAnimatedMotion();
   const pathname = usePathname();
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("overview");
   const [expanded, setExpanded] = useState(false);
   const [stageLabel, setStageLabel] = useState(project.stages[0].label);
+  const [momentum, setMomentum] = useState<-15 | 0 | 15>(0);
+  const [momentumStatus, setMomentumStatus] = useState("REST");
+  const [momentumDetail, setMomentumDetail] = useState("Rest — no inertia");
+  const [exploded, setExploded] = useState(false);
+  const [flipStatus, setFlipStatus] = useState("Layers assembled");
+  const [flipDockStatus, setFlipDockStatus] = useState("ASSEMBLED");
+  const timeline = useEffectTimeline();
 
   /**
    * Project identity is derived state: reset the reading UI during render when
@@ -54,6 +72,12 @@ export function SpatialInspector({ project }: { project: Project }) {
     setProjectKey(project.slug);
     setTab("overview");
     setExpanded(false);
+    setMomentum(0);
+    setMomentumStatus("REST");
+    setMomentumDetail("Rest — no inertia");
+    setExploded(false);
+    setFlipStatus("Layers assembled");
+    setFlipDockStatus("ASSEMBLED");
   }
 
   const position = projects.findIndex((item) => item.slug === project.slug);
@@ -71,14 +95,69 @@ export function SpatialInspector({ project }: { project: Project }) {
     };
   }, [project.slug, setInspectorOpen]);
 
+  // Route changes and unmount end every advisory effect still on stage.
+  useEffect(() => {
+    timeline.reset();
+  }, [project.slug, timeline]);
+
+  /** Advisory exit travel with a clean, single-hero handoff. */
+  const dispatchExit = (from: number, to: number) => {
+    dispatchTravelEffects(
+      timeline,
+      Math.abs(to - from),
+      animated,
+      effectBus.signals.active === "flythrough",
+    );
+  };
+
+  /** FX-03 DOM mirror. Reduced/OFF write the committed rest state at once. */
+  const rotate = (degrees: -15 | 0 | 15) => {
+    const next = animated ? degrees : 0;
+    timeline.reset();
+    setMomentum(next);
+    setMomentumStatus(next === 0 ? "REST" : `${next > 0 ? "+" : ""}${next}°`);
+    setMomentumDetail(
+      next === 0 ? "Rest — no inertia" : `Rotated ${next > 0 ? "+" : ""}${next}° — settling`,
+    );
+    timeline.start("momentum", next);
+    if (!animated) {
+      timeline.end("momentum", next);
+      return;
+    }
+    timeline.after(900, () => timeline.end("momentum", next));
+  };
+
+  /** FX-06 dock control. The reading-side layer brief and every Data
+      unavailable state stay mounted while the illustrative plates separate. */
+  const toggleExplode = () => {
+    const next = !exploded;
+    timeline.reset();
+    setExploded(next);
+    effectBus.trigger("flip", next ? 1 : 0);
+    timeline.start("flip", next ? 1 : 0);
+    setFlipStatus(next ? "Exploded — documented layers shown" : "Layers assembled");
+    setFlipDockStatus(next ? "EXPLODED" : "ASSEMBLED");
+    if (!animated) {
+      timeline.end("flip", next ? 1 : 0);
+      return;
+    }
+    timeline.after(900, () => timeline.end("flip", next ? 1 : 0));
+  };
+
   const close = () => {
     emitStationClear(project.slug);
+    timeline.reset();
+    timeline.start("genie");
+    timeline.end("genie");
     setInspectorOpen(false);
     setSelected(null);
     if (pathname !== "/research") router.push("/research");
   };
 
   const navigate = (slug: (typeof projects)[number]["slug"]) => {
+    const from = projects.findIndex((item) => item.slug === project.slug);
+    const to = projects.findIndex((item) => item.slug === slug);
+    dispatchExit(from, to);
     setActiveStation(slug);
     setInspectorOpen(true);
     setExpanded(false);
@@ -103,9 +182,9 @@ export function SpatialInspector({ project }: { project: Project }) {
       case "evidence-network":
         return <EvidenceNetwork onStageChange={setStageLabel} />;
       case "knowledge-engine":
-        return <KnowledgeEngine onStageChange={setStageLabel} />;
+        return <KnowledgeEngine rotation={momentum} onStageChange={setStageLabel} />;
       case "thermal-field":
-        return <ThermalEnvironment onStageChange={setStageLabel} />;
+        return <ThermalEnvironment exploded={exploded} onStageChange={setStageLabel} />;
     }
   })();
 
@@ -121,7 +200,7 @@ export function SpatialInspector({ project }: { project: Project }) {
               </p>
             ))}
             <section aria-labelledby="overview-tags">
-              <h3 id="overview-tags">Topics</h3>
+              <h2 id="overview-tags">Topics</h2>
               <ul className={styles.tagList}>
                 {project.tags.map((tag) => (
                   <li className={styles.tag} key={tag}>
@@ -145,7 +224,7 @@ export function SpatialInspector({ project }: { project: Project }) {
               </p>
             ))}
             <section aria-labelledby="method-stages">
-              <h3 id="method-stages">Documented stages</h3>
+              <h2 id="method-stages">Documented stages</h2>
               {project.stages.map((stage) => (
                 <article className={styles.stageEntry} key={stage.id}>
                   <p className={styles.stageEntryLabel}>{stage.label}</p>
@@ -166,7 +245,7 @@ export function SpatialInspector({ project }: { project: Project }) {
               ))}
             </section>
             <section aria-labelledby="method-tools">
-              <h3 id="method-tools">Tooling</h3>
+              <h2 id="method-tools">Tooling</h2>
               <ul className={styles.tagList}>
                 {project.tools.map((tool) => (
                   <li className={styles.tag} key={tool}>
@@ -191,7 +270,7 @@ export function SpatialInspector({ project }: { project: Project }) {
             ) : null}
             {project.slug === "battery-thermal" ? (
               <section aria-labelledby="evidence-conditions">
-                <h3 id="evidence-conditions">Plot integrity</h3>
+                <h2 id="evidence-conditions">Plot integrity</h2>
                 <p className={styles.prose}>
                   Only documented material properties and documented example console values are plotted.
                   The following series were not supplied and are shown as unavailable in the instrument:
@@ -242,7 +321,7 @@ export function SpatialInspector({ project }: { project: Project }) {
               ))}
             </ul>
             <section aria-labelledby="artifacts-tools">
-              <h3 id="artifacts-tools">Tooling</h3>
+              <h2 id="artifacts-tools">Tooling</h2>
               <ul className={styles.monospaceList}>
                 {project.tools.map((tool) => (
                   <li key={tool}>{tool}</li>
@@ -251,7 +330,7 @@ export function SpatialInspector({ project }: { project: Project }) {
             </section>
             {project.slug === "parallm-pybamm" ? (
               <section aria-labelledby="artifacts-cli">
-                <h3 id="artifacts-cli">Documented CLI commands</h3>
+                <h2 id="artifacts-cli">Documented CLI commands</h2>
                 <ul className={styles.monospaceList}>
                   {parallmCli.map((command) => (
                     <li key={command}>{command}</li>
@@ -261,7 +340,7 @@ export function SpatialInspector({ project }: { project: Project }) {
             ) : null}
             {project.slug === "cheme-llm" ? (
               <section aria-labelledby="artifacts-models">
-                <h3 id="artifacts-models">Published GGUF builds</h3>
+                <h2 id="artifacts-models">Published GGUF builds</h2>
                 <ul className={styles.monospaceList}>
                   {quantizations.map((item) => (
                     <li key={item.label}>
@@ -273,7 +352,7 @@ export function SpatialInspector({ project }: { project: Project }) {
             ) : null}
             {project.slug === "battery-thermal" ? (
               <section aria-labelledby="artifacts-charts">
-                <h3 id="artifacts-charts">Committed chart datasets</h3>
+                <h2 id="artifacts-charts">Committed chart datasets</h2>
                 <ul className={styles.monospaceList}>
                   {documentedThermalDatasets.map((dataset) => (
                     <li key={dataset.id}>
@@ -284,7 +363,7 @@ export function SpatialInspector({ project }: { project: Project }) {
               </section>
             ) : null}
             <section aria-labelledby="artifacts-limits">
-              <h3 id="artifacts-limits">Limitations</h3>
+              <h2 id="artifacts-limits">Limitations</h2>
               <ul className={styles.monospaceList}>
                 {project.limitations.map((limitation) => (
                   <li key={limitation}>{limitation}</li>
@@ -299,7 +378,9 @@ export function SpatialInspector({ project }: { project: Project }) {
   return (
     <section className={styles.inspector} aria-label={`${project.title} inspector`}>
       <div className={styles.stage}>
-        <SceneMount className={styles.scene} />
+        <SceneGate>
+          <SceneMount className={styles.scene} />
+        </SceneGate>
         <div className={styles.stageKicker} aria-hidden="true">
           Instrument / {project.visualizer}
         </div>
@@ -313,7 +394,14 @@ export function SpatialInspector({ project }: { project: Project }) {
           {instrument}
         </div>
 
-        <div key={`${project.slug}-dock`} className={styles.dock} role="group" aria-label="Instrument dock">
+        <div
+          key={`${project.slug}-dock`}
+          className={`${styles.dock} ${
+            project.visualizer !== "evidence-network" ? styles.dockWithEffects : ""
+          }`}
+          role="group"
+          aria-label="Instrument dock"
+        >
           <span className={styles.dockId}>
             {project.index} / {project.station}
           </span>
@@ -321,6 +409,39 @@ export function SpatialInspector({ project }: { project: Project }) {
           <span className={styles.dockStage} title="Current documented stage">
             {stageLabel}
           </span>
+          {project.visualizer === "knowledge-engine" ? (
+            <div className={styles.dockEffects} role="group" aria-label="Momentum controls">
+              <button type="button" className={styles.effectButton} onClick={() => rotate(-15)}>
+                ROTATE −15°
+              </button>
+              <button type="button" className={styles.effectButton} onClick={() => rotate(15)}>
+                ROTATE +15°
+              </button>
+              <button type="button" className={styles.effectButton} onClick={() => rotate(0)}>
+                REST
+              </button>
+              <span className={styles.effectStatus} role="status" aria-live="polite">
+                {momentumStatus}
+                <span className={styles.srOnly}> — {momentumDetail}</span>
+              </span>
+            </div>
+          ) : null}
+          {project.visualizer === "thermal-field" ? (
+            <div className={styles.dockEffects} role="group" aria-label="Specimen view control">
+              <button
+                type="button"
+                className={styles.effectButton}
+                aria-pressed={exploded}
+                onClick={toggleExplode}
+              >
+                VIEW / EXPLODE
+              </button>
+              <span className={styles.effectStatus} role="status" aria-live="polite">
+                {flipDockStatus}
+                <span className={styles.srOnly}> — {flipStatus}</span>
+              </span>
+            </div>
+          ) : null}
           <button
             type="button"
             className={styles.expandButton}
@@ -366,6 +487,31 @@ export function SpatialInspector({ project }: { project: Project }) {
             </button>
           ))}
         </div>
+
+        {project.visualizer === "thermal-field" ? (
+          <section className={styles.layerBrief} aria-label="Documented cross-section layers">
+            <span className={styles.layerKicker}>Documented cross-section layers</span>
+            <ol className={styles.layerList}>
+              <li>Separator</li>
+              <li>Electrode layers (Si-C / graphite)</li>
+              <li>{thermalGeometryAnnotations.slab}</li>
+              <li>
+                {thermalGeometryAnnotations.nodes} · {thermalGeometryAnnotations.spacing}
+              </li>
+              <li>{thermalGeometryAnnotations.fourier}</li>
+              <li>{thermalGeometryAnnotations.threshold}</li>
+            </ol>
+            <p className={styles.layerNote}>{thermalGeometryAnnotations.illustrativeNote}</p>
+            <DataUnavailable
+              title={unavailableThermalSeries[1].title}
+              reason={unavailableThermalSeries[1].reason}
+              compact
+            />
+            <p className={styles.layerStatus} role="status" aria-live="polite">
+              {flipStatus}
+            </p>
+          </section>
+        ) : null}
 
         <div className={styles.panelScroll}>
           <div

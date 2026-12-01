@@ -234,7 +234,10 @@ canvas {
   top: var(--space-2);
   left: var(--space-2);
   z-index: 200;
-  padding: 0.625rem 0.875rem;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 0.875rem;
   background: var(--frost);
   color: var(--void);
   font-family: var(--font-instrument);
@@ -526,6 +529,211 @@ canvas {
 
 .kinetic[data-mode="letter"] .kinetic__ink {
   white-space: pre;
+}
+
+/* FX-08 — six-blade iris clip. The wrapper never changes layout; it only
+   masks paint. Reduced/OFF are forced to `clip-path: none` above. */
+.field-iris {
+  display: block;
+  will-change: clip-path;
+}
+
+/* --------------------------------------------------------------------------
+   FX-10 — swarm construction proxy layer
+   -------------------------------------------------------------------------- */
+
+/* Fixed to the safe area only: never enters the header or lower rail bands.
+   Proxies are aria-hidden and pointer-inert; the skip control lives in the rail. */
+.field-swarm {
+  position: fixed;
+  inset: var(--field-header-height) 0 var(--field-rail-height) 0;
+  z-index: 45;
+  pointer-events: none;
+}
+
+.field-swarm[hidden] {
+  display: none !important;
+}
+
+.field-swarm__proxies {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Hard clip to the safe area: no proxy can paint into the HUD bands. */
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.field-swarm__proxies [data-agent] {
+  fill: none;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Palette-only roles: Glacier is reserved for the single SIGNAL focal dot. */
+.field-swarm__proxies [data-agent="structure"] {
+  stroke: var(--alloy);
+  stroke-opacity: 0.55;
+}
+
+.field-swarm__proxies [data-agent="type"] {
+  stroke: var(--frost);
+  stroke-opacity: 0.7;
+}
+
+.field-swarm__proxies [data-agent="geometry"] {
+  stroke: var(--alloy);
+  stroke-opacity: 0.42;
+  stroke-dasharray: 5 3;
+}
+
+.field-swarm__proxies [data-agent="data"] {
+  stroke: var(--alloy);
+  stroke-opacity: 0.75;
+}
+
+.field-swarm__proxies [data-agent="research"] {
+  stroke: var(--frost);
+  stroke-opacity: 0.5;
+}
+
+.field-swarm__proxies [data-agent="signal"] {
+  stroke: var(--glacier);
+  stroke-opacity: 0.9;
+}
+
+.field-swarm__proxies circle[data-agent="signal"] {
+  fill: var(--glacier);
+  stroke: none;
+}
+
+.field-swarm__numeral,
+.field-swarm__station-label {
+  fill: var(--alloy);
+  stroke: none;
+  font-family: var(--font-instrument);
+  font-size: 10px;
+  letter-spacing: 0.13em;
+}
+
+.field-swarm__legend {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--field-gutter);
+  display: grid;
+  gap: 0.375rem;
+  width: max-content;
+  text-align: right;
+}
+
+.field-swarm__agent {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--field-ink-faint);
+  opacity: 0.32;
+  transition: opacity 180ms var(--field-ease), color 180ms var(--field-ease);
+}
+
+.field-swarm__agent[data-active="true"] {
+  opacity: 1;
+  color: var(--frost);
+}
+
+.field-swarm__agent[data-agent="signal"][data-active="true"] {
+  color: var(--glacier);
+}
+
+.field-swarm__agent-role {
+  color: var(--field-ink-faint);
+}
+
+.field-swarm__skip {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--field-line);
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--alloy);
+  white-space: nowrap;
+}
+
+.field-swarm__skip:hover {
+  color: var(--glacier);
+  border-color: var(--field-line-strong);
+}
+
+.field-swarm__skip-short {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  /* The rail is one band: keep the section/phase lines legible while the
+     arrival skip is present, and shorten the skip control to SKIP. */
+  .field-swarm__skip-long {
+    display: none;
+  }
+
+  .field-swarm__skip-short {
+    display: inline;
+  }
+
+  .field-rail:has(.field-swarm__skip) {
+    grid-template-columns: minmax(5.5rem, 1fr) auto auto;
+  }
+
+  .field-rail:has(.field-swarm__skip) .field-rail__bar,
+  .field-rail:has(.field-swarm__skip)
+    .field-rail__cell--progress
+    > .field-mono:first-child {
+    display: none;
+  }
+
+  .field-rail__phase {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .field-swarm__skip {
+    padding: 0 0.25rem;
+    font-size: 0.6875rem;
+  }
+
+  .field-rail:has(.field-swarm__skip) .field-motion__option {
+    padding: 0 0.1875rem;
+  }
+
+  .field-swarm__legend {
+    top: var(--space-2);
+    left: var(--field-gutter);
+    right: auto;
+    text-align: left;
+  }
+
+  .field-swarm__agent {
+    justify-content: flex-start;
+  }
+
+  .field-swarm__agent:not([data-active="true"]),
+  .field-swarm__agent-role {
+    display: none;
+  }
+}
+
+/* While the arrival is running its own skip occupies the rail slot. */
+.field-rail__calibration-slot:has(.field-swarm__skip) .field-calibration {
+  display: none;
 }
 
 /* --------------------------------------------------------------------------
@@ -997,8 +1205,22 @@ canvas {
 .field-index__foot {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-4);
   padding-top: var(--space-4);
+}
+
+.field-index__lab-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--alloy);
+  text-decoration: none;
+  transition: color 160ms var(--field-ease);
+}
+
+.field-index__lab-link:hover {
+  color: var(--glacier);
 }
 
 /* --------------------------------------------------------------------------
@@ -1770,8 +1992,8 @@ canvas {
 
   .field-motion__option {
     min-width: 44px;
-    padding: 0 0.3125rem;
-    font-size: 0.6875rem;
+    padding: 0 0.25rem;
+    font-size: 0.625rem;
   }
 
   /* Keep the SKIP control and all three motion choices on one 56px band. */
@@ -1893,34 +2115,57 @@ canvas {
   }
 }
 
+/* Static end state for both explicit reduced motion and OFF. OFF is not a
+   third effective motion value: it shares the reduced visual rules exactly,
+   and additionally unmounts the canvas in the interface layer. */
 :root[data-motion="reduced"] *,
 :root[data-motion="reduced"] *::before,
-:root[data-motion="reduced"] *::after {
+:root[data-motion="reduced"] *::after,
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
 
-:root[data-motion="reduced"] .field-calibration {
+:root[data-motion="reduced"] .field-calibration,
+:root[data-motion="off"] .field-calibration {
   display: none !important;
 }
 
-:root[data-motion="reduced"] .field-index {
+:root[data-motion="reduced"] .field-index,
+:root[data-motion="off"] .field-index {
   transition: none !important;
 }
 
-:root[data-motion="reduced"] .kinetic {
+:root[data-motion="reduced"] .kinetic,
+:root[data-motion="off"] .kinetic {
   transform: none !important;
 }
 
-:root[data-motion="reduced"] .kinetic__ink {
+:root[data-motion="reduced"] .kinetic__ink,
+:root[data-motion="off"] .kinetic__ink {
   letter-spacing: inherit !important;
 }
 
-:root[data-motion="reduced"] .kinetic__unit {
+:root[data-motion="reduced"] .kinetic__unit,
+:root[data-motion="off"] .kinetic__unit {
   opacity: 1 !important;
   transform: none !important;
+  clip-path: none !important;
+}
+
+/* No proxy layer survives a static setting; the iris wrapper stays visible
+   but is forced to its final (uncut) clip synchronously. */
+:root[data-motion="reduced"] .field-swarm,
+:root[data-motion="off"] .field-swarm {
+  display: none !important;
+}
+
+:root[data-motion="reduced"] .field-iris,
+:root[data-motion="off"] .field-iris {
   clip-path: none !important;
 }
 

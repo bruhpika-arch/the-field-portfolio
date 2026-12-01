@@ -35,6 +35,7 @@ The authoritative visual contract is [`docs/ART_DIRECTION.md`](docs/ART_DIRECTIO
 - **Composition** — the apparatus dominates; editorial typography and technical annotations occupy deliberately chosen negative space. No right-hand readout panel, no card-grid index, no opaque panel over the visualisation.
 - **Palette** — Void `#0A1013`, Graphite `#182125`, Frost `#E6ECEB`, Alloy `#A9B9BC`, Glacier `#91BEB4`, Interference `#89849F`. Glacier marks active states only; no glow, neon, gradient or glass-card aesthetic.
 - **Typography** — self-hosted Instrument Serif (editorial), Inter Tight (interface) and IBM Plex Mono (measurements and annotations), with no runtime font service.
+- **V3 motion layer** — ten staged, gated effects (`FX-01…FX-10`): liquid cursor reveal, six-waypoint 3D flythrough, object momentum, particle disintegration, genie distortion, battery specimen flip, hyperspace tunnel, iris clip reveals, station cylinder carousel and a first-visit-only swarm cursor construction. They are integrated into the journey, not shown as disconnected demos; `docs/V3_SPEC.md` is authoritative.
 
 The visual language is original. It takes environmental storytelling and motion quality as inspiration, not layouts or source code from any existing site. The retired `harshithport.vercel.app` site was not used as a reference.
 
@@ -45,7 +46,7 @@ The visual language is original. It takes environmental storytelling and motion 
 | Framework | Next.js 16 (App Router), React 19, TypeScript 6 |
 | Styling | CSS custom properties, CSS Modules, component styles (no utility framework) |
 | 3D | Three.js 0.187, React Three Fiber 9, Drei 10 — procedural geometry, custom GLSL field/sweep materials and restrained lighting (no post-processing) |
-| Motion | One ref-based `MotionBus` (pointer, scroll, energy, phase); GSAP for camera/arrival/scene beats, anime.js for kinetic interface type — never the same property |
+| Motion | Ref-based `MotionBus` (pointer, scroll, energy, phase) plus a gated `effectBus` for V3 effects; GSAP for camera/scene beats, anime.js for interface type — never the same property |
 | Charts | Apache ECharts 6 via `echarts-for-react` |
 | Quality | ESLint 9 flat config, Vitest, Testing Library, manual accessibility audit (QA report) |
 | Package manager | npm (single manager for the whole project) |
@@ -123,6 +124,7 @@ See [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for shared interfaces and path owne
 | `/research/battery-thermal` | Battery thermal modelling inspector |
 | `/profile` | Operator record, print-ready web CV and downloadable PDF CV |
 | `/contact` | Open channel / signal (verified contact links) |
+| `/motion-lab` | V3 effect inspector: ten isolated prototypes, one active at a time (not a homepage replacement) |
 
 All routes work when loaded directly.
 
@@ -152,7 +154,7 @@ Full sourcing notes are in [`docs/RESEARCH_DATA.md`](docs/RESEARCH_DATA.md).
 ## Accessibility and performance
 
 - Semantic landmarks, heading hierarchy, skip link, keyboard navigation and visible focus states.
-- `prefers-reduced-motion` support with a persistent **AUTO / FULL / REDUCED** setting; AUTO follows OS changes live, explicit choices override them, and reduced motion settles at the same final composition.
+- `prefers-reduced-motion` support with a persistent **AUTO / NORMAL / REDUCED / OFF** setting; AUTO/NORMAL follow OS changes live, REDUCED simplifies motion at the same final composition, and OFF is a static site with full navigation and no canvas.
 - Native cursor restored on controls, links and text selection; all critical facts remain DOM text outside the canvas.
 - Distinct desktop, tablet and mobile treatments; no hover-only essential content or scroll hijacking.
 - Lazy 3D, one coordinated ambient frame ticker (paused when hidden/off-screen), adaptive DPR, capped effect budgets, simplified mobile tier, static WebGL fallback and route-level loading/error boundaries.
@@ -164,4 +166,4 @@ The redesign is coordinated by a Portfolio Manager (the main OpenCode session) w
 
 ## Testing and delivery
 
-Run `npm run check` before committing. QA findings are recorded in [`docs/QA_REPORT.md`](docs/QA_REPORT.md). Motion is verified with recorded video and FFmpeg frame-difference measurements in [`docs/screenshots/motion/`](docs/screenshots/motion/) (see its `manifest.md`); static screenshots alone are not accepted as proof. Commits are grouped by feature area and the `main` branch is pushed to the public repository above without force-pushing.
+Run `npm run check` before committing. QA findings are recorded in [`docs/QA_REPORT.md`](docs/QA_REPORT.md). Motion is verified with recorded video and FFmpeg frame-difference measurements in [`docs/screenshots/motion/`](docs/screenshots/motion/) (V2) and [`docs/screenshots/v3-proof/`](docs/screenshots/v3-proof/) (V3, see `manifest.md`); static screenshots alone are not accepted as proof. Commits are grouped by feature area and the `main` branch is pushed to the public repository above without force-pushing.
