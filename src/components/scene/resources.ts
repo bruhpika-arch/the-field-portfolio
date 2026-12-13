@@ -77,14 +77,17 @@ export function createSceneResources(): SceneResources {
   const materials = {
     alloy: new THREE.MeshStandardMaterial({
       color: colour(tokens.alloy, tokens.frost, 0.22),
-      metalness: 0.62,
-      roughness: 0.38,
+      // No environment map in this scene: near-full metalness renders black
+      // under three lights alone. 0.6 keeps a diffuse machined read with
+      // flat-normal specular breaks from the key light.
+      metalness: 0.6,
+      roughness: 0.34,
       side: THREE.DoubleSide,
     }),
     alloyDark: new THREE.MeshStandardMaterial({
       color: colour(tokens.alloy, tokens.graphite, 0.52),
-      metalness: 0.56,
-      roughness: 0.44,
+      metalness: 0.55,
+      roughness: 0.42,
       side: THREE.DoubleSide,
     }),
     ceramic: new THREE.MeshStandardMaterial({
@@ -158,7 +161,7 @@ export function createSceneResources(): SceneResources {
     contourVolume: new THREE.LineBasicMaterial({
       vertexColors: true,
       transparent: true,
-      opacity: 0.3,
+      opacity: 0.18,
       depthWrite: false,
     }),
     volumeSamples: new THREE.PointsMaterial({
