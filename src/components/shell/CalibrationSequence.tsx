@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { animate } from "animejs";
 import { useField } from "@/components/field-provider";
-import { FIELD_PATH, SWARM_SEEN_KEY } from "@/lib/swarm-shared";
+import { FIELD_PATH, hasSeenSwarm } from "@/lib/swarm-shared";
 
 /** Handoff time of the DOM arrival readout. It lets the 3D agent's GSAP
  *  arrival (≤3.75 s, including its final calibration beat and field-boot
@@ -44,14 +44,7 @@ export function CalibrationSequence() {
     // arrival, so settling calibration here would jump the instrument to
     // its final state before the Engineer cursor ever connects. The swarm
     // SKIP (same rail slot, CSS-hidden calibration) settles both systems.
-    let swarmPending = false;
-    if (pathname === FIELD_PATH) {
-      try {
-        swarmPending = window.localStorage.getItem(SWARM_SEEN_KEY) !== "1";
-      } catch {
-        swarmPending = false;
-      }
-    }
+    const swarmPending = pathname === FIELD_PATH && !hasSeenSwarm();
     if (pathname !== FIELD_PATH || reduced) {
       skip();
       return;

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore, type MouseEvent } from "react";
 import { SectionSync } from "@/components/section-sync";
+import { useField } from "@/components/field-provider";
 import { IrisReveal, KineticText } from "@/components/ui";
 import { experiences, type Experience } from "@/data/experiences";
 import { site } from "@/data/site";
@@ -61,6 +62,13 @@ const subscribePreference = () => () => {};
 const getServerPreference = (): ExperienceId | null => null;
 
 export function ExperienceSelector() {
+  const { state } = useField();
+  const swarmStill = state.motion === "reduced" || state.motionOff;
+  const replayLabel = state.motionOff
+    ? "Agent swarm is off — motion is set to off"
+    : swarmStill
+      ? "Agent swarm is off — motion is set to reduced"
+      : "Replay the agent swarm construction";
   const [previewId, setPreviewId] = useState<ExperienceId | null>(null);
   const [tappedId, setTappedId] = useState<ExperienceId | null>(null);
   const [clickedId, setClickedId] = useState<ExperienceId | null>(null);
@@ -92,7 +100,26 @@ export function ExperienceSelector() {
       <SectionSync section="selector" />
 
       <header className={styles.masthead} data-selector="masthead">
-        <p className={styles.eyebrow}>HBK / FIELD SYSTEM — ONE PORTFOLIO, FOUR WORLDS</p>
+        <div className={styles.mastheadTop}>
+          <p className={styles.eyebrow}>
+            HBK / FIELD SYSTEM — ONE PORTFOLIO, FOUR WORLDS
+          </p>
+          <button
+            type="button"
+            className={styles.replayChip}
+            onClick={() =>
+              window.dispatchEvent(new Event(SELECTOR_REPLAY_EVENT))
+            }
+            disabled={swarmStill}
+            aria-label={replayLabel}
+            title={replayLabel}
+          >
+            <span className={styles.replayIcon} aria-hidden="true">
+              ↻
+            </span>
+            {swarmStill ? "Swarm off" : "Replay agent swarm"}
+          </button>
+        </div>
         <IrisReveal as="h1" blade={0} className={styles.title}>
           <KineticText
             as="span"
@@ -181,13 +208,6 @@ export function ExperienceSelector() {
         <Link href="/profile">Profile</Link>
         <Link href="/contact">Contact</Link>
         <Link href="/motion-lab">Motion Lab</Link>
-        <button
-          type="button"
-          className={styles.replayButton}
-          onClick={() => window.dispatchEvent(new Event(SELECTOR_REPLAY_EVENT))}
-        >
-          Replay construction
-        </button>
       </footer>
       <SelectorSwarm />
     </div>

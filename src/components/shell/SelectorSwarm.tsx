@@ -5,9 +5,13 @@ import { createPortal } from "react-dom";
 import { gsap } from "gsap";
 import { useField } from "@/components/field-provider";
 import { AgentGlyph } from "./AgentGlyph";
+import {
+  SELECTOR_SWARM_SEEN_KEY,
+  hasSeenSwarm,
+  markSwarmSeen,
+} from "@/lib/swarm-shared";
 import type { SwarmAgentId } from "@/types";
 
-export const SELECTOR_SWARM_SEEN_KEY = "field:v4:selector-swarm-seen";
 export const SELECTOR_REPLAY_EVENT = "field:selector-swarm-replay";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -28,6 +32,24 @@ const DESKTOP_AGENTS: ReadonlyArray<MiniAgent> = [
 ];
 const MOBILE_AGENTS: ReadonlyArray<SwarmAgentId> = ["structure", "supervisor"];
 
+// Deferred so a StrictMode double-effect or a motion-only rerun cancels it on
+// the immediately following mount, while a real unmount (route change) still
+// settles the flag. Module scope survives ref resets between simulated mounts.
+let pendingExitFlag: number | null = null;
+function cancelPendingExitFlag() {
+  if (pendingExitFlag !== null) {
+    window.clearTimeout(pendingExitFlag);
+    pendingExitFlag = null;
+  }
+}
+function scheduleExitFlag(persist: () => void) {
+  if (pendingExitFlag !== null) return;
+  pendingExitFlag = window.setTimeout(() => {
+    pendingExitFlag = null;
+    persist();
+  }, 0);
+}
+
 const EDITABLE =
   'input, textarea, select, [contenteditable="true"], [role="textbox"]';
 const INTERACTIVE =
@@ -45,9 +67,10 @@ function cssPx(name: string, fallback: number): number {
  * agents travel the masthead and portal edges, drawing the same palette
  * proxy strokes as the FIELD swarm. Content, portals and links are in the
  * DOM from first paint and fully clickable throughout; the overlay is
- * aria-hidden and pointer-inert. First visit only (own seen key, so the
+ * aria-hidden and pointer-inert. Once per browsing session (own key, so the
  * FIELD swarm keeps its own flag); Replay construction in the selector
- * footer replays it. REDUCED/OFF mount nothing.
+ * masthead replays it. REDUCED/OFF mount nothing (static settings hide the
+ * proxy layer globally, and the replay control reports that state).
  */
 export function SelectorSwarm() {
   const { state } = useField();
@@ -67,11 +90,7 @@ export function SelectorSwarm() {
   );
 
   const persistSeen = useCallback(() => {
-    try {
-      window.localStorage.setItem(SELECTOR_SWARM_SEEN_KEY, "1");
-    } catch {
-      // Blocked storage: construction simply replays next visit.
-    }
+    markSwarmSeen(SELECTOR_SWARM_SEEN_KEY);
   }, []);
 
   const finish = useCallback(() => {
@@ -95,14 +114,10 @@ export function SelectorSwarm() {
   }, []);
 
   useEffect(() => {
+    // A new mount cancels any flag scheduled by the previous cleanup.
+    cancelPendingExitFlag();
     if (staticMode) return;
-    let seen = false;
-    try {
-      seen = window.localStorage.getItem(SELECTOR_SWARM_SEEN_KEY) === "1";
-    } catch {
-      seen = false;
-    }
-    if (seen && runKey === 0) return;
+    if (hasSeenSwarm(SELECTOR_SWARM_SEEN_KEY) && runKey === 0) return;
 
     queueMicrotask(() =>
       setSlot(document.getElementById("field-calibration-slot")),
@@ -320,7 +335,9 @@ export function SelectorSwarm() {
       svg.replaceChildren();
       root.hidden = true;
       setRunning(false);
-      if (!finishedRef.current) persistSeen();
+      // Real unmount/navigation away settles the flag; motion-only reruns
+      // cancel it on their immediate next mount.
+      if (!finishedRef.current) scheduleExitFlag(persistSeen);
     };
   }, [finish, mobile, persistSeen, runKey, staticMode]);
 
