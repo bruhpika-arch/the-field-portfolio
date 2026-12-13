@@ -183,6 +183,29 @@
   text-transform: uppercase;
 }
 
+/* FX-01 liquid — static annotation list (Reduced/Off final state) */
+.liquidStaticList {
+  display: grid;
+  gap: 0.45rem;
+  font-family: var(--font-instrument);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+}
+
+.liquidStaticList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--field-line);
+  padding-bottom: 0.35rem;
+  color: var(--alloy);
+}
+
+.liquidStaticList li span:last-child {
+  color: var(--frost);
+  text-align: right;
+}
+
 /* FX-01 liquid */
 .liquidBase {
   color: var(--alloy);
@@ -333,6 +356,16 @@
   display: grid;
   place-items: center;
   transition: clip-path 900ms var(--field-ease);
+}
+
+/* Production ui/IrisReveal root in the lab card (FX-08 Normal mode). */
+.irisPanelStatic {
+  position: absolute;
+  inset: 2rem;
+  border: 1px solid var(--field-line-strong);
+  background: color-mix(in srgb, var(--graphite) 70%, var(--void));
+  display: grid;
+  place-items: center;
 }
 
 /* FX-09 carousel */

@@ -1,6 +1,7 @@
 "use client";
 
 import { useField } from "@/components/field-provider";
+import { useReducedMotion } from "@/hooks/useEnvironment";
 import type { MotionPreference } from "@/types";
 
 const OPTIONS: ReadonlyArray<{
@@ -37,7 +38,8 @@ const OPTIONS: ReadonlyArray<{
 export function MotionToggle() {
   const { state, setMotionPreference } = useField();
   const preference = state.motionPreference;
-  const deviceMotion = state.motion === "reduced" ? "reduced" : "full";
+  const osReduced = useReducedMotion();
+  const deviceMotion = osReduced ? "reduced" : "full";
   const followsOS = preference === "auto";
 
   return (
@@ -48,7 +50,7 @@ export function MotionToggle() {
       <div className="field-motion__options">
         {OPTIONS.map((option) => {
           const selected = preference === option.value;
-          const follows = option.value === "auto" || option.value === "normal";
+          const follows = option.value === "auto";
           const description = follows
             ? `${option.detail} — device is set to ${deviceMotion} motion`
             : `${option.detail} — manual override`;
@@ -58,7 +60,7 @@ export function MotionToggle() {
               type="button"
               className="field-motion__option"
               aria-pressed={selected}
-              aria-label={`${option.label}: ${description}${selected ? " (selected)" : ""}`}
+              aria-label={`${option.label}: ${description}`}
               onClick={() => setMotionPreference(option.value)}
             >
               {option.label}
