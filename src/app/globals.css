@@ -1294,6 +1294,124 @@ canvas {
   padding-top: var(--space-4);
 }
 
+/* V4 experience switching layer (ROADMAP §3C): mounted in the root layout,
+   so it survives the navigation it initiates. ~0.96s in FULL motion;
+   REDUCED/OFF never mount it (handled in the component). */
+.field-exp-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  background: color-mix(in srgb, var(--void) 88%, transparent);
+  backdrop-filter: blur(2px);
+  animation: field-exp-transition-in 480ms var(--field-ease) both;
+}
+
+@keyframes field-exp-transition-in {
+  from {
+    opacity: 0;
+    clip-path: circle(18% at 50% 50%);
+  }
+  to {
+    opacity: 1;
+    clip-path: circle(120% at 50% 50%);
+  }
+}
+
+.field-exp-transition__rings {
+  position: relative;
+  width: 7rem;
+  height: 7rem;
+}
+
+.field-exp-transition__rings span {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--glacier);
+  border-radius: 50%;
+  opacity: 0.7;
+  animation: field-exp-transition-ring 960ms var(--field-ease) both;
+}
+
+.field-exp-transition__rings span:nth-child(2) {
+  inset: 1.25rem;
+  border-style: dashed;
+  animation-delay: 120ms;
+}
+
+.field-exp-transition__rings span:nth-child(3) {
+  inset: 2.5rem;
+  border-color: var(--alloy);
+  animation-delay: 240ms;
+}
+
+@keyframes field-exp-transition-ring {
+  from {
+    transform: scale(0.55) rotate(0deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(24deg);
+    opacity: 0.7;
+  }
+}
+
+.field-exp-transition__label {
+  color: var(--frost);
+  font-size: 0.8125rem;
+}
+
+.field-exp-transition__skip {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--field-line-strong);
+  background: transparent;
+  color: var(--alloy);
+  font-family: var(--font-interface);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.field-exp-transition__skip:hover {
+  color: var(--frost);
+  border-color: var(--glacier);
+}
+
+.field-exp-transition__hint {
+  color: var(--field-ink-faint);
+  font-size: 0.625rem;
+}
+
+.field-index__experiences {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--field-line);
+}
+
+.field-index__exp-link {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0.375rem 0;
+  color: var(--alloy);
+}
+
+.field-index__exp-link:hover {
+  color: var(--frost);
+}
+
+.field-index__exp-link[aria-current="page"] {
+  color: var(--glacier);
+}
+
 /* --------------------------------------------------------------------------
    Shell — arrival calibration
    -------------------------------------------------------------------------- */

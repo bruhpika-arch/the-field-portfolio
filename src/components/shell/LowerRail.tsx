@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useField } from "@/components/field-provider";
 import { site } from "@/data/site";
+import { requestExperienceTransition } from "@/lib/experience-transition";
 import { CalibrationSequence } from "./CalibrationSequence";
 import { PhaseReadout } from "./PhaseReadout";
 
@@ -10,12 +12,21 @@ import { PhaseReadout } from "./PhaseReadout";
  *  band. The arrival sequence mounts into its own slot, never over content. */
 export function LowerRail() {
   const { state } = useField();
+  const pathname = usePathname();
 
-  const sectionIndex = Math.max(
-    0,
-    site.nav.findIndex((item) => item.section === state.section),
-  );
+  const navIndex = site.nav.findIndex((item) => item.section === state.section);
+  const sectionIndex = Math.max(0, navIndex);
   const current = site.nav[sectionIndex] ?? site.nav[0];
+  /** V4 experience routes are not FIELD sections: label them honestly
+   *  instead of falling back to FIELD. */
+  const experienceLabels: Partial<Record<typeof state.section, string>> = {
+    selector: "SELECTOR",
+    editorial: "EDITORIAL",
+    terminal: "TERMINAL",
+    lab: "LAB",
+  };
+  const experienceLabel =
+    navIndex >= 0 ? null : (experienceLabels[state.section] ?? null);
   const station = state.activeStation?.replaceAll("-", " ").toUpperCase() ?? null;
   const quiet = state.sceneMode === "quiet";
   const stationValue = station ?? (quiet ? "QUIET FIELD" : "UNASSIGNED");
@@ -25,9 +36,13 @@ export function LowerRail() {
     <div className="field-rail" role="group" aria-label="Instrument status rail">
       <div className="field-rail__cell field-rail__cell--progress">
         <span className="field-mono">
-          <span className="field-rail__label">SECTION&nbsp; </span>
+          <span className="field-rail__label">
+            {experienceLabel ? "EXPERIENCE&nbsp; " : "SECTION&nbsp; "}
+          </span>
           <span className="field-rail__value">
-            {String(sectionIndex + 1).padStart(2, "0")} / {String(total).padStart(2, "0")} · {current.label}
+            {experienceLabel
+              ? experienceLabel
+              : `${String(sectionIndex + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")} · ${current.label}`}
           </span>
         </span>
         <PhaseReadout />
@@ -37,12 +52,18 @@ export function LowerRail() {
           aria-label="Section progress"
           aria-valuemin={1}
           aria-valuemax={total}
-          aria-valuenow={sectionIndex + 1}
-          aria-valuetext={`${current.label}, ${sectionIndex + 1} of ${total}`}
+          aria-valuenow={navIndex >= 0 ? sectionIndex + 1 : 1}
+          aria-valuetext={
+            experienceLabel
+              ? `${experienceLabel} experience`
+              : `${current.label}, ${sectionIndex + 1} of ${total}`
+          }
         >
           <span
             className="field-rail__bar-fill"
-            style={{ width: `${((sectionIndex + 1) / total) * 100}%` }}
+            style={{
+              width: `${navIndex >= 0 ? ((sectionIndex + 1) / total) * 100 : 100}%`,
+            }}
           />
         </div>
       </div>
@@ -61,7 +82,7 @@ export function LowerRail() {
                 <span
                   key={item.href}
                   className="field-rail__tick"
-                  data-active={index === sectionIndex}
+                  data-active={navIndex >= 0 && index === sectionIndex}
                 />
               ))}
             </span>
@@ -93,6 +114,27 @@ export function LowerRail() {
               <span>{item.label}</span>
             </Link>
           ))}
+          <Link
+            href="/"
+            className="field-rail__shortcut"
+            aria-current={pathname === "/" ? "page" : undefined}
+            aria-label="Switch experience — open the experience selector"
+            onClick={(event) => {
+              if (pathname === "/") return;
+              if (
+                !event.metaKey &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey
+              ) {
+                event.preventDefault();
+                requestExperienceTransition("/", "the experience selector");
+              }
+            }}
+          >
+            <span className="field-rail__shortcut-index" aria-hidden="true">↗</span>
+            <span>SWITCH EXPERIENCE</span>
+          </Link>
         </nav>
       </div>
     </div>

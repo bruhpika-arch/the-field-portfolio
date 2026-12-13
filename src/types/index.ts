@@ -1,6 +1,17 @@
 /** Shared domain types — owned by the manager. Do not edit without coordination. */
 
-export type Section = "field" | "research" | "profile" | "contact";
+export type Section =
+  | "field"
+  | "research"
+  | "profile"
+  | "contact"
+  | "selector"
+  | "editorial"
+  | "terminal"
+  | "lab";
+
+/** V4 selectable experiences (see `src/data/experiences.ts`). */
+export type ExperienceId = "field" | "editorial" | "terminal" | "lab";
 export type ProjectSlug = "parallm-pybamm" | "cheme-llm" | "battery-thermal";
 export type StationId = ProjectSlug | "aperture";
 export type SceneMode = "field" | "stations" | "inspector" | "quiet";

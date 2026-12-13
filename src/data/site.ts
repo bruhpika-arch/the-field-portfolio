@@ -11,7 +11,7 @@ export const site = {
   linkedin:
     "https://www.linkedin.com/in/harshith-bhardwaz-kenkari-3a13a0328/",
   nav: [
-    { label: "FIELD", href: "/", section: "field" },
+    { label: "FIELD", href: "/field", section: "field" },
     { label: "RESEARCH", href: "/research", section: "research" },
     { label: "PROFILE", href: "/profile", section: "profile" },
     { label: "SIGNAL", href: "/contact", section: "contact" },
