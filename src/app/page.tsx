@@ -116,37 +116,15 @@ export default function FieldPage() {
         </section>
       </div>
 
-      {/* FX-02 journey: transparent waypoints over the fixed flythrough
-          canvas. Camera presets WP1–WP3 land near these stops. */}
-      <section className={styles.journey} aria-label="Journey through the field">
-        <div className={styles.journeyStop}>
-          <div className={styles.journeyStopInner}>
-            <p className={styles.journeyEyebrow}>Waypoint 01 — Approach</p>
-            <p className={styles.journeyText}>
-              The camera closes on the aperture. Keep scrolling to travel
-              through the structure.
-            </p>
-          </div>
-        </div>
-        <div className={styles.journeyStop}>
-          <div className={styles.journeyStopInner}>
-            <p className={styles.journeyEyebrow}>Waypoint 02 — Between structures</p>
-            <p className={styles.journeyText}>
-              Past the gimbal arcs and the probe, the field opens toward the
-              research stations.
-            </p>
-          </div>
-        </div>
-        <div className={styles.journeyStop}>
-          <div className={styles.journeyStopInner}>
-            <p className={styles.journeyEyebrow}>Waypoint 03 — Stations</p>
-            <p className={styles.journeyText}>
-              Three documented apparatuses wait below: evidence, knowledge
-              and thermal.
-            </p>
-          </div>
-        </div>
-      </section>
+      {/* FX-02 camera waypoints: real DOM anchors for assistive tech, but
+          visually invisible. The flythrough camera travels on native scroll
+          from the hero straight into the stations section below — no
+          printed waypoint blocks, no extra scroll length. */}
+      <div className="field-sr-only">
+        <h2 id="waypoint-approach">Waypoint 01 — Approach: the camera closes on the aperture.</h2>
+        <h2 id="waypoint-between">Waypoint 02 — Between structures: past the gimbal arcs toward the stations.</h2>
+        <h2 id="waypoint-stations">Waypoint 03 — Stations: evidence, knowledge and thermal apparatuses below.</h2>
+      </div>
 
       <section className={styles.traverse} aria-labelledby="traverse-title">
         <div className={styles.traverseInner}>
@@ -158,7 +136,7 @@ export default function FieldPage() {
                 id="traverse-title"
                 text="Three apparatuses. One measurement field."
                 reveal
-                delay={800}
+                inView
                 scaleFrom={1}
                 scaleTo={0.985}
               />
@@ -179,7 +157,8 @@ export default function FieldPage() {
               as="p"
               text="Each station is a self-contained body of work with its own evidence structure. Open the index or enter an inspector directly."
               reveal
-              delay={900}
+              inView
+              delay={180}
             />
           </header>
 

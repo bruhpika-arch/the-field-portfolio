@@ -544,6 +544,31 @@ canvas {
   will-change: clip-path;
 }
 
+/* In-view block reveal (Reveal.tsx). Base style is the final composition;
+   the entrance runs only after IntersectionObserver sets data-revealed, and
+   reduced/OFF kill it (global rules below) landing on the same frame. */
+.field-reveal[data-revealed="true"] {
+  animation: field-reveal-in 640ms var(--field-ease) backwards;
+}
+
+@keyframes field-reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    clip-path: inset(0 0 14% 0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Block-level line inside a page title (profile/contact mastheads). */
+.field-page__title-line {
+  display: block;
+}
+
 /* --------------------------------------------------------------------------
    FX-10 — swarm construction proxy layer
    -------------------------------------------------------------------------- */
@@ -1248,6 +1273,19 @@ canvas {
   color: var(--field-ink-faint);
 }
 
+/* Motion setting lives here (inside INDEX), not in the permanent rail. */
+.field-index__motion {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--field-line);
+}
+
+.field-index__motion .field-motion {
+  flex-wrap: wrap;
+}
+
 .field-index__foot {
   display: flex;
   flex-wrap: wrap;
@@ -1324,7 +1362,24 @@ canvas {
    Route page scaffold (profile + contact)
    -------------------------------------------------------------------------- */
 
+/* Quiet fixed scene behind profile/contact: atmosphere only, never a
+   foreground object. Content stays above it and fully readable. */
+.field-page-scene {
+  position: fixed;
+  inset: var(--field-header-height) 0 var(--field-rail-height) 0;
+  z-index: 0;
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.field-page-scene > * {
+  width: 100%;
+  height: 100%;
+}
+
 .field-page {
+  position: relative;
+  z-index: 1;
   width: min(100%, 76rem);
   margin: 0 auto;
   padding: calc(var(--field-header-height) + var(--space-6)) var(--field-gutter)

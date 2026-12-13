@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KineticText } from "@/components/ui";
 import { site } from "@/data/site";
 import { ExperienceEntries } from "./ExperienceEntries";
 import { RecordBlock } from "./RecordBlock";
@@ -68,13 +69,16 @@ export function ProfileDocument() {
         data-reticle-target="OPERATOR RECORD / IDENTITY"
       >
         <div>
-          <p className="field-mono field-page__eyebrow">
-            RECORD / 03 — IDENTITY &amp; TRAINING
-          </p>
+          <KineticText
+            as="p"
+            className="field-mono field-page__eyebrow"
+            text="Record / 03 — Identity & Training"
+            mode="letter"
+            reveal
+          />
           <h1 className="field-display field-page__title">
-            OPERATOR
-            <br />
-            RECORD
+            <KineticText as="span" className="field-page__title-line" text="Operator" reveal delay={120} />
+            <KineticText as="span" className="field-page__title-line" text="Record" reveal delay={200} />
           </h1>
         </div>
         <dl className="field-page__meta">

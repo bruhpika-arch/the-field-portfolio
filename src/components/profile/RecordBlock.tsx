@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import { KineticText, Reveal } from "@/components/ui";
 
-/** Labeled editorial row used throughout the operator record. */
+/** Labeled editorial row used throughout the operator record. Reveals in
+ *  view; the heading animates with the shared kinetic system. */
 export function RecordBlock({
   index,
   heading,
@@ -13,14 +15,21 @@ export function RecordBlock({
   children: ReactNode;
 }) {
   return (
-    <section className="field-record-block" aria-labelledby={headingId}>
-      <div className="field-record-block__label">
-        <span className="field-mono field-record-block__index">{index}</span>
-        <h2 className="field-record-block__heading" id={headingId}>
-          {heading}
-        </h2>
-      </div>
-      <div className="field-record-block__body">{children}</div>
-    </section>
+    <Reveal>
+      <section className="field-record-block" aria-labelledby={headingId}>
+        <div className="field-record-block__label">
+          <span className="field-mono field-record-block__index">{index}</span>
+          <KineticText
+            as="h2"
+            id={headingId}
+            className="field-record-block__heading"
+            text={heading}
+            reveal
+            inView
+          />
+        </div>
+        <div className="field-record-block__body">{children}</div>
+      </section>
+    </Reveal>
   );
 }

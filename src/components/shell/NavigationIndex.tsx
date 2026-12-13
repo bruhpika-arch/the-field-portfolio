@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useField } from "@/components/field-provider";
+import { MotionToggle } from "./MotionToggle";
 import { site } from "@/data/site";
 import type { Section } from "@/types";
 
@@ -150,6 +151,11 @@ export function NavigationIndex() {
                 </li>
               ))}
             </ol>
+
+            <div className="field-index__motion">
+              <span className="field-mono field-index__eyebrow">MOTION / SETTING</span>
+              <MotionToggle />
+            </div>
 
             <div className="field-index__foot">
               <span className="field-mono">ESC / CLOSE</span>

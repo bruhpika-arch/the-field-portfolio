@@ -75,3 +75,85 @@ Events are advisory: the DOM text remains the source of truth, no critical fact 
 6. No sound, no scroll hijacking, no per-frame React state, no layout shift from motion.
 7. Reduced motion is an equally complete, still, navigable experience at the same final composition.
 8. Visual proof (video or frame differences) is required before any motion claim.
+
+## Future reservation — V4 multi-experience portfolio (PLANNED, not active)
+
+Owner brief registered 2026-12-13; authoritative entry in `docs/ROADMAP.md`,
+checklist in `docs/TODO.md`. **Nothing in this section authorises
+implementation.** It reserves the architecture shape only, so V2/V3 contracts
+above stay frozen and no V4 code is written until every gate in
+`docs/TODO.md` §A passes and the owner explicitly instructs implementation.
+
+- **Shared content layer (single source of truth).** All experiences must
+  consume one presentation-independent content source — identity, biography,
+  education, research interests/experience, internships, projects, technical
+  skills, publications (verified only), CV, contact details, GitHub/LinkedIn,
+  repositories, demonstrations. The current seed is `src/data/site.ts`,
+  `src/data/projects.ts`, `src/data/parallm.ts`, `src/data/cheme.ts`,
+  `src/data/thermal.ts` (manager/research-owned per the table above). The
+  layer must be audited and gap-checked against that inventory before V4
+  starts; gaps are filled only from verified owner sources
+  (`docs/RESEARCH_DATA.md`), never fabricated, and content must never be
+  duplicated inside presentation components — one correction must propagate
+  to every experience. `docs/SCENE_ARCHITECTURE.md` remains authoritative for
+  THE FIELD scene only; V4 does not reopen it.
+- **Routing (proposal, undecided).** Brief proposes `/` selector, `/field`,
+  `/editorial`, `/terminal`, `/lab`. Current live routing (`/` = THE FIELD
+  home, `/research`, `/research/[slug]`, `/profile`, `/contact`,
+  `/motion-lab`) must be reviewed first; whatever is decided, direct URLs and
+  browser history for existing routes must keep working, any route relocation
+  must be recorded here and in `docs/EXECUTION_PLAN.md` before it is coded,
+  and the manager owns the routing decision.
+- **Experience independence.** Each experience owns its art direction,
+  typography, layout, navigation, animation/interaction system, environment
+  and transitions, and may be developed in parallel only after the shared
+  content contracts are agreed. Suggested future agents and exclusive scopes
+  will be added to the path-ownership table only at gate time; until then no
+  agent owns V4 paths. THE FIELD remains the existing primary experience.
+- **Switching and preferences.** A persistent, unobtrusive "Switch
+  Experience" control in every experience; switching must not lose the
+  visitor's place unnecessarily; the chosen experience is remembered via an
+  appropriate preference mechanism (client storage only, consistent with the
+  no-cookies/no-accounts posture in `README.md`); returning visitors are not
+  forced through repeat intro animations.
+- **Loading, accessibility, integrity.** Only the selected experience loads
+  (lazy loading, route-level code splitting); all experiences responsive,
+  reduced-motion-respecting, usable without WebGL, with accessible text
+  alternatives for visualisations. THE TERMINAL's commands must all work or
+  behave as clearly labelled navigation shortcuts (no fake functionality);
+  THE LAB must not fabricate results or measurements; no experience may
+  present different or exaggerated achievements over the shared facts.
+- **Selector choreography contract (specified, `docs/ROADMAP.md` §3A).**
+  Sequence A arrival (≈4–6 s, skippable) plays independently — all selector
+  content/links are accessible immediately and no interaction waits on the
+  animation. Sequence B hover is spring-damped (portal advances, light
+  sweep, others recede, preview text; tap preview on mobile). Sequence C
+  selection moves camera/clip-path toward the chosen portal and reveals the
+  destination without a hard cut, with cancel/skip where appropriate and
+  correct direct-navigation/history behaviour. The selector must work
+  without WebGL. Each portal has its own miniature animated environment —
+  four conventional cards are rejected.
+- **Per-experience animation independence (specified, §3B).** THE FIELD
+  reuses the approved V2/V3 scene/effect contracts (`docs/SCENE_ARCHITECTURE.md`,
+  `docs/V3_CONTRACTS.md`) and must not be rebuilt unnecessarily. THE
+  EDITORIAL, THE TERMINAL and THE LAB each own a separate animation system
+  (masked typographic/image reveals and publication-style expansion; boot +
+  interruptible typing + assembling computational visuals; specimen arrival,
+  progressive data drawing, drag/explode/reassemble inspection) — no shared
+  layout re-themed four ways, no per-experience copy of shared data, and
+  content/presentation/animation logic kept separate. Terminal commands must
+  genuinely work (unknown → helpful response) with direct-control
+  alternatives; Lab visualisations use real datasets with precise hover
+  values and explicitly labelled illustrative material only.
+- **Switching contract (specified, §3C).** Persistent SWITCH EXPERIENCE in
+  every experience; transition ≈0.8–1.8 s via safe-state pause → recede →
+  transition layer → selector (current experience indicated) → destination;
+  no full application reload; place, history and direct links preserved;
+  preference remembered (client storage only) without locking the visitor in.
+- **Proof contract.** V4 interactions are proven with screen recordings of
+  the running application (selector entrance, each portal hover, entering
+  each experience, Editorial choreography, Terminal init/commands, Lab
+  visualisations, switching, mobile selector) — static screenshots do not
+  prove interaction. Specialist scopes (incl. Motion and Transition Agent)
+  and exclusive file ownership are defined by the manager in the
+  path-ownership table only when the gate passes.

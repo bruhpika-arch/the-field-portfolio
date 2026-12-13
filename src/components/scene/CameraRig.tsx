@@ -58,12 +58,16 @@ const FIELD_WAYPOINTS: ReadonlyArray<{ at: number; state: CameraState }> = [
       fov: 38,
     },
   },
-  { at: 0.28, state: { px: 0.85, py: -0.05, pz: 3.6, tx: 0.62, ty: -0.12, tz: 0.35, fov: 30 } },
+  // Waypoint bands retimed for the shorter home scroll (hero -> stations
+  // directly; no printed journey stops): the close pass happens while the
+  // hero label is still on screen, the thread/stations beats land as the
+  // stations section rises into frame.
+  { at: 0.14, state: { px: 0.85, py: -0.05, pz: 3.6, tx: 0.62, ty: -0.12, tz: 0.35, fov: 30 } },
   // Threads the gap between assembly and station field at a strong yaw, so
   // the flythrough reads as travel through the structure, not a slow zoom.
-  { at: 0.46, state: { px: 2.5, py: 0.75, pz: 5.2, tx: 0.3, ty: 0, tz: 0, fov: 34 } },
+  { at: 0.3, state: { px: 2.5, py: 0.75, pz: 5.2, tx: 0.3, ty: 0, tz: 0, fov: 34 } },
   {
-    at: 0.6,
+    at: 0.48,
     state: {
       px: sceneConfig.camera.stations.position[0],
       py: sceneConfig.camera.stations.position[1],
@@ -74,7 +78,7 @@ const FIELD_WAYPOINTS: ReadonlyArray<{ at: number; state: CameraState }> = [
       fov: 38,
     },
   },
-  { at: 0.8, state: { px: -1.1, py: 0.9, pz: 8.6, tx: 0, ty: 0, tz: 0, fov: 40 } },
+  { at: 0.74, state: { px: -1.1, py: 0.9, pz: 8.6, tx: 0, ty: 0, tz: 0, fov: 40 } },
   {
     at: 1,
     state: {

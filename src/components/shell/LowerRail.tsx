@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useField } from "@/components/field-provider";
 import { site } from "@/data/site";
 import { CalibrationSequence } from "./CalibrationSequence";
-import { MotionToggle } from "./MotionToggle";
 import { PhaseReadout } from "./PhaseReadout";
 
 /** Quiet status rail: section, station, shortcuts and motion in one reserved
@@ -95,7 +94,6 @@ export function LowerRail() {
             </Link>
           ))}
         </nav>
-        <MotionToggle />
       </div>
     </div>
   );

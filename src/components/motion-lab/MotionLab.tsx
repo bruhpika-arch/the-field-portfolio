@@ -621,7 +621,7 @@ const CARDS: Array<{
     title: "3D page flythrough",
     text: "Native scroll drives a six-waypoint camera through the apparatus: approach, between structures, stations, pullback, signal. Reversible, damped, no scroll interception.",
     budget: "WP0–WP5 · fov 30–40",
-    integrated: "CameraRig + homepage journey",
+    integrated: "CameraRig homepage flythrough",
     Demo: FlythroughDemo,
   },
   {

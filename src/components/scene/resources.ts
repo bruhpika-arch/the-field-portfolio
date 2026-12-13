@@ -76,22 +76,22 @@ export function createSceneResources(): SceneResources {
 
   const materials = {
     alloy: new THREE.MeshStandardMaterial({
-      color: colour(tokens.alloy, tokens.frost, 0.22),
+      color: colour(tokens.alloy, tokens.frost, 0.35),
       // No environment map in this scene: near-full metalness renders black
-      // under three lights alone. 0.6 keeps a diffuse machined read with
+      // under three lights alone. 0.45 keeps a diffuse machined read with
       // flat-normal specular breaks from the key light.
-      metalness: 0.6,
-      roughness: 0.34,
-      side: THREE.DoubleSide,
-    }),
-    alloyDark: new THREE.MeshStandardMaterial({
-      color: colour(tokens.alloy, tokens.graphite, 0.52),
-      metalness: 0.55,
+      metalness: 0.45,
       roughness: 0.42,
       side: THREE.DoubleSide,
     }),
+    alloyDark: new THREE.MeshStandardMaterial({
+      color: colour(tokens.alloy, tokens.graphite, 0.32),
+      metalness: 0.4,
+      roughness: 0.5,
+      side: THREE.DoubleSide,
+    }),
     ceramic: new THREE.MeshStandardMaterial({
-      color: tokens.graphite,
+      color: colour(tokens.graphite, tokens.frost, 0.1),
       metalness: 0.06,
       roughness: 0.86,
       side: THREE.DoubleSide,

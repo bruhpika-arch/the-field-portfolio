@@ -95,3 +95,10 @@ source, a sanitized PDF was generated from that print view with headless Chromiu
 `public/cv/harshith-bhardwaz-kenkari-cv.pdf`. The raw LaTeX source (which contains private identifiers)
 is deliberately kept outside the repository; the PDF's extracted text was scanned and contains no roll
 number, phone number or student email.
+
+## 8. V4 multi-experience deferral `[Manager]` (2026-12-13)
+
+- **Decision:** V4 (multi-experience portfolio — selector homepage plus THE FIELD / THE EDITORIAL / THE TERMINAL / THE LAB over one shared content source) is registered as **PLANNED in `docs/ROADMAP.md` and `docs/TODO.md`, and is not implemented**. `[Manager]`
+- **Rationale:** the owner brief gates V4 on V2 approval, V3 approval, review of the shared content architecture, an approved design/research phase, and an explicit instruction to start. V2 (QA-passed baseline) and V3 (final QA PASS, `docs/QA_REPORT.md`, with V05 a documented non-blocking FAIL) are complete, but the remaining gates are open; satisfied dependencies do not authorise early implementation, and no V4 work happens during V2/V3 follow-ups. `[Manager]`
+- **Consequence:** specialists receive no V4 path ownership and write no V4 code until the gate passes; the architecture reservation lives in `docs/CONTRACTS.md` ("Future reservation — V4"), and the manager owns any future routing decision (today `/` is THE FIELD home; the brief's selector-at-`/` proposal is undecided and must preserve direct URLs/history for existing routes). `[Manager]`
+- **Detailed-brief registration (2026-12-13):** the owner's detailed V4 choreography/animation/switching/proof specification and moodboard were received and integrated into `docs/ROADMAP.md`, `docs/TODO.md` and `docs/CONTRACTS.md`. Receipt of the detailed brief is **not** phase approval: implementation still requires the shared-content review, prototype approval before building all four experiences, and explicit owner approval. V4 proof, when built, must be screen recordings of the running application — static screenshots are not accepted for interaction claims. `[Manager]`

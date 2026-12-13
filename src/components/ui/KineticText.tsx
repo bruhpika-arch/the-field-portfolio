@@ -17,6 +17,9 @@ export interface KineticTextProps {
   reveal?: boolean;
   /** Delay of the first unit, in ms, so the arrival can be staged. */
   delay?: number;
+  /** Wait until the block scrolls into view before revealing (default:
+   *  reveal on mount, for above-the-fold arrival text). */
+  inView?: boolean;
   /** Scroll-tied tracking endpoints in em. Clamped to ±0.01em of `trackFrom`. */
   trackFrom?: number;
   trackTo?: number;
@@ -44,6 +47,7 @@ export function KineticText({
   mode = "word",
   reveal = false,
   delay = 0,
+  inView = false,
   trackFrom,
   trackTo,
   scaleFrom,
@@ -89,7 +93,9 @@ export function KineticText({
     }
 
     let animation: JSAnimation | undefined;
-    const frame = window.requestAnimationFrame(() => {
+    let frame = 0;
+    let observer: IntersectionObserver | undefined;
+    const play = () => {
       animation = animate(elements, {
         opacity: [0, 1],
         y: ["0.28em", "0em"],
@@ -98,14 +104,32 @@ export function KineticText({
         delay: stagger(mode === "letter" ? 18 : 55, { start: delay }),
         ease: "outCubic",
       });
-    });
+    };
+
+    if (inView && typeof IntersectionObserver !== "undefined" && rootRef.current) {
+      // Below-fold text reveals when reached, not on mount. If it is already
+      // intersecting on load the observer fires immediately, matching mount.
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            play();
+            observer?.disconnect();
+          }
+        },
+        { threshold: 0.2, rootMargin: "0px 0px -8% 0px" },
+      );
+      observer.observe(rootRef.current);
+    } else {
+      frame = window.requestAnimationFrame(play);
+    }
 
     return () => {
       window.cancelAnimationFrame(frame);
+      observer?.disconnect();
       animation?.pause();
       clear();
     };
-  }, [reveal, mode, delay, state.motion, text]);
+  }, [reveal, mode, delay, inView, state.motion, text]);
 
   // Scroll/energy response: read the shared signal refs, write ≤10 Hz.
   useEffect(() => {

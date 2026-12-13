@@ -45,8 +45,8 @@ const GIMBAL: ReadonlyArray<
     radius: 2.3,
     start: 35,
     end: 185,
-    width: 0.17,
-    depth: 0.2,
+    width: 0.3,
+    depth: 0.3,
     offset: [-0.38, 0.18, -0.3],
     tilt: [0.22, 0.12, 0.08],
     kind: "alloy",
@@ -55,23 +55,22 @@ const GIMBAL: ReadonlyArray<
     radius: 1.88,
     start: 170,
     end: 300,
-    width: 0.16,
-    depth: 0.19,
+    width: 0.26,
+    depth: 0.26,
     offset: [0.42, -0.14, 0.05],
     tilt: [0.14, -0.38, -0.1],
     kind: "alloyDark",
   },
-  // Third band removed in the object redesign: its tilted segment read as
-  // disconnected shards and closed the other two arcs into a full rim.
   // Two masses (upper-left hero arc + lower-right counter arc) with an
-  // open upper-right wedge carry the silhouette instead.
+  // open upper-right wedge carry the silhouette. Bands are wide and deep
+  // enough to read as machined masses at hero distance, not hairlines.
 ];
 
-/** Three short segmented rings at different depths/tilts; ticks are shared. */
+/** One segmented scale ring attached to the assembly, carrying the etched
+ *  ticks in the same tilted group (the previous three free-floating arcs
+ *  read as disconnected shards, and their ticks ignored the tilt). */
 const INNER: ReadonlyArray<ArcBandSpec & { centre: Vec3; tilt: Vec3 }> = [
-  { radius: 1.12, start: 28, end: 78, width: 0.11, depth: 0.14, centre: [-0.1, 0.05, -0.25], tilt: [0.18, 0.1, 0] },
-  { radius: 1.3, start: 150, end: 198, width: 0.105, depth: 0.13, centre: [0.08, -0.03, 0.18], tilt: [0, -0.22, 0.12] },
-  { radius: 1.46, start: 272, end: 318, width: 0.1, depth: 0.12, centre: [-0.06, 0.02, 0.42], tilt: [-0.12, 0.06, 0.3] },
+  { radius: 1.58, start: 24, end: 216, width: 0.13, depth: 0.17, centre: [0.02, 0.02, -0.12], tilt: [0.16, 0.08, 0.04] },
 ];
 
 /**
@@ -80,13 +79,13 @@ const INNER: ReadonlyArray<ArcBandSpec & { centre: Vec3; tilt: Vec3 }> = [
  * the core and read as bicycle spokes around a wheel.
  */
 const TRUSS: ReadonlyArray<{ from: Vec3; to: Vec3; thickness: number; kind: MemberKey }> = [
-  { from: [-2.0, 1.05, -0.35], to: [-0.3, 0.05, 0.3], thickness: 0.055, kind: "probe" },
-  { from: [1.5, -1.1, -0.2], to: [0.22, -0.2, 0.35], thickness: 0.045, kind: "alloyDark" },
-  { from: [-0.7, 1.75, -0.45], to: [-0.15, 0.3, 0.1], thickness: 0.035, kind: "alloy" },
+  { from: [-2.0, 1.05, -0.35], to: [-0.3, 0.05, 0.3], thickness: 0.09, kind: "probe" },
+  { from: [1.5, -1.1, -0.2], to: [0.22, -0.2, 0.35], thickness: 0.075, kind: "alloyDark" },
+  { from: [-0.7, 1.75, -0.45], to: [-0.15, 0.3, 0.1], thickness: 0.065, kind: "alloy" },
 ];
 
-const PROBE_TIP: Vec3 = [0.62, -0.34, 0.92];
-const TIP_SCALE = 0.03;
+const PROBE_TIP: Vec3 = [0.7, -0.38, 1.02];
+const TIP_SCALE = 0.045;
 
 /**
  * The hero Aperture Assembly. Arrival progress values come from one GSAP
@@ -107,13 +106,15 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
   const ticks = useMemo<TickArcSpec[]>(
     () =>
       INNER.map((arc) => ({
-        centre: arc.centre,
+        // Ticks render inside the ring's tilted group, so their geometry is
+        // centred on the local origin and the group applies the transform.
+        centre: [0, 0, 0] as Vec3,
         radius: arc.radius,
         start: arc.start,
         end: arc.end,
         step: 5,
         majorEvery: 6,
-        length: 0.085,
+        length: 0.11,
       })),
     [],
   );
@@ -292,7 +293,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
     // Frosted surfaces gently catch the ambient light within the approved
     // 0.12–0.18 alpha range. A soft sawtooth keeps a near-constant change
     // across any 500 ms window without a strobe or a sine's dead phase.
-    heroFrostRef.current.opacity = 0.07 + 0.04 * shimmerWave(time) * v.done;
+    heroFrostRef.current.opacity = 0.1 + 0.08 * shimmerWave(time) * v.done;
 
     // FE-04: beat sweep is GSAP-owned, ambient sweep is delta-time owned.
     const cycle = time % 7;
@@ -353,13 +354,16 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
         </group>
       ))}
 
-      {/* Segmented inner scale with merged, etched calibration ticks. */}
+      {/* Segmented scale ring with merged, etched calibration ticks — ticks
+          live in the ring's own tilted group so marks sit on the band. */}
       {INNER.map((arc, index) => (
-        <mesh key={arc.radius} geometry={inner[index]} material={m.alloyDark} position={arc.centre} rotation={arc.tilt} />
+        <group key={arc.radius} position={arc.centre} rotation={arc.tilt}>
+          <mesh geometry={inner[index]} material={m.alloyDark} />
+          <lineSegments geometry={etchedTicks} material={active ? m.etchActive : m.etch} />
+          {/* FE-04 optical sweep over the tick path, never an emissive glow. */}
+          <lineSegments geometry={etchedTicks} material={tickSweep} renderOrder={2} />
+        </group>
       ))}
-      <lineSegments geometry={etchedTicks} material={active ? m.etchActive : m.etch} />
-      {/* FE-04 optical sweep over the tick path, never an emissive glow. */}
-      <lineSegments geometry={etchedTicks} material={tickSweep} renderOrder={2} />
 
       {/* Unequal truss members with a dominant diagonal and bolted joints. */}
       {TRUSS.map((member, index) => (
@@ -377,7 +381,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
         [-2.0, 1.05, -0.35],
         [1.5, -1.1, -0.2],
       ].map((joint, index) => (
-        <mesh key={index} geometry={g.sphere} material={m.probe} position={joint as Vec3} scale={[0.06, 0.06, 0.06]} />
+        <mesh key={index} geometry={g.sphere} material={m.probe} position={joint as Vec3} scale={[0.09, 0.09, 0.09]} />
       ))}
 
       {/*
@@ -392,12 +396,15 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
         }}
         rotation={[-0.12, -0.38, 0.1]}
       >
-        <mesh geometry={g.drum} material={m.alloyDark} position={[0, 0, 0.05]} rotation={[Math.PI / 2, 0, 0]} scale={[0.42, 0.72, 0.42]} />
-        <mesh geometry={g.disc} material={m.ceramic} position={[0, 0, -0.23]} rotation={[Math.PI / 2, 0, 0]} scale={[0.4, 0.4, 1]} />
-        <mesh geometry={g.torus} material={m.alloy} position={[0, 0, 0.44]} scale={0.44} />
+        <mesh geometry={g.drum} material={m.alloyDark} position={[0, 0, 0.05]} rotation={[Math.PI / 2, 0, 0]} scale={[0.62, 0.85, 0.62]} />
+        <mesh geometry={g.disc} material={m.ceramic} position={[0, 0, -0.3]} rotation={[Math.PI / 2, 0, 0]} scale={[0.58, 0.58, 1]} />
+        {/* Frosted face attached to the drum front: catches the key light and
+            the travelling sweep, giving the core a solid readable face. */}
+        <mesh geometry={g.disc} material={heroFrost} position={[0, 0, 0.34]} rotation={[Math.PI / 2, 0, 0]} scale={[0.5, 0.5, 0.3]} />
+        <mesh geometry={g.torus} material={m.alloy} position={[0, 0, 0.52]} scale={0.62} />
         {/* Dark optical lens with six aperture blades; one specular, no glow. */}
-        <mesh geometry={g.disc} material={m.lens} position={[0, 0, 0.49]} rotation={[Math.PI / 2, 0, 0]} scale={[0.24, 0.18, 0.24]} />
-        <mesh geometry={g.disc} material={lensSweep} position={[0, 0, 0.504]} rotation={[Math.PI / 2, 0, 0]} scale={[0.24, 0.18, 0.24]} renderOrder={2} />
+        <mesh geometry={g.disc} material={m.lens} position={[0, 0, 0.57]} rotation={[Math.PI / 2, 0, 0]} scale={[0.34, 0.26, 0.34]} />
+        <mesh geometry={g.disc} material={lensSweep} position={[0, 0, 0.585]} rotation={[Math.PI / 2, 0, 0]} scale={[0.34, 0.26, 0.34]} renderOrder={2} />
         {Array.from({ length: 6 }, (_, index) => {
           const angle = (index / 6) * Math.PI * 2;
           return (
@@ -408,9 +415,9 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
               }}
               geometry={g.box}
               material={m.alloyDark}
-              position={[Math.cos(angle) * 0.17, Math.sin(angle) * 0.17, 0.52]}
+              position={[Math.cos(angle) * 0.24, Math.sin(angle) * 0.24, 0.6]}
               rotation={[0, 0, angle + Math.PI / 2]}
-              scale={[0.13, 0.024, 0.012]}
+              scale={[0.18, 0.035, 0.014]}
             />
           );
         })}
@@ -419,22 +426,22 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
       {/* Precision probe: collar, shaft, conical tip, counterweight. The
           collar sits on the yawed core face (rotated [0.2,-0.1,0.42] by the
           core group's -0.38 yaw). */}
-      <mesh geometry={g.sphere} material={m.probe} position={[0.04, -0.09, 0.47]} scale={[0.075, 0.075, 0.075]} />
+      <mesh geometry={g.sphere} material={m.probe} position={[0.04, -0.09, 0.55]} scale={[0.1, 0.1, 0.1]} />
       <group
         ref={(node) => {
           probeRefs.current[0] = node;
         }}
       >
-        <SegmentMesh from={[0.04, -0.09, 0.47]} to={[0.56, -0.3, 0.8]} thickness={0.034} geometry={g.rod} material={m.probe} />
+        <SegmentMesh from={[0.04, -0.09, 0.55]} to={[0.62, -0.34, 0.88]} thickness={0.05} geometry={g.rod} material={m.probe} />
       </group>
       <group
         ref={(node) => {
           probeRefs.current[1] = node;
         }}
       >
-        <SegmentMesh from={[0.54, -0.29, 0.77]} to={PROBE_TIP} thickness={0.05} geometry={g.cone} material={m.probe} />
+        <SegmentMesh from={[0.6, -0.33, 0.85]} to={PROBE_TIP} thickness={0.07} geometry={g.cone} material={m.probe} />
       </group>
-      <mesh geometry={g.sphere} material={m.ceramic} position={[-0.06, 0.1, 0.06]} scale={[0.14, 0.14, 0.14]} />
+      <mesh geometry={g.sphere} material={m.ceramic} position={[-0.06, 0.1, 0.06]} scale={[0.18, 0.18, 0.18]} />
       <mesh
         ref={tipRef}
         geometry={g.sphere}

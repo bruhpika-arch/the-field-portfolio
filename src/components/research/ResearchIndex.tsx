@@ -8,9 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import Link from "next/link";
-import { SceneMount } from "@/components/scene";
-import { KineticText } from "@/components/ui";
-import { SceneGate } from "@/components/shell";
+import { KineticText, Reveal } from "@/components/ui";
 import { useField } from "@/components/field-provider";
 import { projects } from "@/data/projects";
 import {
@@ -23,23 +21,20 @@ import { StationPreview, type PreviewVariant } from "./StationPreview";
 import styles from "./research.module.css";
 
 const variants: PreviewVariant[] = ["evidence", "knowledge", "thermal"];
-const railTicks = ["0.00", "0.25", "0.50", "0.75", "1.00"];
 
 /**
- * One measurement stage with three spatially separated apparatuses, not a card
- * grid. Hover/focus/arrow keys select a station; the text list below is the
- * complete keyboard/screen-reader equivalent and mirrors the same selection.
+ * Clean three-station grid in normal flow: preview schematic, then its full
+ * text label inside the same link. No fixed-height stage, no absolutely
+ * positioned stations, no background 3D ghost trio competing with the DOM
+ * previews, and no second duplicated list below — this grid is the index.
  *
- * FX-09: when the 3D cylinder rotates, `effectBus.signals.carouselIndex` is
- * mirrored into aria-current and station highlighting at ≤10 Hz. The mirror
- * writes DOM attributes through refs only; it never sets React state per frame.
+ * FX-09: the selected station is mirrored into aria-current, highlighting
+ * and the status line at most every 100ms, written through refs only.
  */
 export function ResearchIndex() {
   const { setHovered, setActiveStation, setInspectorOpen, effectBus } = useField();
   const animated = useAnimatedMotion();
   const stationRefs = useRef<(HTMLAnchorElement | null)[]>([]);
-  const linkRefs = useRef<(HTMLAnchorElement | null)[]>([]);
-  const railRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const mirrored = useRef(0);
   const timeline = useEffectTimeline();
@@ -53,16 +48,6 @@ export function ResearchIndex() {
       station.dataset.mirrored = active ? "true" : "false";
       if (active) station.setAttribute("aria-current", "true");
       else station.removeAttribute("aria-current");
-    });
-    linkRefs.current.forEach((link, position) => {
-      if (!link) return;
-      const active = position === index;
-      link.classList.toggle(styles.linkActive, active);
-      if (active) link.setAttribute("aria-current", "true");
-      else link.removeAttribute("aria-current");
-    });
-    railRefs.current.forEach((mark, position) => {
-      mark?.setAttribute("data-active", position === index ? "true" : "false");
     });
     if (statusRef.current) {
       statusRef.current.textContent = `Station ${projects[index].index} / ${projects[index].station} selected`;
@@ -97,8 +82,6 @@ export function ResearchIndex() {
     [applyMirror, dispatchTravel, effectBus, setActiveStation, setHovered],
   );
 
-  // Initial DOM state is written from the bus (0 on a deep link or first load)
-  // before the first paint-sensitive effect; FX-08 entry settle follows.
   useEffect(() => {
     applyMirror(effectBus.signals.carouselIndex);
     timeline.start("clip");
@@ -143,9 +126,6 @@ export function ResearchIndex() {
 
   return (
     <section className={styles.index} aria-label="Research station index">
-      <SceneGate>
-        <SceneMount className={styles.indexScene} />
-      </SceneGate>
       <div className={styles.indexBody}>
         <header className={styles.indexMasthead}>
           <span className={styles.vizKicker}>Research / instrument 03 / three stations</span>
@@ -153,31 +133,29 @@ export function ResearchIndex() {
             <KineticText as="span" text="Research instrument" reveal delay={120} />
           </h1>
           <p>
-            Three documented apparatuses occupy one measurement stage: an evidence trace left and near,
-            a knowledge engine raised at centre, and a thermal field right and receded. Select a station
-            to open its inspector, or use the station index beneath the stage.
+            Three documented apparatuses: an evidence trace, a knowledge
+            engine, and a thermal field. Select a station to open its
+            inspector.
           </p>
         </header>
 
-        <div className={styles.instrumentStage} role="group" aria-label="Three spatial research stations">
-          <div className={styles.railTop}>
-            <span aria-hidden="true">Station rail / 01—03</span>
-            <span aria-hidden="true">Illustrative previews</span>
-            <span className={styles.stationMirrorStatus} ref={statusRef} role="status" aria-live="polite">
-              Station 01 / EVIDENCE TRACE selected
-            </span>
-          </div>
+        <div className={styles.railTop}>
+          <span aria-hidden="true">Illustrative previews</span>
+          <p className={styles.stationMirrorStatus} ref={statusRef} role="status" aria-live="polite">
+            Station 01 / EVIDENCE TRACE selected
+          </p>
+        </div>
 
-          <div
-            className={styles.stationField}
-            role="group"
-            aria-label="Station facets. Use the left and right arrow keys to select a station."
-            onKeyDown={onFieldKeyDown}
-          >
-            {projects.map((project, index) => {
-              return (
+        <div
+          className={styles.stationField}
+          role="group"
+          aria-label="Three research stations. Use the left and right arrow keys to select a station."
+          onKeyDown={onFieldKeyDown}
+        >
+          {projects.map((project, index) => {
+            return (
+              <Reveal key={project.slug} className={styles.stationReveal} delay={index * 120}>
                 <Link
-                  key={project.slug}
                   href={`/research/${project.slug}`}
                   ref={(element) => {
                     stationRefs.current[index] = element;
@@ -199,85 +177,21 @@ export function ResearchIndex() {
                   <span className={styles.stationPreview}>
                     <StationPreview variant={variants[index]} />
                     <span className={styles.stationApproach} aria-hidden="true" />
-                    {(["tl", "tr", "bl", "br"] as const).map((corner) => (
-                      <span
-                        key={corner}
-                        className={styles.cornerMark}
-                        data-corner={corner}
-                        aria-hidden="true"
-                      />
-                    ))}
-                    <span className={styles.stationSchematic}>Schematic</span>
                   </span>
-                  <span className={styles.stationLeader} aria-hidden="true" />
                   <span className={styles.stationLabel}>
                     <span className={styles.stationNumber}>{project.index}</span>
                     <span className={styles.stationCategory}>{project.station}</span>
                     <span className={styles.stationTitle}>
-                      <KineticText as="span" text={project.title} reveal delay={200 + index * 110} />
+                      <KineticText as="span" text={project.title} reveal inView />
                     </span>
                     <span className={styles.stationDescription}>{project.subtitle}</span>
                     <span className={styles.stationCta}>Inspect station {project.index} ↗</span>
                   </span>
                 </Link>
-              );
-            })}
-          </div>
-
-          <div className={styles.stageRail} aria-hidden="true">
-            {railTicks.map((tick, index) => (
-              <span className={styles.railTick} key={tick}>
-                <span
-                  className={styles.railMark}
-                  ref={(element) => {
-                    railRefs.current[index] = element;
-                  }}
-                  data-active={index === 0 ? "true" : "false"}
-                />
-                <span className={styles.railValue}>{tick}</span>
-              </span>
-            ))}
-          </div>
+              </Reveal>
+            );
+          })}
         </div>
-
-        <section className={styles.textIndex} aria-labelledby="research-list-title">
-          <div className={styles.textIndexHead}>
-            <h2 id="research-list-title">Station index</h2>
-            <p>A complete text view of the three stations, usable without the spatial stage.</p>
-          </div>
-          <ol className={styles.researchList}>
-            {projects.map((project, index) => (
-              <li key={project.slug} className={styles.researchListItem}>
-                <span className={styles.listMeta}>
-                  {project.index} / {project.station}
-                </span>
-                <h3>
-                  <Link
-                    className={styles.link}
-                    ref={(element) => {
-                      linkRefs.current[index] = element;
-                    }}
-                    href={`/research/${project.slug}`}
-                    aria-current={index === 0 ? "true" : undefined}
-                    onFocus={() => selectStation(index, "pointer")}
-                    onClick={() => openStation(index)}
-                  >
-                    <KineticText as="span" text={project.title} />
-                  </Link>
-                </h3>
-                <p>{project.subtitle}</p>
-                <p>{project.summary}</p>
-                <p className={styles.listTags}>
-                  {project.tags.map((tag) => (
-                    <span className={styles.tag} key={tag}>
-                      {tag}
-                    </span>
-                  ))}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </section>
       </div>
     </section>
   );

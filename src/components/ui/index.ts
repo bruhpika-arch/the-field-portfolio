@@ -10,5 +10,7 @@ export type { StatusProps } from "./Status";
 export { SkipLink } from "./SkipLink";
 export { KineticText } from "./KineticText";
 export type { KineticTextProps } from "./KineticText";
+export { Reveal } from "./Reveal";
+export type { RevealProps } from "./Reveal";
 export { IrisReveal } from "./IrisReveal";
 export type { IrisRevealProps } from "./IrisReveal";

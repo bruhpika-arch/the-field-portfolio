@@ -20,6 +20,7 @@ Repository: <https://github.com/bruhpika-arch/the-field-portfolio>
 - [Research content and scientific integrity](#research-content-and-scientific-integrity)
 - [Accessibility and performance](#accessibility-and-performance)
 - [Multi-agent build](#multi-agent-build)
+- [Roadmap](#roadmap)
 - [Testing and delivery](#testing-and-delivery)
 
 ---
@@ -195,6 +196,10 @@ behaviour are covered by `tests/post-quantum.test.ts`.
 ## Multi-agent build
 
 The redesign is coordinated by a Portfolio Manager (the main OpenCode session) with five specialist definitions in `.opencode/agents/portfolio/`: Creative Direction, 3D Environment, Research Visualisation, Interface & Interaction, and QA & Performance. The verified environment has OpenCode v2.4.2 with `opencode/hy4-flash-free` active; subagents inherit the configured model. The manager owns shared contracts and integration review, assigns exclusive file ownership, launches specialists directly, and QA reviews independently. See [`docs/AGENT_DECISIONS.md`](docs/AGENT_DECISIONS.md) for verified capability notes.
+
+## Roadmap
+
+V2 (visual foundation) and V3 (motion experience layer) are complete. **V4 — Multi-Experience Portfolio** is **PLANNED, not implemented**: an interactive experience selector at the root opening four independently art-directed experiences — THE FIELD (immersive WebGL), THE EDITORIAL (typographic editorial), THE TERMINAL (computational interface) and THE LAB (scientific/data-driven) — all consuming one shared content source (`src/data/`). The authoritative entry is [`docs/ROADMAP.md`](docs/ROADMAP.md) with the gated checklist in [`docs/TODO.md`](docs/TODO.md) and the architecture reservation in [`docs/CONTRACTS.md`](docs/CONTRACTS.md). Current routes above are unchanged; V4 implementation begins only after the shared content architecture is reviewed, a design phase is approved, and the owner explicitly instructs it.
 
 ## Testing and delivery
 

@@ -30,7 +30,10 @@ function AssemblyRig({ children }: { children: ReactNode }) {
   const { state } = useField();
   const t = Math.min(1, Math.max(0, (state.scrollProgress - 0.55) / 0.45));
   const eased = t * t * (3 - 2 * t);
-  const scale = state.sceneMode === "field" ? 0.88 - eased * 0.07 : 0.8;
+  // Narrow portrait viewports crop the r2.3 assembly at desktop scale;
+  // pull the whole rig in so the object fits the phone width.
+  const mediaScale = state.media === "mobile" ? 0.62 : 1;
+  const scale = (state.sceneMode === "field" ? 0.88 - eased * 0.07 : 0.8) * mediaScale;
   const running = animated(state);
 
   useEffect(() => {
@@ -110,8 +113,8 @@ export default function CanvasScene() {
         <AmbientTicker quality={quality} />
         <ArrivalProvider>
           {/* Three lights maximum: Frost key, Graphite fill, conditional Glacier rim. */}
-          <ambientLight intensity={0.46} color={tokens.frost} />
-          <directionalLight position={[-4, 6, 7]} intensity={1.75} color={tokens.frost} />
+          <ambientLight intensity={0.55} color={tokens.frost} />
+          <directionalLight position={[-4, 6, 7]} intensity={2.0} color={tokens.frost} />
           <directionalLight position={[6, 1, 3]} intensity={0.46} color={tokens.graphite} />
           <RimLight />
 

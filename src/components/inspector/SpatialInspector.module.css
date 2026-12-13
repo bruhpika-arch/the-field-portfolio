@@ -516,12 +516,20 @@
 }
 
 .panelScroll > div {
-  animation: panel-reveal 360ms var(--field-ease) backwards;
+  animation: panel-reveal 560ms var(--field-ease) backwards;
 }
 
 @keyframes panel-reveal {
-  from { opacity: 0.6; transform: translateY(3px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0.15;
+    transform: translateY(14px);
+    clip-path: inset(0 0 10% 0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

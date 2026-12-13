@@ -1,4 +1,4 @@
-import { Status } from "@/components/ui";
+import { KineticText, Reveal, Status } from "@/components/ui";
 import { site } from "@/data/site";
 
 /** Quiet signal panel: one clear email channel, verified external records. */
@@ -10,11 +10,16 @@ export function ChannelPanel() {
         data-reticle-target="OPEN CHANNEL / TRANSMISSION"
       >
         <div>
-          <p className="field-mono field-page__eyebrow">CHANNEL / 04 — SIGNAL</p>
+          <KineticText
+            as="p"
+            className="field-mono field-page__eyebrow"
+            text="Channel / 04 — Signal"
+            mode="letter"
+            reveal
+          />
           <h1 className="field-display field-page__title">
-            OPEN
-            <br />
-            CHANNEL
+            <KineticText as="span" className="field-page__title-line" text="Open" reveal delay={120} />
+            <KineticText as="span" className="field-page__title-line" text="Channel" reveal delay={200} />
           </h1>
         </div>
         <dl className="field-page__meta">
@@ -33,11 +38,17 @@ export function ChannelPanel() {
         </dl>
       </header>
 
-      <section className="field-channel" aria-labelledby="channel-statement">
+      <Reveal>
+        <section className="field-channel" aria-labelledby="channel-statement">
         <div>
-          <h2 className="field-channel__lede" id="channel-statement">
-            For research conversations, engineering projects and collaboration.
-          </h2>
+          <KineticText
+            as="h2"
+            id="channel-statement"
+            className="field-channel__lede"
+            text="For research conversations, engineering projects and collaboration."
+            reveal
+            inView
+          />
 
           <div className="field-channel__signal" aria-hidden="true" />
 
@@ -103,7 +114,8 @@ export function ChannelPanel() {
             <dd>04 / SIGNAL</dd>
           </div>
         </dl>
-      </section>
+        </section>
+      </Reveal>
     </div>
   );
 }
