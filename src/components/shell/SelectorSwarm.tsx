@@ -1,0 +1,364 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
+import { gsap } from "gsap";
+import { useField } from "@/components/field-provider";
+import { AgentGlyph } from "./AgentGlyph";
+import type { SwarmAgentId } from "@/types";
+
+export const SELECTOR_SWARM_SEEN_KEY = "field:v4:selector-swarm-seen";
+export const SELECTOR_REPLAY_EVENT = "field:selector-swarm-replay";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+interface MiniAgent {
+  id: SwarmAgentId;
+  label: string;
+  color: string;
+  at: number;
+  tilt: number;
+}
+
+const DESKTOP_AGENTS: ReadonlyArray<MiniAgent> = [
+  { id: "structure", label: "ARCHITECT", color: "#91beb4", at: 0.3, tilt: -8 },
+  { id: "type", label: "TYPOGRAPHER", color: "#e6eceb", at: 1.15, tilt: -4 },
+  { id: "research", label: "NAVIGATOR", color: "#91beb4", at: 1.95, tilt: 6 },
+  { id: "supervisor", label: "SUPERVISOR", color: "#89849F", at: 2.55, tilt: 0 },
+];
+const MOBILE_AGENTS: ReadonlyArray<SwarmAgentId> = ["structure", "supervisor"];
+
+const EDITABLE =
+  'input, textarea, select, [contenteditable="true"], [role="textbox"]';
+const INTERACTIVE =
+  'a[href], button, input, textarea, select, [contenteditable="true"]';
+
+function cssPx(name: string, fallback: number): number {
+  const parsed = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue(name),
+  );
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+/**
+ * Selector landing construction (Swarm Construction §9, lite): four cursor
+ * agents travel the masthead and portal edges, drawing the same palette
+ * proxy strokes as the FIELD swarm. Content, portals and links are in the
+ * DOM from first paint and fully clickable throughout; the overlay is
+ * aria-hidden and pointer-inert. First visit only (own seen key, so the
+ * FIELD swarm keeps its own flag); Replay construction in the selector
+ * footer replays it. REDUCED/OFF mount nothing.
+ */
+export function SelectorSwarm() {
+  const { state } = useField();
+  const svgRef = useRef<SVGSVGElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const timelineRef = useRef<gsap.core.Timeline | null>(null);
+  const chipRefs = useRef<Partial<Record<SwarmAgentId, HTMLDivElement | null>>>({});
+  const finishedRef = useRef(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [running, setRunning] = useState(false);
+  const [runKey, setRunKey] = useState(0);
+
+  const staticMode = state.motion === "reduced" || state.motionOff;
+  const mobile = state.media !== "desktop";
+  const agents = DESKTOP_AGENTS.filter(
+    (agent) => !mobile || MOBILE_AGENTS.includes(agent.id),
+  );
+
+  const persistSeen = useCallback(() => {
+    try {
+      window.localStorage.setItem(SELECTOR_SWARM_SEEN_KEY, "1");
+    } catch {
+      // Blocked storage: construction simply replays next visit.
+    }
+  }, []);
+
+  const finish = useCallback(() => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    timelineRef.current?.kill();
+    timelineRef.current = null;
+    if (svgRef.current) svgRef.current.replaceChildren();
+    for (const chip of Object.values(chipRefs.current)) {
+      if (chip) chip.style.opacity = "0";
+    }
+    if (rootRef.current) rootRef.current.hidden = true;
+    setRunning(false);
+    persistSeen();
+  }, [persistSeen]);
+
+  useEffect(() => {
+    const onReplay = () => setRunKey((value) => value + 1);
+    window.addEventListener(SELECTOR_REPLAY_EVENT, onReplay);
+    return () => window.removeEventListener(SELECTOR_REPLAY_EVENT, onReplay);
+  }, []);
+
+  useEffect(() => {
+    if (staticMode) return;
+    let seen = false;
+    try {
+      seen = window.localStorage.getItem(SELECTOR_SWARM_SEEN_KEY) === "1";
+    } catch {
+      seen = false;
+    }
+    if (seen && runKey === 0) return;
+
+    queueMicrotask(() =>
+      setSlot(document.getElementById("field-calibration-slot")),
+    );
+    const svg = svgRef.current;
+    const root = rootRef.current;
+    if (!svg || !root) return;
+    root.hidden = false;
+    finishedRef.current = false;
+    setRunning(true);
+
+    const header = cssPx("--field-header-height", 56);
+    const rail = cssPx("--field-rail-height", 52);
+    const vw = window.innerWidth;
+    const vh = Math.max(240, window.innerHeight - header - rail);
+    svg.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
+
+    const boxOf = (selector: string) => {
+      const el = document.querySelector<HTMLElement>(selector);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.left, y: r.top - header, w: r.width, h: r.height };
+    };
+    const masthead = boxOf('[data-selector="masthead"]');
+    const invitation = boxOf('[data-selector="invitation"]');
+    const discipline = boxOf('[data-selector="discipline"]');
+    const direct = boxOf('[data-selector="direct"]');
+    const portals = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-selector-portal]"),
+    )
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left, y: r.top - header, w: r.width, h: r.height };
+      })
+      .filter((b) => b.y > 8 && b.y < vh - 8);
+
+    const includedHere = DESKTOP_AGENTS.filter(
+      (agent) => !mobile || MOBILE_AGENTS.includes(agent.id),
+    );
+    interface Meta { el: SVGElement; agent: SwarmAgentId; kind: "stroke" | "fade"; len: number; late: number }
+    const metas: Meta[] = [];
+    const included = new Set(includedHere.map((a) => a.id));
+    const make = <T extends SVGElement>(tag: string, agent: SwarmAgentId, kind: Meta["kind"], late = 0): T | null => {
+      if (!included.has(agent)) return null;
+      const el = document.createElementNS(SVG_NS, tag) as T;
+      el.setAttribute("data-agent", agent);
+      el.setAttribute("vector-effect", "non-scaling-stroke");
+      svg.appendChild(el);
+      const meta: Meta = { el, agent, kind, len: 0, late };
+      metas.push(meta);
+      return el;
+    };
+    const dashed = (meta: Meta) => {
+      const el = meta.el as unknown as SVGGeometryElement;
+      let len = 0;
+      try {
+        len = typeof el.getTotalLength === "function" ? el.getTotalLength() : 0;
+      } catch {
+        len = 0;
+      }
+      if (!len) {
+        el.setAttribute("pathLength", "100");
+        len = 100;
+      }
+      el.setAttribute("stroke-dasharray", `${Math.ceil(len)}`);
+      el.setAttribute("stroke-dashoffset", `${Math.ceil(len)}`);
+      el.style.opacity = "0";
+      meta.len = len;
+    };
+    const line = (agent: SwarmAgentId, x1: number, y1: number, x2: number, y2: number, late = 0) => {
+      const el = make<SVGLineElement>("line", agent, "stroke", late);
+      if (!el) return;
+      el.setAttribute("x1", String(x1));
+      el.setAttribute("x2", String(x2));
+      el.setAttribute("y1", String(y1));
+      el.setAttribute("y2", String(y2));
+      dashed(metas[metas.length - 1]);
+    };
+
+    if (masthead) {
+      const frame = make<SVGRectElement>("rect", "structure", "stroke");
+      if (frame) {
+        frame.setAttribute("x", String(masthead.x - 8));
+        frame.setAttribute("y", String(masthead.y - 8));
+        frame.setAttribute("width", String(masthead.w + 16));
+        frame.setAttribute("height", String(masthead.h + 16));
+        dashed(metas[metas.length - 1]);
+      }
+    }
+    portals.forEach((portal, i) => {
+      line("structure", portal.x - 4, portal.y - 6, portal.x + portal.w + 4, portal.y - 6, 0.35 + i * 0.22);
+    });
+    if (invitation) {
+      line("type", invitation.x, invitation.y + invitation.h - 2, invitation.x + invitation.w, invitation.y + invitation.h - 2);
+    }
+    if (discipline) {
+      line("type", discipline.x, discipline.y + discipline.h - 2, discipline.x + discipline.w, discipline.y + discipline.h - 2, 0.3);
+    }
+    if (direct) {
+      line("research", direct.x, direct.y + direct.h - 2, direct.x + Math.min(direct.w, 420), direct.y + direct.h - 2);
+    }
+    if (masthead) {
+      line("supervisor", masthead.x - 12, masthead.y + masthead.h + 10, masthead.x + masthead.w + 12, masthead.y + masthead.h + 10, 0.25);
+    }
+    const firstPortal = portals[0];
+    if (firstPortal) {
+      const corners: Array<readonly [number, number, number, number]> = [
+        [firstPortal.x - 4, firstPortal.y - 4, 12, 12],
+        [firstPortal.x + firstPortal.w + 4, firstPortal.y - 4, -12, 12],
+      ];
+      corners.forEach(([x, y, dx, dy], i) => {
+        const el = make<SVGPathElement>("path", "supervisor", "fade", 0.55 + i * 0.12);
+        if (!el) return;
+        el.setAttribute("d", `M0 ${dy}V0H${dx}`);
+        el.setAttribute("transform", `translate(${x} ${y})`);
+        el.style.opacity = "0";
+      });
+    }
+
+    const T = mobile ? 0.7 : 1;
+    const totalS = 3.3 * T;
+    const tl = gsap.timeline({
+      paused: true,
+      onComplete: () => finish(),
+    });
+    timelineRef.current = tl;
+
+    const route = (
+      agent: MiniAgent,
+      entry: readonly [number, number],
+      target: readonly [number, number],
+      exitTo: readonly [number, number],
+    ): number => {
+      const chip = chipRefs.current[agent.id];
+      if (!chip) return agent.at * T + 1.05 * T;
+      const t0 = agent.at * T;
+      const dx = target[0] - entry[0];
+      const dy = target[1] - entry[1];
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const staging: readonly [number, number] = [target[0] - ux * 80, target[1] - uy * 80];
+      const pull: readonly [number, number] = [target[0] - ux * 100, target[1] - uy * 100];
+      gsap.set(chip, { x: entry[0], y: entry[1], opacity: 0, rotation: agent.tilt });
+      tl.fromTo(chip, { x: entry[0], y: entry[1], opacity: 0, rotation: agent.tilt },
+        { x: staging[0], y: staging[1], opacity: 1, duration: 0.55 * T, ease: "power3.out" }, t0);
+      tl.to(chip, { x: pull[0], y: pull[1], duration: 0.16 * T, ease: "power2.in" }, t0 + 0.55 * T);
+      tl.to(chip, { x: target[0], y: target[1], rotation: 0, duration: 0.34 * T, ease: "back.out(1.6)" }, t0 + 0.71 * T);
+      tl.to(chip, { x: exitTo[0], y: exitTo[1], opacity: 0, duration: 0.45 * T, ease: "power2.in" }, t0 + 1.35 * T);
+      return t0 + 1.05 * T;
+    };
+
+    const strikeAt = new Map<SwarmAgentId, number>();
+    const arch = DESKTOP_AGENTS[0];
+    const sup = DESKTOP_AGENTS[3];
+    if (masthead && included.has("structure")) {
+      strikeAt.set("structure", route(arch, [-24, -16], [masthead.x - 8, masthead.y - 8], [-30, 40]));
+    }
+    if (invitation && included.has("type")) {
+      strikeAt.set("type", route(DESKTOP_AGENTS[1], [-24, vh * 0.45], [invitation.x + 6, invitation.y + invitation.h - 2], [-30, vh * 0.3]));
+    }
+    if (direct && included.has("research")) {
+      strikeAt.set("research", route(DESKTOP_AGENTS[2], [vw + 24, vh * 0.82], [direct.x + 4, direct.y + direct.h - 2], [vw + 30, vh * 0.7]));
+    }
+    if (firstPortal && included.has("supervisor")) {
+      strikeAt.set("supervisor", route(sup, [vw * 0.82, -20], [firstPortal.x + firstPortal.w + 4, firstPortal.y - 4], [vw + 24, -20]));
+    }
+
+    for (const meta of metas) {
+      const base = strikeAt.get(meta.agent);
+      if (base === undefined) continue;
+      if (meta.kind === "stroke") {
+        tl.fromTo(meta.el,
+          { strokeDashoffset: meta.len, opacity: 0 },
+          { strokeDashoffset: 0, opacity: 1, duration: 0.55 * T, ease: "power2.inOut" },
+          base + meta.late * T);
+      } else {
+        tl.fromTo(meta.el, { opacity: 0 },
+          { opacity: 1, duration: 0.25 * T, ease: "power1.out" },
+          base + meta.late * T);
+      }
+    }
+    if (metas.length) {
+      tl.to(metas.map((m) => m.el), { opacity: 0, duration: 0.3 * T, stagger: 0.012 }, totalS - 0.5 * T);
+    }
+    tl.seek(0);
+    tl.play();
+
+    const onTouch = (event: PointerEvent) => {
+      if (event.pointerType === "touch") finish();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || finishedRef.current) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.(EDITABLE)) return;
+      if (event.key === "Enter" && target?.closest?.(INTERACTIVE)) return;
+      if (event.key === "Escape" || event.key === "Enter") finish();
+    };
+    const onResize = () => finish();
+    const onPageHide = () => {
+      if (!finishedRef.current) persistSeen();
+    };
+    window.addEventListener("pointerdown", onTouch, { passive: true });
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
+    window.addEventListener("pagehide", onPageHide);
+
+    return () => {
+      window.removeEventListener("pointerdown", onTouch);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("pagehide", onPageHide);
+      timelineRef.current?.kill();
+      timelineRef.current = null;
+      svg.replaceChildren();
+      root.hidden = true;
+      setRunning(false);
+      if (!finishedRef.current) persistSeen();
+    };
+  }, [finish, mobile, persistSeen, runKey, staticMode]);
+
+  if (staticMode) return null;
+
+  return (
+    <>
+      <div ref={rootRef} className="field-swarm" hidden aria-hidden="true" data-running={running}>
+        <svg ref={svgRef} className="field-swarm__proxies" aria-hidden="true" focusable="false" />
+        {agents.map((agent) => (
+          <div
+            key={agent.id}
+            ref={(element) => {
+              chipRefs.current[agent.id] = element;
+            }}
+            className="field-swarm__cursor"
+            data-agent={agent.id}
+            style={{ "--agent-color": agent.color } as CSSProperties}
+          >
+            <AgentGlyph id={agent.id} />
+            <span className="field-swarm__cursor-label">{agent.label}</span>
+          </div>
+        ))}
+      </div>
+      {running && slot
+        ? createPortal(
+            <button
+              type="button"
+              className="field-swarm__skip"
+              onClick={finish}
+              aria-label="Skip selector construction"
+            >
+              <span className="field-swarm__skip-long">SKIP</span>
+              <span className="field-swarm__skip-short">SKIP</span>
+            </button>,
+            slot,
+          )
+        : null}
+    </>
+  );
+}

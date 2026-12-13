@@ -418,6 +418,24 @@
   text-decoration: underline;
 }
 
+.replayButton {
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--field-line-strong);
+  background: transparent;
+  color: var(--alloy);
+  font-family: var(--font-interface);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.replayButton:hover {
+  color: var(--frost);
+  border-color: var(--glacier);
+}
+
 .directLabel {
   font-family: var(--font-instrument);
   font-size: 0.625rem;
