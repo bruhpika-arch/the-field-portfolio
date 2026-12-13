@@ -16,6 +16,7 @@ import {
   type TickArcSpec,
 } from "./geometry";
 import { ContourField } from "./ContourField";
+import { sceneAnchors, APERTURE_ANCHORS } from "@/lib/scene-anchors";
 import { SegmentMesh } from "./SegmentMesh";
 import { useDispose, type SceneResources } from "./resources";
 import { createSweepMaterial, type SweepMaterial } from "./shaders";
@@ -85,7 +86,16 @@ const TRUSS: ReadonlyArray<{ from: Vec3; to: Vec3; thickness: number; kind: Memb
 ];
 
 const PROBE_TIP: Vec3 = [0.7, -0.38, 1.02];
-const TIP_SCALE = 0.045;
+const TIP_SCALE = 0.065;
+
+/** Sub-progress slice of an arrival scalar (0 before a, 1 after b). */
+const seg = (v: number, a: number, b: number) =>
+  Math.min(1, Math.max(0, (v - a) / (b - a)));
+
+const PROBE_SEGMENTS: ReadonlyArray<readonly [Vec3, Vec3]> = [
+  [[0.04, -0.09, 0.55], [0.62, -0.34, 0.88]],
+  [[0.6, -0.33, 0.85], PROBE_TIP],
+];
 
 /**
  * The hero Aperture Assembly. Arrival progress values come from one GSAP
@@ -156,6 +166,10 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
   const irisRefs = useRef<Array<THREE.Mesh | null>>([]);
   const tipRef = useRef<THREE.Mesh | null>(null);
   const planesRef = useRef<Array<THREE.Group | null>>([]);
+  const innerRefs = useRef<Array<THREE.Group | null>>([]);
+  const jointRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const collarRef = useRef<THREE.Mesh | null>(null);
+  const counterRef = useRef<THREE.Mesh | null>(null);
   const planeState = useRef({ separation: 0 });
   const gimbalC = useRef({ base: 0, step: 0 });
 
@@ -225,19 +239,31 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
         GIMBAL[0].tilt[0],
         GIMBAL[0].tilt[1],
         GIMBAL[0].tilt[2] +
-          (v.gimbalA - 1) * -3 * DEG +
+          (v.gimbalA - 1) * -6 * DEG +
           Math.sin((time * Math.PI * 2) / 24) * 0.9 * DEG * envelope,
       );
-      gA.scale.setScalar(0.985 + 0.015 * v.gimbalA);
+      gA.scale.setScalar(0.97 + 0.03 * v.gimbalA);
+      const locked = 1 + 0.05 * (1 - v.gimbalA);
+      gA.position.set(
+        GIMBAL[0].offset[0] * locked,
+        GIMBAL[0].offset[1] * locked,
+        GIMBAL[0].offset[2] * locked,
+      );
     }
     const gB = gimbalRefs.current[1];
     if (gB) {
       gB.rotation.set(
         GIMBAL[1].tilt[0],
-        GIMBAL[1].tilt[1] + (v.gimbalB - 1) * 5 * DEG + Math.sin((time * Math.PI * 2) / 37 + Math.PI) * 0.55 * DEG * envelope,
+        GIMBAL[1].tilt[1] + (v.gimbalB - 1) * 8 * DEG + Math.sin((time * Math.PI * 2) / 37 + Math.PI) * 0.55 * DEG * envelope,
         GIMBAL[1].tilt[2],
       );
-      gB.scale.setScalar(0.985 + 0.015 * v.gimbalB);
+      gB.scale.setScalar(0.97 + 0.03 * v.gimbalB);
+      const lockedB = 1 + 0.05 * (1 - v.gimbalB);
+      gB.position.set(
+        GIMBAL[1].offset[0] * lockedB,
+        GIMBAL[1].offset[1] * lockedB,
+        GIMBAL[1].offset[2] * lockedB,
+      );
     }
     const gC = gimbalRefs.current[2];
     if (gC) {
@@ -249,16 +275,59 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
       gC.scale.setScalar(0.985 + 0.015 * v.gimbalC);
     }
 
-    // Truss and probe extend from the core at assembly time.
+    // Inner scale ring sweeps into alignment as gimbal B settles.
+    for (let i = 0; i < innerRefs.current.length; i += 1) {
+      const ring = innerRefs.current[i];
+      const arc = INNER[i];
+      if (ring && arc) {
+        const e = seg(v.gimbalB, 0.15, 0.85);
+        ring.rotation.set(arc.tilt[0], arc.tilt[1], arc.tilt[2] + (1 - e) * -0.35);
+        ring.scale.setScalar(0.98 + 0.02 * e);
+      }
+    }
+
+    // Truss members slide in from beyond their far ends, staggered.
     for (let i = 0; i < trussRefs.current.length; i += 1) {
       const member = trussRefs.current[i];
-      if (member) member.scale.setScalar(0.08 + 0.92 * v.truss);
+      const spec = TRUSS[i];
+      if (member && spec) {
+        const e = seg(v.truss, i * 0.2, i * 0.2 + 0.6);
+        const dx = spec.from[0] - spec.to[0];
+        const dy = spec.from[1] - spec.to[1];
+        const dz = spec.from[2] - spec.to[2];
+        const dl = Math.hypot(dx, dy, dz) || 1;
+        member.position.set((dx / dl) * (1 - e) * 0.22, (dy / dl) * (1 - e) * 0.22, (dz / dl) * (1 - e) * 0.22);
+        member.scale.setScalar(0.94 + 0.06 * e);
+      }
+    }
+    // Bolted joints pop in during the last slice of truss assembly.
+    const jointE = seg(v.truss, 0.8, 1);
+    for (const joint of jointRefs.current) {
+      if (joint) joint.scale.setScalar(0.09 * (0.35 + 0.65 * jointE));
     }
     for (let i = 0; i < probeRefs.current.length; i += 1) {
       const shaft = probeRefs.current[i];
-      if (shaft) shaft.scale.setScalar(0.08 + 0.92 * v.probe);
+      const ends = PROBE_SEGMENTS[i];
+      if (shaft && ends) {
+        const e = seg(v.probe, i * 0.25, i * 0.25 + 0.6);
+        const dx = ends[1][0] - ends[0][0];
+        const dy = ends[1][1] - ends[0][1];
+        const dz = ends[1][2] - ends[0][2];
+        const dl = Math.hypot(dx, dy, dz) || 1;
+        shaft.position.set((dx / dl) * (1 - e) * -0.15, (dy / dl) * (1 - e) * -0.15, (dz / dl) * (1 - e) * -0.15);
+        shaft.scale.setScalar(0.94 + 0.06 * e);
+      }
     }
-    if (coreRef.current) coreRef.current.scale.setScalar(0.92 + 0.08 * v.core);
+    if (coreRef.current) {
+      coreRef.current.scale.setScalar(0.92 + 0.08 * v.core);
+      coreRef.current.rotation.set(-0.12, -0.38 + (1 - v.core) * -0.22, 0.1);
+    }
+    if (collarRef.current) {
+      collarRef.current.scale.setScalar(0.1 * (0.4 + 0.6 * seg(v.core, 0.85, 1)));
+    }
+    if (counterRef.current) {
+      counterRef.current.scale.setScalar(0.18 * (0.4 + 0.6 * seg(v.probe, 0.85, 1)));
+    }
 
     // Iris blades rotate 8° -> 0° once on arrival, then hold. FX-08 adds a
     // bounded 6° sweep on each phase settle; GSAP owns only the scalar.
@@ -266,8 +335,11 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
     for (let i = 0; i < irisRefs.current.length; i += 1) {
       const blade = irisRefs.current[i];
       if (blade) {
+        const angle = (i / 6) * Math.PI * 2;
+        const radius = 0.24 + 0.07 * (1 - v.iris);
+        blade.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, 0.6);
         blade.rotation.z =
-          (i / 6) * Math.PI * 2 + Math.PI / 2 + (1 - v.iris) * 8 * DEG + settleSweep;
+          angle + Math.PI / 2 + (1 - v.iris) * 8 * DEG + settleSweep;
       }
     }
 
@@ -275,7 +347,9 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
     // light is the frame's only Glacier focal role.
     if (tipRef.current) {
       const tap = 1 + v.tap1 * 0.06 + v.tap2 * 0.06;
-      tipRef.current.scale.setScalar(TIP_SCALE * tap * (1 - 0.85 * v.glow));
+      tipRef.current.scale.setScalar(
+        TIP_SCALE * tap * (1 - 0.85 * v.glow) * (0.45 + 0.55 * seg(v.probe, 0.8, 1)),
+      );
     }
 
     // Calibration planes: +0.17 z / -0.17 y with a 140 ms lead/lag.
@@ -357,7 +431,24 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
       {/* Segmented scale ring with merged, etched calibration ticks — ticks
           live in the ring's own tilted group so marks sit on the band. */}
       {INNER.map((arc, index) => (
-        <group key={arc.radius} position={arc.centre} rotation={arc.tilt}>
+        <group
+          key={arc.radius}
+          ref={
+            index === 0
+              ? (node) => {
+                  innerRefs.current[index] = node;
+                  sceneAnchors.register(
+                    APERTURE_ANCHORS.inner,
+                    node as never,
+                  );
+                }
+              : (node) => {
+                  innerRefs.current[index] = node;
+                }
+          }
+          position={arc.centre}
+          rotation={arc.tilt}
+        >
           <mesh geometry={inner[index]} material={m.alloyDark} />
           <lineSegments geometry={etchedTicks} material={active ? m.etchActive : m.etch} />
           {/* FE-04 optical sweep over the tick path, never an emissive glow. */}
@@ -381,7 +472,16 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
         [-2.0, 1.05, -0.35],
         [1.5, -1.1, -0.2],
       ].map((joint, index) => (
-        <mesh key={index} geometry={g.sphere} material={m.probe} position={joint as Vec3} scale={[0.09, 0.09, 0.09]} />
+        <mesh
+          key={index}
+          ref={(node) => {
+            jointRefs.current[index] = node;
+          }}
+          geometry={g.sphere}
+          material={m.probe}
+          position={joint as Vec3}
+          scale={[0.09, 0.09, 0.09]}
+        />
       ))}
 
       {/*
@@ -393,6 +493,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
       <group
         ref={(node) => {
           coreRef.current = node;
+          sceneAnchors.register(APERTURE_ANCHORS.core, node as never);
         }}
         rotation={[-0.12, -0.38, 0.1]}
       >
@@ -426,7 +527,13 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
       {/* Precision probe: collar, shaft, conical tip, counterweight. The
           collar sits on the yawed core face (rotated [0.2,-0.1,0.42] by the
           core group's -0.38 yaw). */}
-      <mesh geometry={g.sphere} material={m.probe} position={[0.04, -0.09, 0.55]} scale={[0.1, 0.1, 0.1]} />
+      <mesh
+        ref={collarRef}
+        geometry={g.sphere}
+        material={m.probe}
+        position={[0.04, -0.09, 0.55]}
+        scale={[0.1, 0.1, 0.1]}
+      />
       <group
         ref={(node) => {
           probeRefs.current[0] = node;
@@ -441,9 +548,18 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
       >
         <SegmentMesh from={[0.6, -0.33, 0.85]} to={PROBE_TIP} thickness={0.07} geometry={g.cone} material={m.probe} />
       </group>
-      <mesh geometry={g.sphere} material={m.ceramic} position={[-0.06, 0.1, 0.06]} scale={[0.18, 0.18, 0.18]} />
       <mesh
-        ref={tipRef}
+        ref={counterRef}
+        geometry={g.sphere}
+        material={m.ceramic}
+        position={[-0.06, 0.1, 0.06]}
+        scale={[0.18, 0.18, 0.18]}
+      />
+      <mesh
+        ref={(node) => {
+          tipRef.current = node;
+          sceneAnchors.register(APERTURE_ANCHORS.tip, node as never);
+        }}
         geometry={g.sphere}
         material={m.glacier}
         position={PROBE_TIP}

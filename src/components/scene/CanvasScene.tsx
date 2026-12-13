@@ -21,6 +21,7 @@ import { CameraRig } from "./CameraRig";
 import { LivingField } from "./LivingField";
 import { detectSoftwareWebGL, SOFTWARE_DPR, type SceneQuality } from "./quality";
 import { StationApparatus } from "./StationApparatus";
+import { AnchorProjector } from "./AnchorProjector";
 import { useSceneResources } from "./resources";
 
 /** The pullback beats ease the hero scale down; GSAP touches scene only. */
@@ -135,6 +136,7 @@ export default function CanvasScene() {
           <DisintegrationBurst />
           <TunnelTransition compact={software || state.media !== "desktop"} />
           <StationCarousel resources={resources} compact={software || state.media !== "desktop"} />
+          <AnchorProjector />
         </ArrivalProvider>
       </Canvas>
     </EffectsGateProvider>

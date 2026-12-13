@@ -116,10 +116,10 @@ export function ContourField({
     lastDisintegration.current = disintegration;
     const dispersion = arc.current.value;
 
-    materialsRef.current.contourVolume.opacity = 0.5 * v.contour * (1 - 0.76 * dispersion);
+    materialsRef.current.contourVolume.opacity = 0.55 * v.contour * (1 - 0.76 * dispersion);
     // The same 24 points grow brighter on their way into the tip; no new
     // buffer, hue or particle system is introduced.
-    materialsRef.current.volumeSamples.opacity = Math.min(1, 0.4 * v.contour * (1 + 1.4 * dispersion));
+    materialsRef.current.volumeSamples.opacity = Math.min(1, 0.5 * v.contour * (1 + 1.4 * dispersion));
     materialsRef.current.volumeSamples.size = 0.018 + 0.026 * dispersion;
 
     if (samples === 0) return;

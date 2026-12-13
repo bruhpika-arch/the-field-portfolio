@@ -170,6 +170,11 @@ export function ArrivalProvider({ children }: { children: ReactNode }) {
       .to(v, { beatSweep: 1, duration: 0.9, ease: "none" }, 2.8)
       .set(v, { beatSweep: -1 }, 3.75)
 
+      // Camera lean-in pulse on the final lock, returning to FINAL offsets
+      // (CameraRig remains the sole camera writer; scalars only).
+      .to(v, { camTx: FINAL.camTx + 0.05, duration: 0.25, ease: "power1.out" }, 2.6)
+      .to(v, { camTx: FINAL.camTx, duration: 0.45, ease: "power2.inOut" }, 2.85)
+
       // 2.60–3.40 field boot: one optical sweep, then handoff.
       .to(v, { sweep: 1, duration: 0.4, ease: "power1.inOut" }, 2.6)
       .call(() => {

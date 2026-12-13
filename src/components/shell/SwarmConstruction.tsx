@@ -397,7 +397,7 @@ export function SwarmConstruction() {
       const scene = boxOf('[data-swarm="scene"]');
       const cta = boxOf('[data-swarm="cta"]');
       const annotations = boxOf('[data-swarm="annotations"]');
-      const cx = scene ? scene.x + scene.w * 0.58 : viewWidth() * 0.58;
+      const cx = scene ? scene.x + scene.w * 0.6 : viewWidth() * 0.6;
       const cy = scene ? scene.y + scene.h * 0.46 : viewHeight() * 0.46;
       const rx = scene ? Math.min(scene.w * 0.3, scene.h * 0.48) : 180;
       const ry = rx * 0.78;
