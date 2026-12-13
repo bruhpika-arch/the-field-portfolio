@@ -1,9 +1,10 @@
 /* THE EDITORIAL — publication art direction on the shared FIELD tokens.
-   Frost paper, void ink, Bodoni display type, hairline rules. */
+   Night edition: graphite ground (FIELD uses void), frost ink, Bodoni
+   display type, hairline rules. Same palette family, distinct ground. */
 
 .page {
-  background: var(--frost);
-  color: var(--void);
+  background: var(--graphite);
+  color: var(--frost);
   min-height: 100svh;
 }
 
@@ -22,11 +23,11 @@
   font-weight: 500;
   letter-spacing: 0.13em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--void) 68%, var(--frost));
+  color: color-mix(in srgb, var(--frost) 62%, var(--graphite));
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
-  border-bottom: 2px solid var(--void);
+  border-bottom: 2px solid var(--frost);
   padding-bottom: var(--space-2);
 }
 
@@ -58,9 +59,9 @@
   font-size: 0.6875rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--void) 72%, var(--frost));
-  border-top: 1px solid color-mix(in srgb, var(--void) 35%, var(--frost));
-  border-bottom: 1px solid color-mix(in srgb, var(--void) 35%, var(--frost));
+  color: color-mix(in srgb, var(--frost) 68%, var(--graphite));
+  border-top: 1px solid var(--field-line-strong);
+  border-bottom: 1px solid var(--field-line-strong);
   padding: var(--space-3) 0;
 }
 
@@ -76,7 +77,7 @@
   min-height: 44px;
   display: inline-flex;
   align-items: center;
-  color: var(--void);
+  color: var(--frost);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -85,7 +86,7 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-4);
-  border-bottom: 2px solid var(--void);
+  border-bottom: 2px solid var(--frost);
   padding-bottom: var(--space-2);
   margin-bottom: var(--space-5);
 }
@@ -107,7 +108,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
   gap: var(--space-5);
   padding: var(--space-5) 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--void) 28%, var(--frost));
+  border-bottom: 1px solid var(--field-line);
 }
 
 .article:last-child {
@@ -119,7 +120,7 @@
   font-size: 0.6875rem;
   letter-spacing: 0.13em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--void) 68%, var(--frost));
+  color: color-mix(in srgb, var(--frost) 62%, var(--graphite));
 }
 
 .articleTitle {
@@ -134,7 +135,7 @@
   font-style: italic;
   font-family: var(--font-display);
   font-size: 1.125rem;
-  color: color-mix(in srgb, var(--void) 78%, var(--frost));
+  color: color-mix(in srgb, var(--frost) 76%, var(--graphite));
   margin-bottom: var(--space-3);
 }
 
@@ -156,7 +157,7 @@
   font-size: 0.625rem;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  border: 1px solid color-mix(in srgb, var(--void) 45%, var(--frost));
+  border: 1px solid var(--field-line-strong);
   padding: 0.3rem 0.55rem;
 }
 
@@ -167,7 +168,7 @@
 }
 
 .results li {
-  border-left: 3px solid var(--void);
+  border-left: 3px solid var(--glacier);
   padding-left: var(--space-3);
 }
 
@@ -180,13 +181,13 @@
   font-size: 0.625rem;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--void) 68%, var(--frost));
+  color: color-mix(in srgb, var(--frost) 62%, var(--graphite));
   margin-top: 0.25rem;
 }
 
 .details {
   margin-top: var(--space-4);
-  border-top: 1px solid color-mix(in srgb, var(--void) 28%, var(--frost));
+  border-top: 1px solid var(--field-line);
   padding-top: var(--space-3);
 }
 
@@ -228,7 +229,7 @@
   font-size: 0.8125rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--void);
+  color: var(--frost);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -268,6 +269,9 @@
 
 .figure {
   align-self: start;
+  background: var(--void);
+  border: 1px solid var(--field-line-strong);
+  padding: var(--space-3);
 }
 
 .figure figcaption {
@@ -275,7 +279,7 @@
   font-size: 0.625rem;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--void) 68%, var(--frost));
+  color: color-mix(in srgb, var(--frost) 62%, var(--graphite));
   margin-top: var(--space-2);
   line-height: 1.6;
 }
@@ -291,7 +295,7 @@
   font-size: 0.6875rem;
   letter-spacing: 0.13em;
   text-transform: uppercase;
-  border-bottom: 1px solid color-mix(in srgb, var(--void) 35%, var(--frost));
+  border-bottom: 1px solid var(--field-line-strong);
   padding-bottom: var(--space-2);
   margin-bottom: var(--space-3);
 }
@@ -302,7 +306,7 @@
 
 .expEntry {
   padding: var(--space-3) 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--void) 22%, var(--frost));
+  border-bottom: 1px solid var(--field-line);
 }
 
 .expEntry:last-child {
@@ -316,7 +320,7 @@
 
 .expRole {
   font-size: 0.9375rem;
-  color: color-mix(in srgb, var(--void) 74%, var(--frost));
+  color: color-mix(in srgb, var(--frost) 70%, var(--graphite));
 }
 
 .capGrid {
@@ -331,7 +335,7 @@
 }
 
 .colophon {
-  border-top: 2px solid var(--void);
+  border-top: 2px solid var(--frost);
   padding-top: var(--space-4);
   display: grid;
   gap: var(--space-3);
@@ -347,7 +351,7 @@
   min-height: 44px;
   display: inline-flex;
   align-items: center;
-  color: var(--void);
+  color: var(--frost);
   text-decoration: underline;
   text-underline-offset: 4px;
   font-family: var(--font-interface);
