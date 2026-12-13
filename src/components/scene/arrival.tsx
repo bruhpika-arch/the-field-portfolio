@@ -12,7 +12,7 @@ import {
 import { gsap } from "gsap";
 import { useThree } from "@react-three/fiber";
 import { useField } from "@/components/field-provider";
-import { FIELD_PATH } from "@/lib/swarm-shared";
+import { FIELD_PATH, SWARM_ARRIVAL_GATE } from "@/lib/swarm-shared";
 
 /**
  * One GSAP timeline owns the arrival *progress values*. Object3D properties
@@ -181,16 +181,16 @@ export function ArrivalProvider({ children }: { children: ReactNode }) {
     tl.eventCallback("onUpdate", invalidate);
 
     // Shared timeline (Swarm Construction): the swarm is the master clock.
-    // Play only when its progress crosses the Engineer act (≈40%), or
-    // immediately when the swarm already settled (repeat visit sets
-    // progress 1), so the instrument forms as the Engineer connects.
+    // Play only when its progress crosses the Engineer act, or immediately
+    // when the swarm already settled (repeat visit sets progress 1), so the
+    // instrument forms as the Engineer connects.
     // Skipping either system jumps this timeline to FINAL via the watcher.
     let poll: number | undefined;
-    if (effectBus.signals.swarm >= 0.4) {
+    if (effectBus.signals.swarm >= SWARM_ARRIVAL_GATE) {
       tl.play(0);
     } else {
       poll = window.setInterval(() => {
-        if (effectBus.signals.swarm >= 0.4) {
+        if (effectBus.signals.swarm >= SWARM_ARRIVAL_GATE) {
           if (poll) window.clearInterval(poll);
           tl.play(0);
         }

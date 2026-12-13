@@ -639,6 +639,32 @@ canvas {
   stroke: none;
 }
 
+.field-swarm__proxies [data-agent="cartographer"] {
+  stroke: var(--alloy);
+  stroke-opacity: 0.6;
+}
+
+.field-swarm__proxies [data-agent="supervisor"] {
+  stroke: var(--frost);
+  stroke-opacity: 0.75;
+}
+
+/* Material etch pass: a heavier stroke than the 1px construction lines. */
+.field-swarm__stroke-wide {
+  stroke-width: 2.5;
+}
+
+.field-swarm__cursor-arrow--large {
+  width: 20px;
+  height: 23px;
+}
+
+.field-swarm__cursor-coords {
+  margin-left: 0.35rem;
+  color: var(--alloy);
+  font-variant-numeric: tabular-nums;
+}
+
 .field-swarm__numeral,
 .field-swarm__station-label {
   fill: var(--alloy);
@@ -677,6 +703,11 @@ canvas {
 }
 
 .field-swarm__agent[data-agent="signal"][data-active="true"] {
+  color: var(--glacier);
+}
+
+.field-swarm__agent[data-agent="geometry"][data-active="true"],
+.field-swarm__agent[data-agent="supervisor"][data-active="true"] {
   color: var(--glacier);
 }
 
