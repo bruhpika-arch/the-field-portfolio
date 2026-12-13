@@ -122,7 +122,10 @@ export function TerminalExperience() {
         print("out", 'open one with: open <1|2|3> or open <name>');
         break;
       case "open": {
-        const byIndex = projects.find((project) => project.index === arg);
+        const byIndex = projects.find(
+          (project) =>
+            project.index === arg || project.index === arg.padStart(2, "0"),
+        );
         const bySlug = projects.find(
           (project) =>
             project.slug === arg ||

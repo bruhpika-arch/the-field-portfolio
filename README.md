@@ -118,14 +118,18 @@ See [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for shared interfaces and path owne
 
 | Route | Experience |
 |---|---|
-| `/` | Main observation field and aperture assembly |
+| `/` | V4 experience selector — choose THE FIELD, THE EDITORIAL, THE TERMINAL or THE LAB |
+| `/field` | THE FIELD experience: main observation field and aperture assembly |
+| `/editorial` | THE EDITORIAL experience: publication-style portfolio |
+| `/terminal` | THE TERMINAL experience: working command-line portfolio |
+| `/lab` | THE LAB experience: specimen bench with documented datasets |
 | `/research` | Research station index with accessible list alternative |
 | `/research/parallm-pybamm` | ParaLLM-PyBaMM spatial inspector |
 | `/research/cheme-llm` | ChemE-LLM spatial inspector |
 | `/research/battery-thermal` | Battery thermal modelling inspector |
 | `/profile` | Operator record, print-ready web CV and downloadable PDF CV |
 | `/contact` | Open channel / signal (verified contact links) |
-| `/motion-lab` | Isolated FX-01–FX-10 approval prototypes (noindex; replay/reset, reduced preview, fps readout) |
+| `/motion-lab` | Isolated FX-01–FX-10 approval prototypes (noindex; replay/reset, Normal/Reduced/Off modes, display fps readout) |
 
 All routes work when loaded directly.
 

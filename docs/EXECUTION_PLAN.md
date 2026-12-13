@@ -87,3 +87,23 @@ Manager implements the shared motion foundation (types, provider, scroll/pointer
 
 - Owner supplied the detailed V4 implementation specification (exact selector Sequences A–C, per-experience animation systems for THE FIELD/THE EDITORIAL/THE TERMINAL/THE LAB, 0.8–1.8 s switching transition, global animation-quality rules, lazy per-experience loading, agent roster incl. Motion and Transition Agent, and eight required screen recordings as proof — static screenshots explicitly not accepted) plus a moodboard image as initial art-direction/composition reference (not a pixel-perfect spec). Integrated into `docs/ROADMAP.md` §3A–§3D/§8–§10, `docs/TODO.md` §B/§D/§E, and `docs/CONTRACTS.md` V4 reservation. THE FIELD is specified as reuse of the approved V2/V3 implementation, not a rebuild.
 - The brief restates the gate: V4 does not execute until V2/V3 are completed, tested, approved and committed (recorded complete per QA above and on `main` history) **and** the owner explicitly approves the phase — this registration is not that approval, the shared-content review and prototype-approval gates remain open, and no V4 implementation, routing change or data-layer change was made for this registration. Pre-existing unrelated uncommitted `src/` worktree changes present at registration were left untouched.
+
+
+## V4 multi-experience portfolio — execution (2026-12-13, branch)
+
+Owner approved V4 implementation on 2026-12-13. Work executed on
+`feat/v4-multi-experience-and-motion-revalidation` (worktree `the-field-v4`)
+from the QA-passed `main` baseline; `main` untouched, nothing merged.
+Orchestration, routing decision and ownership: `docs/ORCHESTRATION_V4.md`.
+Slices: shared profile content extraction (`src/data/profile.ts`, consumed
+by ProfileDocument/ExperienceEntries/WebCV); `/` experience selector +
+FIELD home moved to `/field` + layout-mounted 0.96s switch transition +
+FX-09 traverse/inspector carousel-beat wiring; EDITORIAL / TERMINAL / LAB
+experiences over the same data layer; Motion Lab Normal/Reduced/Off
+transport with production-component reuse (FX-01/06/08) and global-OFF
+override; sitemap/canonicals. Verification: `npm run check` green
+(26 tests), production build 18 static routes, 35/35 Chromium checks with
+recordings + screenshots in `docs/screenshots/v4-proof/` — full verdict and
+stated limitations (V01–V20/V05/hardware-fps not re-claimed) in
+`docs/V4_QA_REPORT.md`. Next: owner visual review; r5 V3 re-measurement
+packet; full eight-recording V4 proof packet; merge decision.

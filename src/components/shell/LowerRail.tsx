@@ -37,7 +37,7 @@ export function LowerRail() {
       <div className="field-rail__cell field-rail__cell--progress">
         <span className="field-mono">
           <span className="field-rail__label">
-            {experienceLabel ? "EXPERIENCE&nbsp; " : "SECTION&nbsp; "}
+            {experienceLabel ? "EXPERIENCE" : "SECTION"}&nbsp;{" "}
           </span>
           <span className="field-rail__value">
             {experienceLabel
