@@ -645,7 +645,7 @@ export function SwarmConstruction() {
       strikeAt.set(
         "structure",
         route(chipOf("structure")!, AGENTS[0], [-30, -24], [
-          { x: label.x - 8, y: label.y - 8, dwell: 0.5 },
+          { x: label.x - 8, y: label.y - 24, dwell: 0.5 },
         ], [-40, label.y - 60]),
       );
     }

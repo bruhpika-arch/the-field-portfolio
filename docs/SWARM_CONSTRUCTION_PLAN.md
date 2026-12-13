@@ -100,4 +100,5 @@ construction, Engineer connect + instrument forming, supervisor sweep,
 final composition, skip mid-flight (settled <1s, progress persisted),
 reduced (no swarm DOM), off (no canvas), mobile selector + field,
 replay on selector. 0 console/page errors. `npm run check` green.
-Not merged/deployed until this passes and the owner approves.
+Status: implemented and browser-verified 2026-12-13 — see `docs/SWARM_QA_REPORT.md`.
+Not merged/deployed until the owner approves.
