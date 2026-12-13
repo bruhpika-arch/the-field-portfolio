@@ -21,7 +21,7 @@ import { SELECTOR_REPLAY_EVENT, SelectorSwarm } from "@/components/shell/Selecto
 function PortalScene({ id }: { id: ExperienceId }) {
   if (id === "field") {
     return (
-      <div className={styles.sceneField} aria-hidden="true">
+      <div className={styles.sceneField} data-portal-part="scene" data-scene="sceneField" aria-hidden="true">
         <span className={styles.ringOuter} />
         <span className={styles.ringDashed} />
         <span className={styles.ringCore} />
@@ -31,7 +31,7 @@ function PortalScene({ id }: { id: ExperienceId }) {
   }
   if (id === "editorial") {
     return (
-      <div className={styles.sceneEditorial} aria-hidden="true">
+      <div className={styles.sceneEditorial} data-portal-part="scene" data-scene="sceneEditorial" aria-hidden="true">
         <span className={styles.edLineWide} />
         <span className={styles.edLineMed} />
         <span className={styles.edLineNarrow} />
@@ -41,7 +41,7 @@ function PortalScene({ id }: { id: ExperienceId }) {
   }
   if (id === "terminal") {
     return (
-      <div className={styles.sceneTerminal} aria-hidden="true">
+      <div className={styles.sceneTerminal} data-portal-part="scene" data-scene="sceneTerminal" aria-hidden="true">
         <span>$ whoami</span>
         <span>$ open field</span>
         <span className={styles.termCursor}>▋</span>
@@ -49,7 +49,7 @@ function PortalScene({ id }: { id: ExperienceId }) {
     );
   }
   return (
-    <div className={styles.sceneLab} aria-hidden="true">
+    <div className={styles.sceneLab} data-portal-part="scene" data-scene="sceneLab" aria-hidden="true">
       <span className={styles.labBarTall} />
       <span className={styles.labBarMid} />
       <span className={styles.labBarLow} />
@@ -101,7 +101,7 @@ export function ExperienceSelector() {
 
       <header className={styles.masthead} data-selector="masthead">
         <div className={styles.mastheadTop}>
-          <p className={styles.eyebrow}>
+          <p className={styles.eyebrow} data-selector-part="eyebrow">
             HBK / FIELD SYSTEM — ONE PORTFOLIO, FOUR WORLDS
           </p>
           <button
@@ -147,7 +147,9 @@ export function ExperienceSelector() {
           delay={450}
         />
         </div>
-        <p className={styles.intro}>{site.introduction}</p>
+        <p className={styles.intro} data-selector-part="intro">
+          {site.introduction}
+        </p>
       </header>
 
       <ol className={styles.portals} aria-label="Portfolio experiences">
@@ -183,14 +185,27 @@ export function ExperienceSelector() {
                   )
                 }
               >
-                <span className={styles.portalIndex}>{experience.index}</span>
+                <span className={styles.portalIndex} data-portal-part="index">
+                  {experience.index}
+                </span>
                 <PortalScene id={experience.id} />
-                <span className={styles.portalTitle}>{experience.title}</span>
-                <span className={styles.portalShort}>{experience.short}</span>
-                <span className={styles.portalDescription}>
+                <span className={styles.portalTitle} data-portal-part="title">
+                  {experience.title}
+                </span>
+                <span className={styles.portalShort} data-portal-part="short">
+                  {experience.short}
+                </span>
+                <span
+                  className={styles.portalDescription}
+                  data-portal-part="description"
+                >
                   {experience.description}
                 </span>
-                <span className={styles.portalEnter} aria-hidden="true">
+                <span
+                  className={styles.portalEnter}
+                  data-portal-part="enter"
+                  aria-hidden="true"
+                >
                   Enter ↗
                 </span>
                 {preferredId === experience.id ? (

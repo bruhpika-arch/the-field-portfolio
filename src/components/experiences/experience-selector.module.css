@@ -69,6 +69,19 @@
   perspective: 1200px;
 }
 
+/* The swarm owns the first-visit build; the CSS arrival would otherwise
+   repaint the finished cards on top of it, and the hover transitions would
+   smear GSAP's staging states. */
+.selector[data-constructing] .portalSlot {
+  animation: none;
+  transition: none;
+}
+
+/* After the build, keep the CSS arrival retired but restore hover motion. */
+.selector[data-constructed] .portalSlot {
+  animation: none;
+}
+
 .portalSlot {
   animation: portal-arrive 900ms var(--field-ease) backwards;
   transition:
