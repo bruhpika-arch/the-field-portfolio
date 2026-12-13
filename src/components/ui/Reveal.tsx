@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useField } from "@/components/field-provider";
 
-type RevealTag = "div" | "section" | "span" | "li";
+type RevealTag = "div" | "section" | "span" | "li" | "article";
 
 export interface RevealProps {
   as?: RevealTag;
