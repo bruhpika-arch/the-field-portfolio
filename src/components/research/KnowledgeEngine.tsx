@@ -153,7 +153,9 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
         <svg
           className={styles.diagramSvg}
           viewBox="0 0 760 300"
-          role="img"
+          // role="group", not "img": the SVG contains focusable layer
+          // buttons; role="img" would flatten them out of the a11y tree.
+          role="group"
           aria-label="Schematic layered architecture: four separated strata, a faceted model core and retrieval paths branching from a query node. The selected layer's path is highlighted."
         >
           {/* Retrieval pathways. Alloy by default; only the selected path is Glacier. */}

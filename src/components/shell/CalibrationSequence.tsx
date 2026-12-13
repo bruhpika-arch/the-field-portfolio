@@ -35,7 +35,20 @@ export function CalibrationSequence() {
   useEffect(() => {
     if (done) return;
     // Reduced motion and deep links settle immediately, with no scan or timer.
-    if (reduced || pathname !== "/") {
+    // A first visit also belongs to the FX-10 swarm construction, which owns
+    // the opening choreography and its own SKIP control; running the V2
+    // calibration scan at the same time stacks two intro systems in the rail
+    // and over the hero. Yield to the swarm on that first visit only.
+    let swarmPending = false;
+    if (pathname === "/") {
+      try {
+        swarmPending =
+          window.localStorage.getItem("field:v3:swarm-seen") !== "1";
+      } catch {
+        swarmPending = false;
+      }
+    }
+    if (reduced || pathname !== "/" || swarmPending) {
       skip();
       return;
     }

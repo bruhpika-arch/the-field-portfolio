@@ -75,7 +75,7 @@ export function createEffectBus(): EffectBus {
       signals.liquid.vx = clamp(vx, -4, 4);
       signals.liquid.vy = clamp(vy, -4, 4);
       signals.liquid.strength = clamp(
-        Math.hypot(signals.liquid.vx, signals.liquid.vy) / 2,
+        Math.hypot(signals.liquid.vx, signals.liquid.vy) / 0.9,
         0,
         1,
       );

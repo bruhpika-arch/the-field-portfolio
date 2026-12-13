@@ -1,0 +1,455 @@
+/* Motion Lab — isolated FX-01…FX-10 prototypes (brief §4). Each card owns its
+   preview surface, transport controls and reduced-motion preview. */
+
+.lab {
+  width: min(100%, 76rem);
+  margin: 0 auto;
+  padding: calc(var(--field-header-height) + var(--space-6)) var(--field-gutter)
+    calc(var(--field-rail-height) + var(--space-6));
+}
+
+.masthead {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 44rem;
+  margin-bottom: var(--space-6);
+}
+
+.eyebrow {
+  font-family: var(--font-instrument);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--glacier);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: var(--frost);
+}
+
+.intro {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--alloy);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  border: 1px solid var(--field-line-strong);
+  background: color-mix(in srgb, var(--graphite) 45%, var(--void));
+  display: flex;
+  flex-direction: column;
+}
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--field-line);
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--font-interface);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--frost);
+}
+
+.cardId {
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.13em;
+  color: var(--glacier);
+  white-space: nowrap;
+}
+
+.preview {
+  position: relative;
+  min-height: 15rem;
+  overflow: hidden;
+  background: var(--void);
+}
+
+.cardBody {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.cardText {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--alloy);
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--field-ink-muted);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-4);
+  margin-top: auto;
+}
+
+.control {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--field-line-strong);
+  background: transparent;
+  color: var(--alloy);
+  font-family: var(--font-interface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.control:hover {
+  color: var(--frost);
+  border-color: var(--glacier);
+}
+
+.control[aria-pressed="true"] {
+  color: var(--glacier);
+  border-color: var(--glacier);
+}
+
+.status {
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--field-ink-muted);
+}
+
+/* ----- shared demo surfaces ----- */
+
+.demoFill {
+  position: absolute;
+  inset: 0;
+}
+
+.centerText {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: var(--space-4);
+}
+
+.mono {
+  font-family: var(--font-instrument);
+  font-size: 0.75rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+/* FX-01 liquid */
+.liquidBase {
+  color: var(--alloy);
+}
+
+.liquidLayer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--glacier);
+  background: color-mix(in srgb, var(--glacier) 8%, transparent);
+  clip-path: circle(0px at 50% 50%);
+}
+
+.wideControl {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--glacier);
+}
+
+/* FX-03 momentum ring */
+.ring {
+  width: 7.5rem;
+  height: 7.5rem;
+  border-radius: 50%;
+  border: 2px solid var(--alloy);
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+}
+
+.ring::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--glacier);
+}
+
+.ring::after {
+  content: "";
+  position: absolute;
+  inset: 18px;
+  border-radius: 50%;
+  border: 1px dashed var(--field-line-strong);
+}
+
+/* FX-05 genie */
+.geniePanel {
+  border: 1px solid var(--field-line-strong);
+  background: var(--graphite);
+  padding: 1.25rem 1.5rem;
+  will-change: transform;
+}
+
+/* FX-06 flip */
+.flipScene {
+  perspective: 900px;
+  display: grid;
+  place-items: center;
+  min-height: 15rem;
+}
+
+.flipCard {
+  position: relative;
+  width: 13rem;
+  height: 9rem;
+  transform-style: preserve-3d;
+  transition: transform 700ms var(--field-ease);
+}
+
+.flipCard[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+
+.flipFace {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border: 1px solid var(--field-line-strong);
+  background: var(--graphite);
+  padding: 1rem;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
+.flipBack {
+  transform: rotateY(180deg);
+}
+
+.flipLayers {
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+}
+
+.flipLayer {
+  border: 1px solid var(--field-line);
+  padding: 0.3rem 0.5rem;
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--alloy);
+}
+
+/* FX-07 tunnel */
+.tunnel {
+  display: grid;
+  place-items: center;
+  min-height: 15rem;
+}
+
+.tunnelRing {
+  position: absolute;
+  border: 1px solid var(--alloy);
+  border-radius: 50%;
+  opacity: 0.55;
+}
+
+@keyframes tunnelPulse {
+  from {
+    transform: scale(0.25);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+.tunnel[data-running="true"] .tunnelRing {
+  animation: tunnelPulse 1.8s linear infinite;
+}
+
+/* FX-08 iris */
+.irisPanel {
+  position: absolute;
+  inset: 2rem;
+  border: 1px solid var(--field-line-strong);
+  background: color-mix(in srgb, var(--graphite) 70%, var(--void));
+  display: grid;
+  place-items: center;
+  transition: clip-path 900ms var(--field-ease);
+}
+
+/* FX-09 carousel */
+.carouselScene {
+  perspective: 800px;
+  display: grid;
+  place-items: center;
+  min-height: 15rem;
+  touch-action: none;
+  cursor: grab;
+}
+
+.carouselWheel {
+  position: relative;
+  width: 9rem;
+  height: 6.5rem;
+  transform-style: preserve-3d;
+  transition: transform 650ms var(--field-ease);
+}
+
+.carouselPanel {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--field-line-strong);
+  background: var(--graphite);
+  display: grid;
+  place-items: center;
+  backface-visibility: hidden;
+}
+
+/* FX-10 swarm mini */
+.swarmStage {
+  position: relative;
+  min-height: 15rem;
+  overflow: hidden;
+  background: var(--void);
+}
+
+.swarmFrame {
+  position: absolute;
+  border: 1px dashed var(--field-line-strong);
+  transition: opacity 400ms var(--field-ease);
+}
+
+.swarmCursor {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: var(--font-instrument);
+  font-size: 0.5625rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition:
+    transform 800ms var(--field-ease),
+    opacity 300ms var(--field-ease);
+}
+
+.swarmCursorArrow {
+  width: 11px;
+  height: 13px;
+  fill: currentColor;
+}
+
+/* Post-quantum live panel */
+.pqSection {
+  margin-top: var(--space-5);
+  border: 1px solid var(--field-line-strong);
+  background: color-mix(in srgb, var(--graphite) 45%, var(--void));
+}
+
+.pqResults {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .pqResults {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pqResults dt {
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--glacier);
+  margin-bottom: 0.25rem;
+}
+
+.pqResults dd {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--frost);
+  overflow-wrap: anywhere;
+}
+
+.pqFingerprint {
+  font-family: var(--font-instrument);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  color: var(--alloy);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flipCard,
+  .carouselWheel,
+  .irisPanel,
+  .swarmCursor,
+  .swarmFrame {
+    transition: none;
+  }
+
+  .tunnel[data-running="true"] .tunnelRing {
+    animation: none;
+  }
+}

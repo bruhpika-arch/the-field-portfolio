@@ -124,7 +124,11 @@ export default function CanvasScene() {
               </Momentum>
             </AssemblyRig>
           </group>
-          <StationApparatus resources={resources} />
+          {/* The inspector's DOM instrument owns the stage; the 3D station
+              trio behind it read as ghost planes under the dock. */}
+          <group visible={state.sceneMode !== "inspector"}>
+            <StationApparatus resources={resources} />
+          </group>
           <DisintegrationBurst />
           <TunnelTransition compact={software || state.media !== "desktop"} />
           <StationCarousel resources={resources} compact={software || state.media !== "desktop"} />

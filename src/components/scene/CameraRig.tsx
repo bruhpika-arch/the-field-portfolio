@@ -58,9 +58,10 @@ const FIELD_WAYPOINTS: ReadonlyArray<{ at: number; state: CameraState }> = [
       fov: 38,
     },
   },
-  { at: 0.28, state: { px: 0.62, py: 0.12, pz: 4.55, tx: 0.55, ty: -0.06, tz: 0.32, fov: 32 } },
-  // New waypoint: threads the gap between assembly and station field.
-  { at: 0.46, state: { px: 1.4, py: 0.1, pz: 6.4, tx: 0.55, ty: 0, tz: 0, fov: 34 } },
+  { at: 0.28, state: { px: 0.85, py: -0.05, pz: 3.6, tx: 0.62, ty: -0.12, tz: 0.35, fov: 30 } },
+  // Threads the gap between assembly and station field at a strong yaw, so
+  // the flythrough reads as travel through the structure, not a slow zoom.
+  { at: 0.46, state: { px: 2.5, py: 0.75, pz: 5.2, tx: 0.3, ty: 0, tz: 0, fov: 34 } },
   {
     at: 0.6,
     state: {
@@ -73,7 +74,7 @@ const FIELD_WAYPOINTS: ReadonlyArray<{ at: number; state: CameraState }> = [
       fov: 38,
     },
   },
-  { at: 0.8, state: { px: -0.2, py: 0.38, pz: 8.25, tx: 0.05, ty: 0, tz: 0, fov: 40 } },
+  { at: 0.8, state: { px: -1.1, py: 0.9, pz: 8.6, tx: 0, ty: 0, tz: 0, fov: 40 } },
   {
     at: 1,
     state: {

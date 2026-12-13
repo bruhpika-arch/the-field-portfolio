@@ -38,7 +38,12 @@ export default function SceneMount({ className }: SceneMountProps) {
   return (
     <div
       className={className}
-      style={{ position: "relative", width: "100%", height: "100%", minHeight: 240 }}
+      // No inline position/min-height: every mount site supplies positioning
+      // via its class (absolute inset-0 scenes on research/inspector, the
+      // fixed home layer). An inline `position:relative; min-height:240`
+      // silently overrode those classes, squeezing the research canvas into
+      // a 240px in-flow band and pushing the masthead down the page.
+      style={{ width: "100%", height: "100%" }}
       data-scene-mount="true"
     >
       <SceneErrorBoundary>

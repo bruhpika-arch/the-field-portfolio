@@ -290,7 +290,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
     // Frosted surfaces gently catch the ambient light within the approved
     // 0.12–0.18 alpha range. A soft sawtooth keeps a near-constant change
     // across any 500 ms window without a strobe or a sine's dead phase.
-    heroFrostRef.current.opacity = 0.12 + 0.06 * shimmerWave(time) * v.done;
+    heroFrostRef.current.opacity = 0.07 + 0.04 * shimmerWave(time) * v.done;
 
     // FE-04: beat sweep is GSAP-owned, ambient sweep is delta-time owned.
     const cycle = time % 7;
@@ -334,17 +334,17 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
           planesRef.current[0] = node;
         }}
       >
-        <mesh geometry={g.plane} material={heroFrost} position={[-0.98, 0.18, 0.26]} rotation={[0.02, 0.14, -0.03]} scale={[1.6, 2.4, 1]} />
-        <mesh geometry={g.plane} material={planeSweeps[0]} position={[-0.98, 0.18, 0.268]} rotation={[0.02, 0.14, -0.03]} scale={[1.6, 2.4, 1]} renderOrder={1} />
-        <lineSegments geometry={planeDatums[0]} material={active ? m.etchActive : m.etch} position={[-0.98, 0.18, 0.275]} rotation={[0.02, 0.14, -0.03]} />
+        <mesh geometry={g.plane} material={heroFrost} position={[-1.3, 0.3, 0.16]} rotation={[0.02, 0.14, -0.03]} scale={[1.1, 1.65, 1]} />
+        <mesh geometry={g.plane} material={planeSweeps[0]} position={[-1.3, 0.3, 0.168]} rotation={[0.02, 0.14, -0.03]} scale={[1.1, 1.65, 1]} renderOrder={1} />
+        <lineSegments geometry={planeDatums[0]} material={active ? m.etchActive : m.etch} position={[-1.3, 0.3, 0.175]} rotation={[0.02, 0.14, -0.03]} />
       </group>
       <group
         ref={(node) => {
           planesRef.current[1] = node;
         }}
       >
-        <mesh geometry={g.plane} material={heroFrost} position={[0.22, -0.62, 0.12]} rotation={[-1.22, 0, -0.05]} scale={[2, 1.2, 1]} />
-        <mesh geometry={g.plane} material={planeSweeps[1]} position={[0.22, -0.612, 0.128]} rotation={[-1.22, 0, -0.05]} scale={[2, 1.2, 1]} renderOrder={1} />
+        <mesh geometry={g.plane} material={heroFrost} position={[0.22, -0.62, 0.12]} rotation={[-1.22, 0, -0.05]} scale={[1.45, 0.85, 1]} />
+        <mesh geometry={g.plane} material={planeSweeps[1]} position={[0.22, -0.612, 0.128]} rotation={[-1.22, 0, -0.05]} scale={[1.45, 0.85, 1]} renderOrder={1} />
         <lineSegments geometry={planeDatums[1]} material={active ? m.etchActive : m.etch} position={[0.22, -0.62, 0.135]} rotation={[-1.22, 0, -0.05]} />
       </group>
 

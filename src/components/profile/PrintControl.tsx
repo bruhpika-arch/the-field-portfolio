@@ -7,7 +7,7 @@ export function PrintControl() {
       type="button"
       className="field-print-trigger"
       onClick={() => window.print()}
-      aria-label="Print or save the web CV as PDF"
+      aria-label="Print / Save as PDF (web CV)"
     >
       PRINT / SAVE AS PDF
     </button>

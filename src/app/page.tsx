@@ -116,6 +116,38 @@ export default function FieldPage() {
         </section>
       </div>
 
+      {/* FX-02 journey: transparent waypoints over the fixed flythrough
+          canvas. Camera presets WP1–WP3 land near these stops. */}
+      <section className={styles.journey} aria-label="Journey through the field">
+        <div className={styles.journeyStop}>
+          <div className={styles.journeyStopInner}>
+            <p className={styles.journeyEyebrow}>Waypoint 01 — Approach</p>
+            <p className={styles.journeyText}>
+              The camera closes on the aperture. Keep scrolling to travel
+              through the structure.
+            </p>
+          </div>
+        </div>
+        <div className={styles.journeyStop}>
+          <div className={styles.journeyStopInner}>
+            <p className={styles.journeyEyebrow}>Waypoint 02 — Between structures</p>
+            <p className={styles.journeyText}>
+              Past the gimbal arcs and the probe, the field opens toward the
+              research stations.
+            </p>
+          </div>
+        </div>
+        <div className={styles.journeyStop}>
+          <div className={styles.journeyStopInner}>
+            <p className={styles.journeyEyebrow}>Waypoint 03 — Stations</p>
+            <p className={styles.journeyText}>
+              Three documented apparatuses wait below: evidence, knowledge
+              and thermal.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section className={styles.traverse} aria-labelledby="traverse-title">
         <div className={styles.traverseInner}>
           <header className={styles.traverseHead}>

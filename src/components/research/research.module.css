@@ -63,6 +63,9 @@
 }
 
 .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--glacier);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
@@ -345,7 +348,7 @@
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-1);
-  min-height: 36px;
+  min-height: 44px;
   padding: 0.4rem 0.55rem;
   color: var(--alloy);
   font-family: var(--font-interface);
@@ -533,7 +536,8 @@
 }
 
 .segment {
-  min-height: 32px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0.3rem 0.55rem;
   color: var(--alloy);
   font-family: var(--font-interface);
@@ -644,7 +648,10 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  opacity: 0.18;
+  /* Atmosphere behind the DOM stage. (Previously 0.18 while the canvas was
+     squeezed into 240px by SceneMount's inline style; full-size at 0.42 the
+     trio competed with the DOM previews, so 0.24 keeps it present but quiet.) */
+  opacity: 0.24;
   pointer-events: none;
 }
 
@@ -686,12 +693,17 @@
 }
 
 .railTop {
+  position: relative;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--field-line);
+  /* Station schematics are absolutely positioned in the field below and
+     painted over this rail's text; keep the rail legible. */
+  background: color-mix(in srgb, var(--void) 80%, transparent);
   color: var(--alloy);
   font-family: var(--font-instrument);
   font-size: 0.625rem;

@@ -8,7 +8,7 @@ export const sceneConfig = {
   camera: {
     // Three-quarter yaw ~14°, pitch ~8°; object centre sits right of frame.
     field: { position: [0.35, 0.25, 7.2], target: [0.18, 0, 0] },
-    stations: { position: [0, 1.1, 11.5], target: [0, 0, 0] },
+    stations: { position: [0, 0.6, 9.2], target: [0, -0.3, 0] },
     inspector: { position: [-1.6, 0.2, 6.2], target: [0, 0, 0] },
     quiet: { position: [0, 0, 12], target: [0, 0, 0] },
   } as Record<string, { position: [number, number, number]; target: [number, number, number] }>,

@@ -106,6 +106,7 @@
   flex: 0 0 auto;
   position: relative;
   z-index: 1;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 var(--space-1);
   color: var(--frost);
@@ -167,7 +168,7 @@
 .expandButton,
 .closeButton,
 .navButton {
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 var(--space-2);
   color: var(--frost);
   background: transparent;
@@ -187,6 +188,10 @@
 }
 
 .expandButton:hover,
+.closeButton {
+  min-width: 44px;
+}
+
 .closeButton:hover,
 .navButton:hover {
   color: var(--glacier);
@@ -239,9 +244,9 @@
 }
 
 .closeButton {
-  flex: 0 0 40px;
-  min-width: 40px;
-  min-height: 40px;
+  flex: 0 0 44px;
+  min-width: 44px;
+  min-height: 44px;
   font-size: 1rem;
   line-height: 1;
 }
@@ -470,7 +475,7 @@
 }
 
 .navGroup .navButton {
-  min-height: 40px;
+  min-height: 44px;
   color: var(--alloy);
 }
 

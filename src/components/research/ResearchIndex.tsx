@@ -186,7 +186,10 @@ export function ResearchIndex() {
                   data-variant={variants[index]}
                   style={{ "--station-index": index } as CSSProperties}
                   aria-current={index === 0 ? "true" : undefined}
-                  aria-label={`Station ${project.index}, ${project.station}. ${project.title}. ${project.subtitle} Open inspector.`}
+                  // No aria-label override: the visible station text (index,
+                  // station, title, subtitle, "Inspect station") already
+                  // names the link, and the accessible name must contain the
+                  // visible text (WCAG 2.5.3).
                   onMouseEnter={() => selectStation(index, "pointer")}
                   onMouseLeave={() => setHovered(null)}
                   onFocus={() => selectStation(index, "pointer")}

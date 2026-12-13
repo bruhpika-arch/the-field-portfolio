@@ -99,7 +99,9 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
         <svg
           className={styles.diagramSvg}
           viewBox="0 0 760 292"
-          role="img"
+          // role="group", not "img": the SVG contains focusable stage
+          // buttons; role="img" would flatten them out of the a11y tree.
+          role="group"
           aria-label="Schematic provenance graph: five fanned source-document planes feed five workflow stages through routed evidence paths. The selected path is highlighted."
         >
           <defs>

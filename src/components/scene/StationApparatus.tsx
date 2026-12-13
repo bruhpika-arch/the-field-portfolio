@@ -37,9 +37,11 @@ interface StationDefinition {
 
 /** Three spatially separated apparatuses on the research rail. */
 export const STATION_LAYOUT: readonly StationDefinition[] = [
-  { id: "parallm-pybamm", index: "01", label: "Evidence trace", variant: "evidence", position: [-6.4, 1.5, -1.2] },
-  { id: "cheme-llm", index: "02", label: "Knowledge engine", variant: "knowledge", position: [6.4, 1.15, -1.3] },
-  { id: "battery-thermal", index: "03", label: "Thermal field", variant: "thermal", position: [0, -4.3, -1.1] },
+  // Pulled inside the stations camera frustum (was ±6.4 / −4.3 at z≈11.5,
+  // which projected the trio to faint slivers at the frame edges).
+  { id: "parallm-pybamm", index: "01", label: "Evidence trace", variant: "evidence", position: [-3.1, 1.05, -0.8] },
+  { id: "cheme-llm", index: "02", label: "Knowledge engine", variant: "knowledge", position: [3.1, 0.85, -0.9] },
+  { id: "battery-thermal", index: "03", label: "Thermal field", variant: "thermal", position: [0, -2.0, -0.7] },
 ] as const;
 
 /** World-space centre of a station, used by the camera choreography. */

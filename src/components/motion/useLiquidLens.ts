@@ -52,7 +52,7 @@ export function useLiquidLens(): MutableRefObject<LiquidLens> {
     const targetY = 0.5 - liquid.y * 0.5;
     current.x += (targetX - current.x) * k;
     current.y += (targetY - current.y) * k;
-    current.strength = Math.min(1, liquid.strength * 0.55 + held.current * 0.65);
+    current.strength = Math.min(1, liquid.strength * 0.95 + held.current * 0.85);
   });
 
   return lens;

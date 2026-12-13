@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { createTimeline, stagger, type Timeline } from "animejs";
@@ -17,13 +23,16 @@ const AGENTS: ReadonlyArray<{
   label: string;
   role: string;
   at: number;
+  /** Distinct cursor identity colour (brief FX-10). Cursor chips only;
+   *  the proxy strokes stay in the six-colour palette. */
+  color: string;
 }> = [
-  { id: "structure", label: "STRUCTURE", role: "RAILS / HAIRLINES", at: 0 },
-  { id: "data", label: "DATA", role: "SCALE / NUMERALS", at: 600 },
-  { id: "type", label: "TYPE", role: "WORDS / TRACKING", at: 1400 },
-  { id: "geometry", label: "GEOMETRY", role: "APERTURE ARCS", at: 2200 },
-  { id: "research", label: "RESEARCH", role: "STATION LEADERS", at: 3200 },
-  { id: "signal", label: "SIGNAL", role: "PROBE / CTA", at: 4600 },
+  { id: "structure", label: "STRUCTURE", role: "RAILS / HAIRLINES", at: 0, color: "#91beb4" },
+  { id: "data", label: "DATA", role: "SCALE / NUMERALS", at: 600, color: "#c9a86a" },
+  { id: "type", label: "TYPE", role: "WORDS / TRACKING", at: 1400, color: "#e6eceb" },
+  { id: "geometry", label: "GEOMETRY", role: "APERTURE ARCS", at: 2200, color: "#8fb8d8" },
+  { id: "research", label: "RESEARCH", role: "STATION LEADERS", at: 3200, color: "#b48fd8" },
+  { id: "signal", label: "SIGNAL", role: "PROBE / CTA", at: 4600, color: "#e08a5a" },
 ];
 
 const CAMERA_KEYS = new Set([
@@ -94,6 +103,7 @@ export function SwarmConstruction() {
   const timelineRef = useRef<Timeline | null>(null);
   const touchRef = useRef<Timeline | null>(null);
   const shapesRef = useRef<SVGElement[]>([]);
+  const cursorRefs = useRef<Array<HTMLDivElement | null>>([]);
   const finishedRef = useRef(false);
   const activeAgentRef = useRef(0);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -131,6 +141,9 @@ export function SwarmConstruction() {
     const svg = svgRef.current;
     if (svg) svg.replaceChildren();
     shapesRef.current = [];
+    for (const cursor of cursorRefs.current) {
+      if (cursor) cursor.style.opacity = "0";
+    }
     if (rootRef.current) rootRef.current.hidden = true;
   }, []);
 
@@ -274,34 +287,35 @@ export function SwarmConstruction() {
           tick.setAttribute("y2", String(y));
           dashed(tick);
         }
-        const values = ["1.00", "0.75", "0.50", "0.25", "0.00"];
-        values.slice(0, mobile ? 3 : 5).forEach((value, i) => {
-          const text = make<SVGTextElement>("text", "data");
-          text.textContent = value;
-          text.setAttribute("x", String(scale.x + 26));
-          text.setAttribute(
-            "y",
-            String(scale.y + (scale.h * i * 2) / (values.length - 1) + 3),
-          );
-          text.setAttribute("class", "field-swarm__numeral");
-          text.style.opacity = "0";
-        });
+        // No numeral proxies: the real scale numerals are already rendered
+        // in the DOM, and drawing the same values a few pixels offset read
+        // as doubled, garbled figures. The DATA ticks above highlight the
+        // existing scale instead of duplicating it.
       }
 
-      // TYPE — at most one outline rect per real word unit.
-      const words = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          '[data-swarm="name"] .kinetic__unit, [data-swarm="kicker"] .kinetic__unit, [data-swarm="discipline"] .kinetic__unit',
-        ),
-      ).slice(0, mobile ? 8 : 18);
-      for (const word of words) {
-        const rect = word.getBoundingClientRect();
-        const outline = make<SVGRectElement>("rect", "type");
-        outline.setAttribute("x", String(rect.left - 3));
-        outline.setAttribute("y", String(rect.top - header - 3));
-        outline.setAttribute("width", String(rect.width + 6));
-        outline.setAttribute("height", String(rect.height + 6));
-        dashed(outline);
+      // TYPE — one underline sweep beneath each real text block (kicker,
+      // name, discipline). Per-word outline rects over the kinetic units
+      // read as strikethrough garble over the still-revealing type.
+      for (const selector of [
+        '[data-swarm="kicker"]',
+        '[data-swarm="name"]',
+        '[data-swarm="discipline"]',
+      ]) {
+        const block = boxOf(selector);
+        if (!block) continue;
+        const lines = Math.max(
+          1,
+          Math.round(block.h / Math.max(16, block.h)),
+        );
+        for (let line = 0; line < Math.min(lines, 3); line += 1) {
+          const rule = make<SVGLineElement>("line", "type");
+          const y = block.y + block.h - 2 - line * 2;
+          rule.setAttribute("x1", String(block.x));
+          rule.setAttribute("x2", String(block.x + block.w));
+          rule.setAttribute("y1", String(y));
+          rule.setAttribute("y2", String(y));
+          dashed(rule);
+        }
       }
 
       // GEOMETRY — three partial aperture arcs (two on mobile).
@@ -436,6 +450,47 @@ export function SwarmConstruction() {
         );
       }
     }
+    // Visible cursor agents (brief FX-10): each identity enters from its own
+    // edge, travels to the element it constructs, then hands off. Chips are
+    // aria-hidden decoration inside the already-hidden swarm root.
+    const labelBox = boxOf('[data-swarm="label"]');
+    const scaleBox = boxOf('[data-swarm="scale"]');
+    const sceneBox = boxOf('[data-swarm="scene"]');
+    const ctaBox = boxOf('[data-swarm="cta"]');
+    const vw = viewWidth();
+    const vh = viewHeight();
+    const cursorTargets: Array<{ from: [number, number]; to: [number, number] }> = [
+      // STRUCTURE sweeps in from the top-left to the layout frame corner.
+      { from: [-30, -24], to: labelBox ? [labelBox.x - 8, labelBox.y - 8] : [60, 60] },
+      // DATA enters from the right onto the scale.
+      { from: [vw + 24, 40], to: scaleBox ? [scaleBox.x + 90, scaleBox.y + scaleBox.h * 0.4] : [120, 120] },
+      // TYPE glides in from the left along the name block.
+      { from: [-30, vh * 0.62], to: labelBox ? [labelBox.x + labelBox.w * 0.55, labelBox.y + labelBox.h * 0.45] : [80, 200] },
+      // GEOMETRY descends from the top to the aperture centre.
+      { from: [vw * 0.58, -24], to: sceneBox ? [sceneBox.x + sceneBox.w * 0.58, sceneBox.y + sceneBox.h * 0.46] : [vw * 0.58, vh * 0.4] },
+      // RESEARCH enters from the right toward the station leaders.
+      { from: [vw + 24, vh * 0.78], to: labelBox ? [labelBox.x + labelBox.w + 24, labelBox.y + labelBox.h * 0.7] : [vw * 0.6, vh * 0.7] },
+      // SIGNAL rises from the bottom-right to the CTA rule.
+      { from: [vw * 0.72, vh + 24], to: ctaBox ? [ctaBox.x + ctaBox.w - 8, ctaBox.y + ctaBox.h] : [vw * 0.4, vh * 0.8] },
+    ];
+    AGENTS.forEach((agent, index) => {
+      const chip = cursorRefs.current[index];
+      const target = cursorTargets[index];
+      if (!chip || !target) return;
+      timeline.add(
+        chip,
+        {
+          opacity: [0, 1],
+          x: [target.from[0], target.to[0]],
+          y: [target.from[1], target.to[1]],
+          duration: 700,
+          ease: "outCubic",
+        },
+        agent.at,
+      );
+      timeline.add(chip, { opacity: 0, duration: 200, ease: "inCubic" }, agent.at + 980);
+    });
+
     timeline.add(
       shapesRef.current,
       { opacity: 0, duration: 240, delay: stagger(12) },
@@ -549,6 +604,27 @@ export function SwarmConstruction() {
           aria-hidden="true"
           focusable="false"
         />
+        {AGENTS.map((agent, index) => (
+          <div
+            key={agent.id}
+            ref={(element) => {
+              cursorRefs.current[index] = element;
+            }}
+            className="field-swarm__cursor"
+            data-agent={agent.id}
+            style={{ "--agent-color": agent.color } as CSSProperties}
+          >
+            <svg
+              className="field-swarm__cursor-arrow"
+              viewBox="0 0 24 28"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M4 2 L21 13 L12 15 L15 24 L11 26 L8 17 L4 22 Z" />
+            </svg>
+            <span className="field-swarm__cursor-label">{agent.label}</span>
+          </div>
+        ))}
         <div className="field-swarm__legend" aria-hidden="true">
           {AGENTS.map((agent, index) => (
             <span

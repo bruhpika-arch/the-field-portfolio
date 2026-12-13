@@ -165,7 +165,7 @@ export function StationCarousel({
     node.visible = live && (current || performance.now() < activeUntil.current);
     if (!node.visible) return;
     node.rotation.y = holder.current.value;
-    const radius = 5;
+    const radius = 3.4;
     // Only the first three children are facets; the last is the drag plane.
     for (let index = 0; index < FACETS.length; index += 1) {
       const facet = node.children[index];

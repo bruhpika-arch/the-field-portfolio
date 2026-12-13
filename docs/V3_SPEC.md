@@ -250,7 +250,12 @@ owns the matching update to `docs/V3_CONTRACTS.md` §18–24 so the two document
 
 ## 7. Effect integration (as-built)
 
-The effects are part of the site itself, not a separate demo route. There is no `/motion-lab`.
+The effects are part of the site itself. Per the owner's original brief §4 (which
+supersedes this spec's earlier no-lab decision), an isolated approval lab also
+exists at `/motion-lab` (owner-directed rebuild, 2026-12-13): ten prototypes with
+replay/reset, reduced-motion preview and a live fps readout. The lab is
+`noindex` and is not linked from site navigation; the graded effects remain the
+integrated ones in the real routes.
 
 - **FX-01 liquid cursor reveal** — pointer lens on the hero field and annotation layers on the
   three research stations.
