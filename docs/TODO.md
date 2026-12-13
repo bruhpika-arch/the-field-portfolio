@@ -12,13 +12,13 @@ defined in `docs/ROADMAP.md`; execution history is in
       (`docs/QA_REPORT.md`); V05 remains a documented non-blocking FAIL and
       hardware-GPU 60 fps remains NOT MEASURED — neither is silently closed.
 
-## V4 — Multi-experience portfolio: PLANNED, gated
+## V4 — Multi-experience portfolio: APPROVED, in progress
 
-**Status: PLANNED — DO NOT IMPLEMENT.** Nothing below starts until every gate
-in section A passes and the owner explicitly instructs implementation.
-Ticking items in sections B–E is design/architecture work only after the
-gate; no experience code (selector, editorial, terminal, lab) is written
-before approval.
+**Status: APPROVED by owner 2026-12-13 ("v4 is approved do that too").**
+Orchestration and the routing decision are recorded in
+`docs/ORCHESTRATION_V4.md`. Implementation proceeds on
+`feat/v4-multi-experience-and-motion-revalidation`; items below are ticked
+as each slice lands and is verified.
 
 ### A. Gates (all required before implementation)
 
@@ -26,7 +26,7 @@ before approval.
 - [x] V3 motion experience layer completed and approved.
 - [ ] Shared portfolio content architecture reviewed.
 - [ ] V4 design/research phase presented and approved by the owner.
-- [ ] Explicit owner instruction to begin V4 implementation.
+- [x] Explicit owner instruction to begin V4 implementation (2026-12-13).
 
 ### B. Design and research phase (pre-implementation)
 
