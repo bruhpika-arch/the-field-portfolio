@@ -124,6 +124,7 @@ See [`docs/CONTRACTS.md`](docs/CONTRACTS.md) for shared interfaces and path owne
 | `/research/battery-thermal` | Battery thermal modelling inspector |
 | `/profile` | Operator record, print-ready web CV and downloadable PDF CV |
 | `/contact` | Open channel / signal (verified contact links) |
+| `/motion-lab` | Isolated FX-01–FX-10 approval prototypes (noindex; replay/reset, reduced preview, fps readout) |
 
 All routes work when loaded directly.
 
@@ -158,6 +159,38 @@ Full sourcing notes are in [`docs/RESEARCH_DATA.md`](docs/RESEARCH_DATA.md).
 - Distinct desktop, tablet and mobile treatments; no hover-only essential content or scroll hijacking.
 - Lazy 3D, one coordinated ambient frame ticker (paused when hidden/off-screen), adaptive DPR, capped effect budgets, simplified mobile tier, static WebGL fallback and route-level loading/error boundaries.
 - ECharts views are accompanied by readable text values and legends.
+
+## Security & post-quantum cryptography
+
+The site is fully static: no accounts, cookies, API routes or secrets (the only
+client storage is the motion preference and first-visit flags in `localStorage`).
+Hardening lives in `next.config.ts` headers shipped on every route:
+
+- **Content Security Policy** — `default-src 'self'` with locked
+  `script-src`/`style-src`/`img-src`/`font-src`/`connect-src`/`worker-src`,
+  `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`,
+  `frame-ancestors 'none'`. External scripts additionally carry build-time
+  **SRI (SHA-384)** integrity hashes. Nonce-based CSP was rejected: it forces
+  dynamic rendering and disables static/CDN caching, and strict
+  `script-src 'self'` alone blocks Next's inline flight-data scripts
+  (verified in-browser), so the framework runtime keeps `'unsafe-inline'`
+  while every external origin stays locked to `'self'`.
+- **Transport & browser hardening** — HSTS (2 years, subdomains, preload),
+  `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Cross-Origin-Opener-Policy: same-origin`, restrictive `Referrer-Policy`
+  and `Permissions-Policy` (camera/microphone/geolocation/payment/USB off).
+- **Dependencies** — `npm audit` clean (0 vulnerabilities).
+
+**Post-quantum.** Transport is post-quantum at the platform edge: Vercel
+negotiates hybrid `X25519MLKEM768` TLS 1.3 key exchange by default
+(ML-KEM-768 / FIPS 203 combined with X25519) for clients that offer it, so
+recorded traffic stays secure against future quantum attacks; HSTS pins
+HTTPS. In the browser, `src/lib/post-quantum.ts` runs a real hybrid
+**MLKEM768-X25519 + ChaCha20-Poly1305 envelope** via Web Crypto where
+supported (ephemeral keys, nothing stored or transmitted), falling back to
+X25519 + HKDF + AES-GCM with an honest classical label. Try it live in the
+[Motion Lab](/motion-lab) post-quantum panel; round-trip and fingerprint
+behaviour are covered by `tests/post-quantum.test.ts`.
 
 ## Multi-agent build
 
