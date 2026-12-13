@@ -1,64 +1,26 @@
 import Link from "next/link";
 import { KineticText } from "@/components/ui";
 import { site } from "@/data/site";
+import {
+  biography,
+  capabilities,
+  certification,
+  education,
+  profileStatus,
+  researchInterests,
+} from "@/data/profile";
+import { projects } from "@/data/projects";
 import { ExperienceEntries } from "./ExperienceEntries";
 import { RecordBlock } from "./RecordBlock";
 import { WebCV } from "./WebCV";
 
-const capabilities = [
-  {
-    title: "PROGRAMMING",
-    description:
-      "Languages used for scientific scripting, systems work and technical documentation.",
-    items: ["Python", "C++", "Dart", "MATLAB", "LaTeX"],
-  },
-  {
-    title: "SCIENTIFIC MODELLING",
-    description:
-      "Model construction, parameter estimation and process simulation for electrochemical and chemical systems.",
-    items: ["PyBaMM", "PyBOP", "DWSIM", "NumPy", "Matplotlib"],
-  },
-  {
-    title: "ML & DATA",
-    description:
-      "Fine-tuning, retrieval and local inference tooling for applied language-model workflows.",
-    items: ["Hugging Face PEFT", "QLoRA", "ChromaDB", "llama.cpp"],
-  },
-  {
-    title: "DEVELOPMENT & SYSTEMS",
-    description:
-      "Services, interfaces and environments that keep research work reproducible.",
-    items: ["FastAPI", "Next.js", "Linux", "Docker", "Git"],
-  },
-];
-
-const interests = [
-  "Battery ageing",
-  "Electrochemical-thermal modelling",
-  "Transport phenomena",
-  "Computational simulation",
-];
-
-const relatedWork = [
-  {
-    index: "01",
-    href: "/research/parallm-pybamm",
-    title: "Parallm / PyBaMM",
-    note: "Battery ageing and electrochemical modelling.",
-  },
-  {
-    index: "02",
-    href: "/research/cheme-llm",
-    title: "cheme / LLM",
-    note: "Chemical engineering knowledge systems.",
-  },
-  {
-    index: "03",
-    href: "/research/battery-thermal",
-    title: "Battery Thermal Field",
-    note: "Electrochemical-thermal simulation.",
-  },
-];
+/** Related work derived from the shared project data — one source of truth. */
+const relatedWork = projects.map((project) => ({
+  index: project.index,
+  href: `/research/${project.slug}`,
+  title: project.title,
+  note: project.subtitle,
+}));
 
 /** Quiet, information-led operator record. */
 export function ProfileDocument() {
@@ -92,7 +54,7 @@ export function ProfileDocument() {
           </div>
           <div className="field-page__meta-row">
             <dt className="field-mono">STATUS</dt>
-            <dd>Open to collaboration</dd>
+            <dd>{profileStatus}</dd>
           </div>
         </dl>
       </header>
@@ -100,10 +62,7 @@ export function ProfileDocument() {
       <RecordBlock index="01" heading="IDENTITY" headingId="profile-identity">
         <p className="field-record__name">{site.owner}</p>
         <p className="field-pull">{site.introduction}</p>
-        <p className="field-record__text">
-          Work spans process engineering, electrochemical modelling and applied
-          machine learning.
-        </p>
+        <p className="field-record__text">{biography}</p>
         <div className="field-inline-links">
           <Link className="field-inline-link" href="/contact">
             OPEN CHANNEL
@@ -115,9 +74,11 @@ export function ProfileDocument() {
       </RecordBlock>
 
       <RecordBlock index="02" heading="EDUCATION" headingId="profile-education">
-        <p className="field-record__name">B.Tech Chemical Engineering</p>
-        <p className="field-record__text">NIT Warangal · 2024–2028</p>
-        <p className="field-mono">CGPA 8.37</p>
+        <p className="field-record__name">{education.degree}</p>
+        <p className="field-record__text">
+          {education.institution} · {education.period}
+        </p>
+        <p className="field-mono">{education.grade}</p>
       </RecordBlock>
 
       <RecordBlock
@@ -156,7 +117,7 @@ export function ProfileDocument() {
         headingId="profile-interests"
       >
         <ul className="field-interest-list">
-          {interests.map((interest) => (
+          {researchInterests.map((interest) => (
             <li className="field-interest" key={interest}>
               {interest}
             </li>
@@ -169,9 +130,7 @@ export function ProfileDocument() {
         heading="CERTIFICATION"
         headingId="profile-certification"
       >
-        <p className="field-record__text">
-          Anthropic Academy — AI Fluency, 2026.
-        </p>
+        <p className="field-record__text">{certification}</p>
       </RecordBlock>
 
       <RecordBlock
