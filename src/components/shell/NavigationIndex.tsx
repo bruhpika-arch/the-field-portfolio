@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useField } from "@/components/field-provider";
 import { MotionToggle } from "./MotionToggle";
 import { site } from "@/data/site";
+import { experiences, experienceForPath } from "@/data/experiences";
+import { requestExperienceTransition } from "@/lib/experience-transition";
 import type { Section } from "@/types";
 
 const routeNotes: Record<Section, string> = {
@@ -12,6 +15,10 @@ const routeNotes: Record<Section, string> = {
   research: "Stations / evidence archive",
   profile: "Operator record / capabilities",
   contact: "Open channel / correspondence",
+  selector: "Experience selector / four worlds",
+  editorial: "Publication / editorial portfolio",
+  terminal: "Console / command interface",
+  lab: "Specimen bench / documented data",
 };
 
 const editableSelector =
@@ -20,6 +27,8 @@ const editableSelector =
 /** Keyboard-accessible overlay index of every route. Open with "/" or the trigger. */
 export function NavigationIndex() {
   const { state } = useField();
+  const pathname = usePathname();
+  const currentExperience = experienceForPath(pathname)?.id ?? null;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -151,6 +160,46 @@ export function NavigationIndex() {
                 </li>
               ))}
             </ol>
+
+            <div className="field-index__experiences">
+              <span className="field-mono field-index__eyebrow">
+                SWITCH EXPERIENCE
+              </span>
+              <ol>
+                {experiences.map((experience) => (
+                  <li key={experience.id}>
+                    <Link
+                      href={experience.href}
+                      className="field-index__exp-link"
+                      aria-current={
+                        currentExperience === experience.id ? "page" : undefined
+                      }
+                      onClick={(event) => {
+                        close();
+                        if (
+                          !event.metaKey &&
+                          !event.ctrlKey &&
+                          !event.shiftKey &&
+                          !event.altKey
+                        ) {
+                          event.preventDefault();
+                          requestExperienceTransition(
+                            experience.href,
+                            experience.title,
+                          );
+                        }
+                      }}
+                    >
+                      <span className="field-mono">{experience.index}</span>
+                      <span>{experience.title}</span>
+                      <span className="field-mono field-faint">
+                        {experience.short}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </div>
 
             <div className="field-index__motion">
               <span className="field-mono field-index__eyebrow">MOTION / SETTING</span>

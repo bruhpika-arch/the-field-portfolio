@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "Operator Record",
   description:
     "Identity, education, research experience and technical capabilities of Harshith Bhardwaz Kenkari.",
+  alternates: { canonical: "/profile" },
 };
 
 export default function ProfilePage() {

@@ -1,11 +1,15 @@
 "use client";
 
 /**
- * MOTION LAB (brief §4) — ten isolated FX prototypes with transport controls.
- * Each card is independently replayable/resettable, has a reduced-motion
- * preview (final state, no loop) and a live frame-rate readout while playing.
- * These are approval prototypes; the integrated effects live in the real
- * routes (`/`, `/research`, inspector) and reuse the same buses/gates.
+ * MOTION LAB (brief §6) — ten independently testable FX prototypes.
+ * Every card has Replay / Reset and a Normal | Reduced | Off mode:
+ * Normal runs the preview, Reduced shows the production final state with
+ * loops stopped, Off shows the static final state with no loops at all.
+ * The site-wide OFF preference (INDEX overlay) overrides every card.
+ * DOM-native cards reuse production components (FX-01 LiquidAnnotations,
+ * FX-06 documented layers, FX-08 ui/IrisReveal); WebGL-native cards are
+ * labelled schematics of their production engines, which run integrated
+ * in the real routes (`/field`, `/research`, inspector).
  */
 import {
   useEffect,
@@ -13,14 +17,21 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { useField } from "@/components/field-provider";
+import { LiquidAnnotations } from "@/components/research/LiquidAnnotations";
+import { IrisReveal } from "@/components/ui";
+import { thermalGeometryAnnotations } from "@/data/thermal";
 import { PostQuantumPanel } from "./PostQuantumPanel";
 import styles from "./motion-lab.module.css";
 
 interface DemoProps {
   playing: boolean;
   reduced: boolean;
+  off: boolean;
   runKey: number;
 }
+
+type LabMode = "normal" | "reduced" | "off";
 
 type DemoComponent = (props: DemoProps) => React.ReactNode;
 
@@ -34,66 +45,65 @@ const WAYPOINTS = [
 ] as const;
 
 /* ------------------------------------------------------------------ FX-01 */
-function LiquidDemo({ reduced }: DemoProps) {
-  const layerRef = useRef<HTMLDivElement>(null);
-  const strengthRef = useRef<HTMLSpanElement>(null);
-  const last = useRef<{ x: number; y: number; t: number } | null>(null);
+/** Production FX-01 DOM half: `LiquidAnnotations` over documented thermal
+ *  annotations (the same items `ThermalEnvironment` renders). Reduced/Off
+ *  render the same list statically — the production lens is simply absent. */
+const LIQUID_ITEMS = [
+  { id: "slab", label: "Cell domain", value: thermalGeometryAnnotations.slab },
+  {
+    id: "grid",
+    label: "Nodal grid",
+    value: `${thermalGeometryAnnotations.nodes} \u00b7 ${thermalGeometryAnnotations.spacing}`,
+  },
+  { id: "scheme", label: "Numerical scheme", value: thermalGeometryAnnotations.fourier },
+  {
+    id: "natural",
+    label: "Natural convection",
+    value: thermalGeometryAnnotations.convectionNatural,
+  },
+  {
+    id: "forced",
+    label: "Forced airflow / vapour chamber",
+    value: thermalGeometryAnnotations.convectionForced,
+  },
+] as const;
 
-  const onMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (reduced) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * 100;
-    const y = ((event.clientY - rect.top) / rect.height) * 100;
-    const layer = layerRef.current;
-    if (layer) {
-      layer.style.clipPath = `circle(92px at ${x.toFixed(1)}% ${y.toFixed(1)}%)`;
-    }
-    const prev = last.current;
-    const now = performance.now();
-    if (prev && strengthRef.current) {
-      const velocity = Math.hypot(x - prev.x, y - prev.y) / Math.max(1, now - prev.t);
-      strengthRef.current.textContent = `velocity ${(velocity * 10).toFixed(1)}`;
-    }
-    last.current = { x, y, t: now };
-  };
-
+function LiquidDemo({ playing, reduced, off }: DemoProps) {
+  if (reduced || off || !playing) {
+    return (
+      <div className={styles.demoFill} style={{ padding: "1rem", overflow: "auto" }}>
+        <p className={styles.mono} style={{ color: "var(--glacier)", marginBottom: "0.75rem" }}>
+          Documented annotations — static final state
+        </p>
+        <ul className={styles.liquidStaticList}>
+          {LIQUID_ITEMS.map((item) => (
+            <li key={item.id}>
+              <span>{item.label}</span>
+              <span>{item.value}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
-    <div
-      className={styles.demoFill}
-      onPointerMove={onMove}
-      style={{ touchAction: "none" }}
-      role="img"
-      aria-label="Liquid cursor reveal prototype: moving the pointer reveals a hidden layer through a soft lens."
-    >
-      <div className={`${styles.centerText} ${styles.liquidBase}`}>
-        <span className={styles.mono}>Aperture surface — rest state</span>
-      </div>
-      <div
-        ref={layerRef}
-        className={styles.liquidLayer}
-        style={reduced ? { clipPath: "none" } : undefined}
-      >
-        <span className={styles.mono}>Hidden layer revealed</span>
-      </div>
-      <span
-        ref={strengthRef}
-        className={styles.mono}
-        style={{ position: "absolute", left: "1rem", bottom: "0.75rem", color: "var(--alloy)" }}
-      >
-        velocity 0.0
-      </span>
+    <div className={styles.demoFill} style={{ padding: "1rem", overflow: "auto" }}>
+      <p className={styles.mono} style={{ color: "var(--glacier)", marginBottom: "0.35rem" }}>
+        Move the pointer, focus a line, or press-and-hold on touch
+      </p>
+      <LiquidAnnotations label="FX-01 liquid annotations (documented)" items={LIQUID_ITEMS} />
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ FX-02 */
-function FlythroughDemo({ playing, reduced, runKey }: DemoProps) {
+function FlythroughDemo({ playing, reduced, off, runKey }: DemoProps) {
   const pathRef = useRef<SVGPathElement>(null);
   const dotRef = useRef<SVGCircleElement>(null);
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    if (!playing || reduced) return;
+    if (!playing || reduced || off) return;
     let frame = 0;
     const start = performance.now();
     const tick = (now: number) => {
@@ -103,12 +113,12 @@ function FlythroughDemo({ playing, reduced, runKey }: DemoProps) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, reduced, runKey]);
+  }, [playing, reduced, off, runKey]);
 
   useEffect(() => {
     const path = pathRef.current;
     const dot = dotRef.current;
-    if (!path || !dot) return;
+    if (!path || !dot || typeof path.getTotalLength !== "function") return;
     const length = path.getTotalLength();
     const point = path.getPointAtLength(length * (reduced ? 0.5 : progress));
     dot.setAttribute("cx", String(point.x));
@@ -133,7 +143,9 @@ function FlythroughDemo({ playing, reduced, runKey }: DemoProps) {
         })}
         <circle ref={dotRef} r="6" fill="var(--frost)" stroke="var(--void)" strokeWidth="2" />
       </svg>
-      <p className={styles.mono} style={{ color: "var(--glacier)", margin: "0 0 0.5rem" }} role="status">
+      {/* No live region here: this text updates per animation frame and
+          would chatter; the labelled range below carries the value. */}
+      <p className={styles.mono} style={{ color: "var(--glacier)", margin: "0 0 0.5rem" }} aria-hidden="true">
         {waypoint}
       </p>
       <input
@@ -144,35 +156,53 @@ function FlythroughDemo({ playing, reduced, runKey }: DemoProps) {
         value={Math.round((reduced ? 0.5 : progress) * 1000)}
         onChange={(event) => setProgress(Number(event.target.value) / 1000)}
         aria-label="Flythrough progress"
-        disabled={reduced}
+        disabled={reduced || off}
       />
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ FX-03 */
-function MomentumDemo({ playing, reduced }: DemoProps) {
+function MomentumDemo({ playing, reduced, off, runKey }: DemoProps) {
   const ringRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef({ angle: 0, velocity: 0, dragging: false, last: 0, frame: 0 });
   const readoutRef = useRef<HTMLSpanElement>(null);
+  const live = playing && !reduced && !off;
+
+  // Replay/Reset return the ring to rest (0°, matching production rest).
+  useEffect(() => {
+    const state = stateRef.current;
+    state.angle = 0;
+    state.velocity = 0;
+    state.dragging = false;
+    if (ringRef.current) ringRef.current.style.transform = "rotate(0deg)";
+    if (readoutRef.current) {
+      readoutRef.current.textContent = reduced || off ? "0° · final state" : "0° · v 0.0°/frame";
+    }
+  }, [runKey, reduced, off, playing]);
 
   useEffect(() => {
+    if (!live) return;
     const state = stateRef.current;
     const loop = () => {
       state.frame = requestAnimationFrame(loop);
-      if (state.dragging || reduced || !playing) return;
+      if (state.dragging) return;
       state.angle += state.velocity;
       state.velocity *= 0.95;
       if (Math.abs(state.velocity) < 0.02) state.velocity = 0;
       const ring = ringRef.current;
-      if (ring) ring.style.transform = `rotate(${state.angle.toFixed(2)}deg)`;
+      const display = Math.round(((state.angle % 360) + 360) % 360);
+      if (ring) {
+        ring.style.transform = `rotate(${state.angle.toFixed(2)}deg)`;
+        ring.setAttribute("aria-valuenow", String(display));
+      }
       if (readoutRef.current) {
-        readoutRef.current.textContent = `${Math.round(((state.angle % 360) + 360) % 360)}° · v ${state.velocity.toFixed(1)}°/frame`;
+        readoutRef.current.textContent = `${display}° · v ${state.velocity.toFixed(1)}°/frame`;
       }
     };
     loop();
     return () => cancelAnimationFrame(state.frame);
-  }, [playing, reduced]);
+  }, [live]);
 
   const angleFromEvent = (event: ReactPointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -180,7 +210,7 @@ function MomentumDemo({ playing, reduced }: DemoProps) {
   };
 
   const onDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (reduced) return;
+    if (reduced || off) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const state = stateRef.current;
     state.dragging = true;
@@ -198,7 +228,13 @@ function MomentumDemo({ playing, reduced }: DemoProps) {
     state.velocity = state.velocity * 0.6 + delta * 0.4;
     state.last = current;
     const ring = ringRef.current;
-    if (ring) ring.style.transform = `rotate(${state.angle.toFixed(2)}deg)`;
+    if (ring) {
+      ring.style.transform = `rotate(${state.angle.toFixed(2)}deg)`;
+      ring.setAttribute(
+        "aria-valuenow",
+        String(Math.round(((state.angle % 360) + 360) % 360)),
+      );
+    }
   };
   const onUp = () => {
     stateRef.current.dragging = false;
@@ -215,24 +251,31 @@ function MomentumDemo({ playing, reduced }: DemoProps) {
           aria-label="Momentum ring prototype. Drag to spin, release to keep velocity."
           aria-valuemin={0}
           aria-valuemax={360}
-          aria-valuenow={24}
+          aria-valuenow={0}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
           onPointerCancel={onUp}
           onKeyDown={(event) => {
+            if (reduced || off) return;
             const state = stateRef.current;
-            if (event.key === "ArrowRight") state.velocity += 3;
-            if (event.key === "ArrowLeft") state.velocity -= 3;
+            if (event.key === "ArrowRight") {
+              event.preventDefault();
+              state.velocity = Math.min(12, state.velocity + 3);
+            }
+            if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              state.velocity = Math.max(-12, state.velocity - 3);
+            }
           }}
           style={
-            reduced
-              ? { transform: "rotate(24deg)", cursor: "default" }
+            reduced || off
+              ? { transform: "rotate(0deg)", cursor: "default" }
               : undefined
           }
         />
         <p className={styles.mono} style={{ marginTop: "1rem", color: "var(--alloy)" }}>
-          <span ref={readoutRef}>{reduced ? "24° · final state" : "0° · v 0.0°/frame"}</span>
+          <span ref={readoutRef}>{reduced || off ? "0° · final state" : "0° · v 0.0°/frame"}</span>
         </p>
       </div>
     </div>
@@ -240,7 +283,7 @@ function MomentumDemo({ playing, reduced }: DemoProps) {
 }
 
 /* ------------------------------------------------------------------ FX-04 */
-function DisintegrationDemo({ playing, reduced, runKey }: DemoProps) {
+function DisintegrationDemo({ playing, reduced, off, runKey }: DemoProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -272,8 +315,8 @@ function DisintegrationDemo({ playing, reduced, runKey }: DemoProps) {
         ctx.fillRect(x, y, 2, 2);
       }
     };
-    if (reduced || !playing) {
-      draw(reduced ? 0 : 0);
+    if (reduced || off || !playing) {
+      draw(0);
       return;
     }
     let frame = 0;
@@ -286,7 +329,7 @@ function DisintegrationDemo({ playing, reduced, runKey }: DemoProps) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, reduced, runKey]);
+  }, [playing, reduced, off, runKey]);
 
   return (
     <div className={styles.centerText} style={{ padding: "1rem" }}>
@@ -301,12 +344,13 @@ function DisintegrationDemo({ playing, reduced, runKey }: DemoProps) {
 }
 
 /* ------------------------------------------------------------------ FX-05 */
-function GenieDemo({ playing, reduced, runKey }: DemoProps) {
+function GenieDemo({ playing, reduced, off, runKey }: DemoProps) {
   const [autoVelocity, setAutoVelocity] = useState(0);
   const [manualVelocity, setManualVelocity] = useState(0);
+  const live = playing && !reduced && !off;
 
   useEffect(() => {
-    if (!playing || reduced) return;
+    if (!live) return;
     let frame = 0;
     const start = performance.now();
     const tick = (now: number) => {
@@ -315,27 +359,36 @@ function GenieDemo({ playing, reduced, runKey }: DemoProps) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, reduced, runKey]);
+  }, [live, runKey]);
 
-  const amount = reduced ? 0 : playing ? autoVelocity : manualVelocity;
+  const amount = reduced || off ? 0 : playing ? autoVelocity : manualVelocity;
   return (
     <div className={styles.demoFill} style={{ padding: "1.25rem" }}>
-      <div
-        className={styles.geniePanel}
-        style={{
-          transform: reduced
-            ? undefined
-            : `skewY(${(amount * 0.07).toFixed(2)}deg) scaleY(${(1 - Math.abs(amount) * 0.0012).toFixed(3)})`,
-        }}
-      >
-        <p className={styles.mono} style={{ color: "var(--frost)", margin: 0 }}>
-          Content bends with scroll velocity
-        </p>
-        <p style={{ color: "var(--alloy)", margin: "0.5rem 0 0", fontSize: "0.875rem" }}>
-          The panel stretches on fast scroll and settles flat at rest. Text stays DOM — never warped.
-        </p>
+      <div style={{ position: "relative" }}>
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            border: "1px solid var(--field-line-strong)",
+            background: "var(--graphite)",
+            transform:
+              reduced || off
+                ? undefined
+                : `skewY(${(amount * 0.07).toFixed(2)}deg) scaleY(${(1 - Math.abs(amount) * 0.0012).toFixed(3)})`,
+          }}
+        />
+        <div style={{ position: "relative", padding: "1.25rem 1.5rem" }}>
+          <p className={styles.mono} style={{ color: "var(--frost)", margin: 0 }}>
+            Panel boundary bends with scroll velocity
+          </p>
+          <p style={{ color: "var(--alloy)", margin: "0.5rem 0 0", fontSize: "0.875rem" }}>
+            Schematic of the production canvas warp: only the field domain
+            deforms, briefly at phase boundaries. This text is never warped.
+          </p>
+        </div>
       </div>
-      <p className={styles.mono} style={{ color: "var(--alloy)", marginTop: "1rem" }} role="status">
+      <p className={styles.mono} style={{ color: "var(--alloy)", marginTop: "1rem" }}>
         velocity {Math.round(amount)} px/s
       </p>
       <input
@@ -346,22 +399,32 @@ function GenieDemo({ playing, reduced, runKey }: DemoProps) {
         value={Math.round(amount)}
         onChange={(event) => setManualVelocity(Number(event.target.value))}
         aria-label="Genie scroll velocity"
-        disabled={reduced || playing}
+        disabled={reduced || off || playing}
       />
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ FX-06 */
-function FlipDemo({ reduced }: DemoProps) {
+/** Documented cross-section layers — identical to the inspector layer brief. */
+const FLIP_LAYERS = [
+  "Separator",
+  "Electrode layers (Si-C / graphite)",
+  thermalGeometryAnnotations.slab,
+  `${thermalGeometryAnnotations.nodes} \u00b7 ${thermalGeometryAnnotations.spacing}`,
+  thermalGeometryAnnotations.fourier,
+  thermalGeometryAnnotations.threshold,
+] as const;
+
+function FlipDemo({ reduced, off }: DemoProps) {
   const [flipped, setFlipped] = useState(false);
-  const layers = ["Pouch shell — 8 mm", "Separator", "Si-C electrode", "Graphite electrode", "Current collector"];
-  if (reduced) {
+
+  if (reduced || off) {
     return (
-      <div className={styles.demoFill} style={{ padding: "1.25rem" }}>
+      <div className={styles.demoFill} style={{ padding: "1.25rem", overflow: "auto" }}>
         <p className={styles.mono} style={{ color: "var(--glacier)" }}>Exploded layers — final state</p>
         <div className={styles.flipLayers} style={{ marginTop: "0.75rem" }}>
-          {layers.map((layer) => (
+          {FLIP_LAYERS.map((layer) => (
             <div key={layer} className={styles.flipLayer}>{layer}</div>
           ))}
         </div>
@@ -377,7 +440,7 @@ function FlipDemo({ reduced }: DemoProps) {
           </div>
           <div className={`${styles.flipFace} ${styles.flipBack}`}>
             <div className={styles.flipLayers}>
-              {layers.map((layer) => (
+              {FLIP_LAYERS.map((layer) => (
                 <div key={layer} className={styles.flipLayer}>{layer}</div>
               ))}
             </div>
@@ -398,66 +461,71 @@ function FlipDemo({ reduced }: DemoProps) {
 }
 
 /* ------------------------------------------------------------------ FX-07 */
-function TunnelDemo({ playing, reduced }: DemoProps) {
-  const running = playing && !reduced;
+function TunnelDemo({ playing, reduced, off }: DemoProps) {
+  const running = playing && !reduced && !off;
   return (
-    <div className={styles.tunnel} data-running={running} role="img" aria-label="Hyperspace tunnel prototype: machined rings recede toward a destination.">
-      {[64, 110, 160, 215, 275, 340].map((size, index) => (
-        <span
-          key={size}
-          className={styles.tunnelRing}
-          style={{
-            width: size,
-            height: size * 0.72,
-            animationDelay: `${index * 0.3}s`,
-            borderStyle: index % 2 ? "dashed" : "solid",
-          }}
-        />
-      ))}
-      <span className={styles.mono} style={{ color: "var(--glacier)", zIndex: 1 }}>Station 01</span>
+    <div className={styles.tunnel} data-running={running} role="img" aria-label="Hyperspace tunnel prototype: machined rings recede toward a destination during station travel, and are absent at rest.">
+      {running
+        ? [64, 110, 160, 215, 275, 340].map((size, index) => (
+            <span
+              key={size}
+              className={styles.tunnelRing}
+              style={{
+                width: size,
+                height: size * 0.72,
+                animationDelay: `${index * 0.3}s`,
+                borderStyle: index % 2 ? "dashed" : "solid",
+              }}
+            />
+          ))
+        : null}
+      <span className={styles.mono} style={{ color: "var(--glacier)", zIndex: 1 }}>
+        {running ? "Station 01" : "Station 01 — at rest"}
+      </span>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ FX-08 */
-function IrisDemo({ playing, reduced, runKey }: DemoProps) {
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (reduced || !playing) return;
-    const kick = window.setTimeout(() => setOpen(true), 80);
-    const timer = window.setInterval(() => setOpen((value) => !value), 1900);
-    return () => {
-      window.clearTimeout(kick);
-      window.clearInterval(timer);
-    };
-  }, [playing, reduced, runKey]);
-
-  const shownOpen = reduced ? true : open;
-  const clip = shownOpen
-    ? "polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)"
-    : "circle(16% at 50% 50%)";
+function IrisDemo({ playing, reduced, off }: DemoProps) {
+  if (reduced || off || !playing) {
+    return (
+      <div className={styles.demoFill}>
+        <div
+          className={styles.irisPanel}
+          style={{
+            clipPath:
+              "polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)",
+          }}
+        >
+          <span className={styles.mono} style={{ color: "var(--frost)" }}>Aperture reveal — final state</span>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={styles.demoFill}>
-      <div className={styles.irisPanel} style={{ clipPath: clip }}>
+      <IrisReveal as="div" blade={0} className={styles.irisPanelStatic}>
         <span className={styles.mono} style={{ color: "var(--frost)" }}>Aperture reveal</span>
-      </div>
+      </IrisReveal>
       <span className={styles.mono} style={{ position: "absolute", left: "1rem", bottom: "0.75rem", color: "var(--alloy)" }}>
-        {shownOpen ? "blades open" : "blades closed"}
+        production six-blade iris (ui/IrisReveal)
       </span>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ FX-09 */
-function CarouselDemo({ reduced }: DemoProps) {
+function CarouselDemo({ reduced, off }: DemoProps) {
   const [angle, setAngle] = useState(0);
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef<{ x: number; angle: number } | null>(null);
-  const panels = ["01 · Evidence", "02 · Knowledge", "03 · Thermal"] as const;
+  const panels = ["01 \u00b7 Evidence", "02 \u00b7 Knowledge", "03 \u00b7 Thermal"] as const;
   const front = ((-Math.round(angle / 120)) % 3 + 3) % 3;
+  const live = !reduced && !off;
 
   const snap = (value: number) => setAngle(Math.round(value / 120) * 120);
+
   return (
     <div style={{ padding: "1rem" }}>
       <div
@@ -465,26 +533,26 @@ function CarouselDemo({ reduced }: DemoProps) {
         role="group"
         aria-label="Cylinder carousel prototype. Drag or use the buttons to rotate between station panels."
         onPointerDown={(event) => {
-          if (reduced) return;
+          if (!live) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           dragRef.current = { x: event.clientX, angle };
           setDragging(true);
         }}
         onPointerMove={(event) => {
-          if (!dragRef.current || reduced) return;
+          if (!dragRef.current || !live) return;
           setAngle(dragRef.current.angle + (event.clientX - dragRef.current.x) * 0.35);
         }}
         onPointerUp={() => {
           dragRef.current = null;
           setDragging(false);
-          if (!reduced) snap(angle);
+          if (live) snap(angle);
         }}
       >
         <div
           className={styles.carouselWheel}
           style={{
             transform: `rotateY(${angle}deg)`,
-            transition: dragging || reduced ? "none" : undefined,
+            transition: dragging || reduced || off ? "none" : undefined,
           }}
         >
           {panels.map((label, index) => (
@@ -502,8 +570,9 @@ function CarouselDemo({ reduced }: DemoProps) {
         Front: {panels[front]}
       </p>
       <div style={{ display: "flex", gap: "0.5rem", justifyContent: "center", marginTop: "0.5rem" }}>
-        <button type="button" className={styles.control} disabled={reduced} onClick={() => snap(angle + 120)}>Previous</button>
-        <button type="button" className={styles.control} disabled={reduced} onClick={() => snap(angle - 120)}>Next</button>
+        {/* front = -angle/120 (mod 3): Next advances the front index. */}
+        <button type="button" className={styles.control} disabled={!live} onClick={() => snap(angle + 120)}>Previous</button>
+        <button type="button" className={styles.control} disabled={!live} onClick={() => snap(angle - 120)}>Next</button>
       </div>
     </div>
   );
@@ -519,11 +588,11 @@ const SWARM_AGENTS = [
   { label: "Signal", color: "#e08a5a", x: 38, y: 80, entry: "translate(20px,60px)" },
 ] as const;
 
-function SwarmDemo({ playing, reduced, runKey }: DemoProps) {
+function SwarmDemo({ playing, reduced, off, runKey }: DemoProps) {
   const [active, setActive] = useState(-1);
 
   useEffect(() => {
-    if (reduced || !playing) return;
+    if (reduced || off || !playing) return;
     const timers: number[] = [];
     const schedule = (offset: number) => {
       SWARM_AGENTS.forEach((_, index) => {
@@ -539,13 +608,11 @@ function SwarmDemo({ playing, reduced, runKey }: DemoProps) {
       window.clearInterval(loop);
       timers.forEach((timer) => window.clearTimeout(timer));
     };
-  }, [playing, reduced, runKey]);
+  }, [playing, reduced, off, runKey]);
 
-  const effectiveActive = reduced
-    ? SWARM_AGENTS.length - 1
-    : playing
-      ? active
-      : -1;
+  // Production REDUCED/OFF mounts no swarm at all — the built page is simply
+  // there. The lab mirror keeps the stage frame and removes every cursor.
+  const effectiveActive = reduced || off ? -1 : playing ? active : -1;
   const stageActive = effectiveActive >= 0;
   return (
     <div className={styles.swarmStage} role="img" aria-label="Swarm construction prototype: six coloured cursor agents build the page in sequence.">
@@ -593,7 +660,7 @@ function SwarmDemo({ playing, reduced, runKey }: DemoProps) {
         );
       })}
       <span className={styles.mono} style={{ position: "absolute", right: "1rem", bottom: "0.75rem", color: "var(--alloy)" }}>
-        {reduced ? "final state — no replay" : effectiveActive >= 0 ? `${SWARM_AGENTS[effectiveActive].label} constructing` : "press replay"}
+        {reduced || off ? "final state — no swarm (reduced/off)" : effectiveActive >= 0 ? `${SWARM_AGENTS[effectiveActive].label} constructing` : "press replay"}
       </span>
     </div>
   );
@@ -611,8 +678,8 @@ const CARDS: Array<{
   {
     id: "FX-01",
     title: "Liquid cursor reveal",
-    text: "Pointer velocity drives a soft lens that reveals a hidden layer: on the hero it exposes the aperture tick layer; on research instruments it raises local annotation contrast. No glow, no new hue.",
-    budget: "GPU shader lens · ≤92px radius",
+    text: "Pointer velocity drives a soft lens that reveals a hidden layer: on the hero it exposes the aperture tick layer; on research instruments it raises local annotation contrast. This card renders the production LiquidAnnotations DOM half. No glow, no new hue.",
+    budget: "Effect-bus lens · focus + touch-hold parity",
     integrated: "LivingField + LiquidAnnotations",
     Demo: LiquidDemo,
   },
@@ -635,8 +702,8 @@ const CARDS: Array<{
   {
     id: "FX-04",
     title: "Particle disintegration",
-    text: "Geometry breaks into points along its own normals, disperses, then reassembles to the identical rest frame. Used sparingly: hero reveal and station transitions.",
-    budget: "≤1,800 samples",
+    text: "Geometry breaks into points along its own normals, disperses, then reassembles to the identical rest frame. Used sparingly: hero reveal and station transitions. The lab preview is a schematic 2D canvas; production samples the real volume.",
+    budget: "Production tier budget 24/12/0 samples · lab canvas is schematic",
     integrated: "DisintegrationBurst",
     Demo: DisintegrationDemo,
   },
@@ -651,15 +718,15 @@ const CARDS: Array<{
   {
     id: "FX-06",
     title: "3D specimen flip",
-    text: "The battery specimen flips 180° into an exploded layer view using only documented layers (8 mm pouch, separator, electrodes). Labels stay DOM throughout.",
-    budget: "450ms flip · 5 layers",
+    text: "The battery specimen flips 180\u00b0 into an exploded layer view using only the documented cross-section layers. Labels stay DOM throughout. Lab preview is a schematic DOM card.",
+    budget: "Production 900ms flip + 500ms separation · 6 documented layers",
     integrated: "ThermalEnvironment + SpecimenFlip",
     Demo: FlipDemo,
   },
   {
     id: "FX-07",
     title: "Hyperspace tunnel",
-    text: "Twelve partial machined bands recede as the camera travels between stations — only on multi-facet jumps, paired 900ms end, zero motion at rest.",
+    text: "Twelve partial machined bands recede as the camera travels between stations — only on multi-facet jumps, paired 900ms end, zero motion at rest. Lab rings are schematic ellipses.",
     budget: "12 bands · >1 facet only",
     integrated: "TunnelTransition",
     Demo: TunnelDemo,
@@ -667,23 +734,23 @@ const CARDS: Array<{
   {
     id: "FX-08",
     title: "Clip-path iris reveal",
-    text: "Six-blade aperture masks reveal headings and panels in sync with the camera. Final geometry and text are byte-identical to the reduced state.",
-    budget: "≤900ms settle",
+    text: "Six-blade aperture masks reveal headings and panels in sync with the camera. This card uses the production ui/IrisReveal. Final geometry and text are byte-identical to the reduced state.",
+    budget: "420ms settle · production ui/IrisReveal on this card",
     integrated: "IrisReveal + KineticText",
     Demo: IrisDemo,
   },
   {
     id: "FX-09",
     title: "Cylinder carousel",
-    text: "The three stations ride a cylinder: drag, wheel or arrow keys rotate it, release snaps the front panel square in under 900ms. aria-current mirrors the front facet.",
+    text: "The three stations ride a cylinder: drag, wheel or arrow keys rotate it, release snaps the front panel square in under 900ms. aria-current mirrors the front facet. Lab drag is interactive; production mirrors selection into the canvas beat.",
     budget: "3 facets · 120° snap",
-    integrated: "StationCarousel + ResearchIndex",
+    integrated: "StationCarousel + ResearchIndex/Traverse mirror",
     Demo: CarouselDemo,
   },
   {
     id: "FX-10",
     title: "Swarm construction",
-    text: "Six coloured cursor agents enter from different edges and build the page in sequence — frames, scale, type, arcs, station leaders, signal — then hand off to the real DOM. Skippable, first visit only.",
+    text: "Six coloured cursor agents enter from different edges and build the page in sequence — frames, scale, type, arcs, station leaders, signal — then hand off to the real DOM. Skippable, first visit only. This lab preview loops for inspection; production runs once.",
     budget: "≤5.6s · skip <400ms",
     integrated: "SwarmConstruction (hero)",
     Demo: SwarmDemo,
@@ -691,13 +758,37 @@ const CARDS: Array<{
 ];
 
 function EffectCard({ card }: { card: (typeof CARDS)[number] }) {
-  const [playing, setPlaying] = useState(true);
-  const [reduced, setReduced] = useState(false);
+  const { state } = useField();
+  const globalOff = state.motionOff;
+  const [mode, setMode] = useState<LabMode>("normal");
+  const [paused, setPaused] = useState(false);
   const [runKey, setRunKey] = useState(0);
   const [fps, setFps] = useState<number | null>(null);
+  const [inView, setInView] = useState(true);
+  const previewRef = useRef<HTMLDivElement>(null);
+
+  // Site-wide OFF overrides every card: static final state, no loops.
+  const effectiveMode: LabMode = globalOff ? "off" : mode;
+  const reduced = effectiveMode === "reduced";
+  const off = effectiveMode === "off";
+  const playing = effectiveMode === "normal" && !paused && inView;
+
+  // Pause offscreen previews so ten loops never stack while scrolling.
+  useEffect(() => {
+    const node = previewRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) setInView(entry.isIntersecting);
+      },
+      { threshold: 0.08 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
-    if (!playing || reduced) return;
+    if (!playing || reduced || off) return;
     let frame = 0;
     let frames = 0;
     let lastSample = performance.now();
@@ -712,11 +803,28 @@ function EffectCard({ card }: { card: (typeof CARDS)[number] }) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, reduced, runKey]);
+  }, [playing, reduced, off, runKey]);
 
   const Demo = card.Demo;
-  const shownFps = playing && !reduced ? fps : null;
-  const status = reduced ? "Reduced preview — final state" : playing ? "Playing" : "At rest";
+  const shownFps = playing && !reduced && !off ? fps : null;
+  const status = globalOff
+    ? "Site motion OFF — static final state"
+    : off
+      ? "Off — static final state, loops stopped"
+      : reduced
+        ? "Reduced preview — final state"
+        : playing
+          ? "Playing"
+          : paused
+            ? "At rest (reset)"
+            : "Paused offscreen";
+
+  const chooseMode = (next: LabMode) => {
+    setMode(next);
+    setPaused(false);
+    setRunKey((value) => value + 1);
+  };
+
   return (
     <article className={styles.card} aria-labelledby={`${card.id}-title`}>
       <div className={styles.cardHead}>
@@ -725,8 +833,8 @@ function EffectCard({ card }: { card: (typeof CARDS)[number] }) {
         </h2>
         <span className={styles.cardId}>{card.id}</span>
       </div>
-      <div className={styles.preview}>
-        <Demo playing={playing} reduced={reduced} runKey={runKey} />
+      <div className={styles.preview} ref={previewRef}>
+        <Demo key={runKey} playing={playing} reduced={reduced} off={off} runKey={runKey} />
       </div>
       <div className={styles.cardBody}>
         <p className={styles.cardText}>{card.text}</p>
@@ -735,18 +843,19 @@ function EffectCard({ card }: { card: (typeof CARDS)[number] }) {
           <span>Integrated: {card.integrated}</span>
           <span role="status">
             {status}
-            {shownFps !== null ? ` · ${shownFps} fps` : ""}
+            {shownFps !== null ? ` \u00b7 ${shownFps} fps (display)` : ""}
           </span>
         </p>
       </div>
-      <div className={styles.controls}>
+      <div className={styles.controls} role="group" aria-label={`${card.id} transport controls`}>
         <button
           type="button"
           className={styles.control}
+          disabled={globalOff}
           onClick={() => {
             setRunKey((value) => value + 1);
-            setPlaying(true);
-            setReduced(false);
+            setMode("normal");
+            setPaused(false);
           }}
         >
           Replay
@@ -754,23 +863,33 @@ function EffectCard({ card }: { card: (typeof CARDS)[number] }) {
         <button
           type="button"
           className={styles.control}
+          disabled={globalOff}
           onClick={() => {
+            setPaused(true);
             setRunKey((value) => value + 1);
-            setPlaying(false);
-            setReduced(false);
           }}
         >
           Reset
         </button>
-        <button
-          type="button"
-          className={styles.control}
-          aria-pressed={reduced}
-          onClick={() => setReduced((value) => !value)}
-        >
-          Reduced preview
-        </button>
+        {(["normal", "reduced", "off"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={styles.control}
+            aria-pressed={effectiveMode === option}
+            disabled={globalOff}
+            onClick={() => chooseMode(option)}
+          >
+            {option === "normal" ? "Normal" : option === "reduced" ? "Reduced" : "Off"}
+          </button>
+        ))}
       </div>
+      {globalOff ? (
+        <p className={styles.cardMeta} style={{ padding: "0 1rem 1rem" }}>
+          Site motion is OFF (INDEX overlay) — previews are held static until
+          you change that setting.
+        </p>
+      ) : null}
     </article>
   );
 }
@@ -782,12 +901,14 @@ export function MotionLab() {
         <p className={styles.eyebrow}>Motion lab / FX-01 — FX-10</p>
         <h1 className={styles.title}>Motion Lab</h1>
         <p className={styles.intro}>
-          Ten isolated prototypes for approval, built before integration per the V3
-          brief. Every card can be replayed and reset, previewed in its reduced-motion
-          final state, and shows a live frame-rate readout while playing. The same
-          effects run integrated inside the real routes — this lab never replaces
-          them. Set the site-wide motion control to REDUCED or OFF in the lower rail
-          for the static experience.
+          Ten independently testable prototypes. Every card can be replayed and
+          reset and switched between Normal, Reduced and Off previews; the
+          frame-rate readout is the display rate while a preview runs, and
+          offscreen previews pause. DOM-native cards reuse production
+          components; WebGL-native cards are labelled schematics — the same
+          effects run integrated inside the real routes. The site-wide motion
+          control lives in the INDEX overlay (press /): REDUCED or OFF there
+          holds every lab preview in its static final state.
         </p>
       </header>
       <div className={styles.grid}>

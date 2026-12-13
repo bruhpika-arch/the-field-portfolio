@@ -6,3 +6,4 @@ export { MotionToggle } from "./MotionToggle";
 export { PhaseReadout } from "./PhaseReadout";
 export { SwarmConstruction } from "./SwarmConstruction";
 export { SceneGate } from "./SceneGate";
+export { ExperienceTransition } from "./ExperienceTransition";

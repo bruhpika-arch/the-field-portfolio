@@ -158,6 +158,9 @@ export function SpatialInspector({ project }: { project: Project }) {
     const from = projects.findIndex((item) => item.slug === project.slug);
     const to = projects.findIndex((item) => item.slug === slug);
     dispatchExit(from, to);
+    // FX-09 integrated beat: mirror the destination facet into the shared
+    // bus so the canvas cylinder snaps it front during the travel handoff.
+    if (to >= 0) effectBus.setCarouselIndex(to);
     setActiveStation(slug);
     setInspectorOpen(true);
     setExpanded(false);

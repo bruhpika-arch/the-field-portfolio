@@ -53,7 +53,7 @@ export function Header() {
       <Link
         href="/"
         className="field-header__brand"
-        aria-label="HBK / FIELD SYSTEM — return to observation field"
+        aria-label="HBK / FIELD SYSTEM — open the experience selector"
       >
         <span className="field-header__mark" aria-hidden="true" />
         <span>HBK / FIELD SYSTEM</span>

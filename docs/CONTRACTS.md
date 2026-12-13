@@ -76,13 +76,15 @@ Events are advisory: the DOM text remains the source of truth, no critical fact 
 7. Reduced motion is an equally complete, still, navigable experience at the same final composition.
 8. Visual proof (video or frame differences) is required before any motion claim.
 
-## Future reservation — V4 multi-experience portfolio (PLANNED, not active)
+## V4 multi-experience portfolio — ACTIVE (owner-approved 2026-12-13)
 
 Owner brief registered 2026-12-13; authoritative entry in `docs/ROADMAP.md`,
-checklist in `docs/TODO.md`. **Nothing in this section authorises
-implementation.** It reserves the architecture shape only, so V2/V3 contracts
-above stay frozen and no V4 code is written until every gate in
-`docs/TODO.md` §A passes and the owner explicitly instructs implementation.
+checklist in `docs/TODO.md`. **The owner explicitly instructed V4
+implementation on 2026-12-13 ("v4 is approved do that too")**, lifting the
+`docs/TODO.md` §A gate. Orchestration, ownership and the routing decision
+are recorded in `docs/ORCHESTRATION_V4.md`; V2/V3 contracts above stay
+frozen except the recorded routing move (`/` FIELD home → `/field`, `/`
+becomes the selector).
 
 - **Shared content layer (single source of truth).** All experiences must
   consume one presentation-independent content source — identity, biography,
@@ -97,13 +99,11 @@ above stay frozen and no V4 code is written until every gate in
   duplicated inside presentation components — one correction must propagate
   to every experience. `docs/SCENE_ARCHITECTURE.md` remains authoritative for
   THE FIELD scene only; V4 does not reopen it.
-- **Routing (proposal, undecided).** Brief proposes `/` selector, `/field`,
-  `/editorial`, `/terminal`, `/lab`. Current live routing (`/` = THE FIELD
-  home, `/research`, `/research/[slug]`, `/profile`, `/contact`,
-  `/motion-lab`) must be reviewed first; whatever is decided, direct URLs and
-  browser history for existing routes must keep working, any route relocation
-  must be recorded here and in `docs/EXECUTION_PLAN.md` before it is coded,
-  and the manager owns the routing decision.
+- **Routing (DECIDED 2026-12-13, see `docs/ORCHESTRATION_V4.md`).** `/` =
+  experience selector; `/field` = THE FIELD (existing home moved, reused);
+  `/editorial`, `/terminal`, `/lab` new. `/research`, `/research/[slug]`,
+  `/profile`, `/contact`, `/motion-lab` unchanged — direct URLs and browser
+  history for existing routes keep working.
 - **Experience independence.** Each experience owns its art direction,
   typography, layout, navigation, animation/interaction system, environment
   and transitions, and may be developed in parallel only after the shared

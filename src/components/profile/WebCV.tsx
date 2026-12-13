@@ -1,7 +1,15 @@
 import { site } from "@/data/site";
+import {
+  capabilities,
+  certification,
+  education,
+  experience,
+  researchInterests,
+} from "@/data/profile";
 import { PrintControl } from "./PrintControl";
 
-/** Condensed, contact-safe CV. No roll number, phone or student email. */
+/** Condensed, contact-safe CV. No roll number, phone or student email.
+ *  Content derives from `src/data/profile.ts` + `site.ts` (shared layer). */
 export function WebCV() {
   return (
     <section className="field-cv-print" aria-labelledby="field-cv-title">
@@ -26,8 +34,7 @@ export function WebCV() {
           <h3 className="field-cv-section__title">IDENTITY</h3>
           <div className="field-cv-section__body">
             <p>
-              <strong>{site.owner}</strong> — Chemical Engineering / Computational
-              Modelling / Applied AI
+              <strong>{site.owner}</strong> — {site.discipline}
             </p>
             <p>{site.email}</p>
             <p>{site.github} · {site.linkedin}</p>
@@ -38,61 +45,43 @@ export function WebCV() {
           <h3 className="field-cv-section__title">EDUCATION</h3>
           <div className="field-cv-section__body">
             <p>
-              <strong>B.Tech Chemical Engineering</strong>
+              <strong>{education.degree}</strong>
             </p>
-            <p>NIT Warangal · 2024–2028 · CGPA 8.37</p>
+            <p>
+              {education.institution} · {education.period} · {education.grade}
+            </p>
           </div>
         </section>
 
         <section className="field-cv-section">
           <h3 className="field-cv-section__title">RESEARCH EXPERIENCE</h3>
           <div className="field-cv-section__body">
-            <p>
-              <strong>RINL, Vizag Steel Plant</strong> — Research Intern, CO &amp;
-              CCP Department (May 2026–Jun 2026). Coke oven gas cleaning and
-              by-product recovery; PFD and control-room analysis across Coke Dry
-              Cooling, Coke Sorting and Benzol/Tar Distillation; tar removal case
-              study.
-            </p>
-            <p>
-              <strong>MNIT Jaipur</strong> — Research Intern, Space Radiation
-              Shielding (Jun 2025–Jul 2025). NASA OLTARIS GCR simulations in three
-              environments; aluminium vs water dose reduction; Python/Matplotlib
-              visualisation; hydrogen-rich materials favoured for long missions.
-            </p>
+            {experience.map((entry) => (
+              <p key={entry.index}>
+                <strong>{entry.organisation}</strong> — {entry.role} ({entry.period}).{" "}
+                {entry.summary}
+              </p>
+            ))}
           </div>
         </section>
 
         <section className="field-cv-section">
           <h3 className="field-cv-section__title">TECHNICAL CAPABILITIES</h3>
           <div className="field-cv-section__body">
-            <p>
-              <strong>Programming</strong> — Python, C++, Dart, MATLAB, LaTeX
-            </p>
-            <p>
-              <strong>Scientific Modelling</strong> — PyBaMM, PyBOP, DWSIM, NumPy,
-              Matplotlib
-            </p>
-            <p>
-              <strong>ML &amp; Data</strong> — Hugging Face PEFT, QLoRA, ChromaDB,
-              llama.cpp
-            </p>
-            <p>
-              <strong>Development &amp; Systems</strong> — FastAPI, Next.js, Linux,
-              Docker, Git
-            </p>
+            {capabilities.map((group) => (
+              <p key={group.title}>
+                <strong>{group.title}</strong> — {group.items.join(", ")}
+              </p>
+            ))}
           </div>
         </section>
 
         <section className="field-cv-section">
           <h3 className="field-cv-section__title">RESEARCH INTERESTS</h3>
           <div className="field-cv-section__body">
+            <p>{researchInterests.join(", ")}.</p>
             <p>
-              Battery ageing, electrochemical-thermal modelling, transport
-              phenomena, computational simulation.
-            </p>
-            <p>
-              <strong>Certification</strong> — Anthropic Academy AI Fluency, 2026
+              <strong>Certification</strong> — {certification}
             </p>
           </div>
         </section>

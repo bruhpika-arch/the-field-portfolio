@@ -1,0 +1,181 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useSyncExternalStore, type MouseEvent } from "react";
+import { SectionSync } from "@/components/section-sync";
+import { IrisReveal, KineticText } from "@/components/ui";
+import { experiences, type Experience } from "@/data/experiences";
+import { site } from "@/data/site";
+import {
+  readExperiencePreference,
+  rememberExperience,
+  requestExperienceTransition,
+} from "@/lib/experience-transition";
+import type { ExperienceId } from "@/types";
+import styles from "./experience-selector.module.css";
+
+/** Miniature animated environment per portal (Sequence B previews).
+ *  Pure CSS/DOM — the selector works fully without WebGL. */
+function PortalScene({ id }: { id: ExperienceId }) {
+  if (id === "field") {
+    return (
+      <div className={styles.sceneField} aria-hidden="true">
+        <span className={styles.ringOuter} />
+        <span className={styles.ringDashed} />
+        <span className={styles.ringCore} />
+        <span className={styles.orbitDot} />
+      </div>
+    );
+  }
+  if (id === "editorial") {
+    return (
+      <div className={styles.sceneEditorial} aria-hidden="true">
+        <span className={styles.edLineWide} />
+        <span className={styles.edLineMed} />
+        <span className={styles.edLineNarrow} />
+        <span className={styles.edRule} />
+      </div>
+    );
+  }
+  if (id === "terminal") {
+    return (
+      <div className={styles.sceneTerminal} aria-hidden="true">
+        <span>$ whoami</span>
+        <span>$ open field</span>
+        <span className={styles.termCursor}>▋</span>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.sceneLab} aria-hidden="true">
+      <span className={styles.labBarTall} />
+      <span className={styles.labBarMid} />
+      <span className={styles.labBarLow} />
+      <span className={styles.labSpecimen} />
+    </div>
+  );
+}
+
+const subscribePreference = () => () => {};
+const getServerPreference = (): ExperienceId | null => null;
+
+export function ExperienceSelector() {
+  const [previewId, setPreviewId] = useState<ExperienceId | null>(null);
+  const [tappedId, setTappedId] = useState<ExperienceId | null>(null);
+  const [clickedId, setClickedId] = useState<ExperienceId | null>(null);
+  const storedPreference = useSyncExternalStore(
+    subscribePreference,
+    readExperiencePreference,
+    getServerPreference,
+  );
+  const preferredId = clickedId ?? storedPreference;
+
+  const onPortalClick = (event: MouseEvent, experience: Experience) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const touchLike = window.matchMedia("(hover: none)").matches;
+    // Mobile Sequence B: first tap previews, second tap enters.
+    if (touchLike && tappedId !== experience.id) {
+      event.preventDefault();
+      setTappedId(experience.id);
+      setPreviewId(experience.id);
+      return;
+    }
+    event.preventDefault();
+    rememberExperience(experience.id);
+    setClickedId(experience.id);
+    requestExperienceTransition(experience.href, experience.title);
+  };
+
+  return (
+    <div className={styles.selector} data-preview={previewId ?? "none"}>
+      <SectionSync section="selector" />
+
+      <header className={styles.masthead}>
+        <p className={styles.eyebrow}>HBK / FIELD SYSTEM — ONE PORTFOLIO, FOUR WORLDS</p>
+        <IrisReveal as="h1" blade={0} className={styles.title}>
+          <KineticText
+            as="span"
+            className={styles.titleLine}
+            text={site.owner}
+            reveal
+            delay={150}
+          />
+        </IrisReveal>
+        <KineticText
+          as="p"
+          className={styles.discipline}
+          text={site.discipline}
+          reveal
+          delay={300}
+        />
+        <KineticText
+          as="p"
+          className={styles.invitation}
+          text="Choose how you want to explore."
+          reveal
+          delay={450}
+        />
+        <p className={styles.intro}>{site.introduction}</p>
+      </header>
+
+      <ol className={styles.portals} aria-label="Portfolio experiences">
+        {experiences.map((experience, index) => {
+          const previewed = previewId === experience.id;
+          return (
+            <li
+              key={experience.id}
+              className={styles.portalSlot}
+              data-previewed={previewed || undefined}
+              style={{ animationDelay: `${index * 160}ms` }}
+            >
+              <Link
+                href={experience.href}
+                className={styles.portal}
+                data-experience={experience.id}
+                onClick={(event) => onPortalClick(event, experience)}
+                onMouseEnter={() => setPreviewId(experience.id)}
+                onMouseLeave={() =>
+                  setPreviewId((current) =>
+                    current === experience.id && tappedId !== experience.id
+                      ? null
+                      : current,
+                  )
+                }
+                onFocus={() => setPreviewId(experience.id)}
+                onBlur={() =>
+                  setPreviewId((current) =>
+                    current === experience.id && tappedId !== experience.id
+                      ? null
+                      : current,
+                  )
+                }
+              >
+                <span className={styles.portalIndex}>{experience.index}</span>
+                <PortalScene id={experience.id} />
+                <span className={styles.portalTitle}>{experience.title}</span>
+                <span className={styles.portalShort}>{experience.short}</span>
+                <span className={styles.portalDescription}>
+                  {experience.description}
+                </span>
+                <span className={styles.portalEnter} aria-hidden="true">
+                  Enter ↗
+                </span>
+                {preferredId === experience.id ? (
+                  <span className={styles.portalPreferred}>Last visited</span>
+                ) : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+
+      <footer className={styles.directLinks}>
+        <span className={styles.directLabel}>Direct access —</span>
+        <Link href="/research">Research index</Link>
+        <Link href="/profile">Profile</Link>
+        <Link href="/contact">Contact</Link>
+        <Link href="/motion-lab">Motion Lab</Link>
+      </footer>
+    </div>
+  );
+}

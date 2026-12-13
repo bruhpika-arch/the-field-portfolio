@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "Open Channel",
   description:
     "For research conversations, engineering projects and collaboration.",
+  alternates: { canonical: "/contact" },
 };
 
 export default function ContactPage() {

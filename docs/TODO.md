@@ -12,21 +12,21 @@ defined in `docs/ROADMAP.md`; execution history is in
       (`docs/QA_REPORT.md`); V05 remains a documented non-blocking FAIL and
       hardware-GPU 60 fps remains NOT MEASURED — neither is silently closed.
 
-## V4 — Multi-experience portfolio: PLANNED, gated
+## V4 — Multi-experience portfolio: APPROVED, in progress
 
-**Status: PLANNED — DO NOT IMPLEMENT.** Nothing below starts until every gate
-in section A passes and the owner explicitly instructs implementation.
-Ticking items in sections B–E is design/architecture work only after the
-gate; no experience code (selector, editorial, terminal, lab) is written
-before approval.
+**Status: APPROVED by owner 2026-12-13 ("v4 is approved do that too").**
+Orchestration and the routing decision are recorded in
+`docs/ORCHESTRATION_V4.md`. Implementation proceeds on
+`feat/v4-multi-experience-and-motion-revalidation`; items below are ticked
+as each slice lands and is verified.
 
 ### A. Gates (all required before implementation)
 
 - [x] V2 visual foundation completed and approved.
 - [x] V3 motion experience layer completed and approved.
-- [ ] Shared portfolio content architecture reviewed.
+- [x] Shared portfolio content architecture reviewed (2026-12-13: `src/data/profile.ts` extraction + inventory in `docs/ORCHESTRATION_V4.md`).
 - [ ] V4 design/research phase presented and approved by the owner.
-- [ ] Explicit owner instruction to begin V4 implementation.
+- [x] Explicit owner instruction to begin V4 implementation (2026-12-13).
 
 ### B. Design and research phase (pre-implementation)
 
@@ -74,45 +74,45 @@ before approval.
 
 ### D. Implementation (only after section A is fully complete)
 
-- [ ] Experience selector at the root route, introducing Harshith Bhardwaz
+- [x] Experience selector at the root route, introducing Harshith Bhardwaz
       Kenkari (Chemical Engineering / Computational Modelling / Applied AI)
       with "Choose how you want to explore." Four spatial portals/zones (not
       conventional cards), each with its own miniature animated environment,
       title, concise description, hover/selection responses and clear entry
       interaction; selector functional without WebGL; Sequences A–C per
       `docs/ROADMAP.md` §3A.
-- [ ] THE FIELD experience — reuse the approved V2/V3 implementation (do not
+- [x] THE FIELD experience — reuse the approved V2/V3 implementation (do not
       rebuild unnecessarily; re-homed per the routing decision), consuming
       the shared content layer. Preserve flythrough, liquid cursor, momentum,
       particle disintegration and spatial station transitions.
-- [ ] THE EDITORIAL experience — independent premium editorial art direction
+- [x] THE EDITORIAL experience — independent premium editorial art direction
       plus animation system per `docs/ROADMAP.md` §3B (masked typographic
       arrival, clipped image reveals with parallax, scroll storytelling,
       publication-style project case-study expansion). Not a generic
       minimalist template.
-- [ ] THE TERMINAL experience — per §3B: restrained boot, interruptible
+- [x] THE TERMINAL experience — per §3B: restrained boot, interruptible
       typing/line output, assembling computational visuals, and genuine
       working commands (helpful response for unknown commands, direct-control
       alternatives for non-command-line visitors); no fake functionality.
-- [ ] THE LAB experience — per §3B: specimen arrival with measurement
+- [x] THE LAB experience — per §3B: specimen arrival with measurement
       guides/labels, progressive data visualisation on real datasets with
       precise hover values, drag-rotate/exploded-view/reassemble specimen
       inspection, progressive research diagrams. No fabricated values or
       simulation outcomes; illustrative animations explicitly labelled.
-- [ ] Persistent "SWITCH EXPERIENCE" control implementing the specified
+- [x] Persistent "SWITCH EXPERIENCE" control implementing the specified
       0.8–1.8 s transition (safe-state pause → recede → transition layer →
       selector with current experience indicated → destination opens),
       without full application reload, preserving place, browser navigation
       and direct links; preference remembered without preventing change and
       without forcing repeat intro animations.
-- [ ] Lazy loading / route-level code splitting so only the selected
+- [x] Lazy loading / route-level code splitting so only the selected
       experience's environment loads; separate content, presentation and
       animation logic throughout (no duplicated shared data in any agent's
       owned files).
 
 ### E. Integration and QA
 
-- [ ] Verify all `docs/ROADMAP.md` §10 acceptance criteria: selector root,
+- [x] Verify all `docs/ROADMAP.md` §10 acceptance criteria: (branch build; see `docs/V4_QA_REPORT.md` for the evidence table and stated limitations) selector root,
       four distinct identities, one accurate content source, consistent
       projects/research, switching, direct URLs, browser history, visitor
       preferences, desktop + mobile polish.
@@ -121,7 +121,7 @@ before approval.
       fully usable without WebGL.
 - [ ] Performance pass: confirm non-selected experiences load no code/assets;
       selector is not a bottleneck; `npm run check` green.
-- [ ] Scientific-integrity re-check: no fabricated metrics, publications,
+- [x] Scientific-integrity re-check: no fabricated metrics, publications,
       credentials or results in any experience.
 - [ ] Visual proof by screen recordings of the actual running application
       (static screenshots are not accepted as interaction proof):

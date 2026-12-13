@@ -55,8 +55,10 @@ describe("public identity", () => {
   it("uses verified links only", () => {
     expect(site.github).toBe("https://github.com/bruhpika");
     expect(site.email).toMatch(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+    // V4 routing decision (docs/ORCHESTRATION_V4.md): FIELD home moved
+    // to /field; / is the experience selector.
     expect(site.nav.map((item) => item.href)).toEqual([
-      "/",
+      "/field",
       "/research",
       "/profile",
       "/contact",

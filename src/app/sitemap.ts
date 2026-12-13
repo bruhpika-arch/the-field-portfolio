@@ -7,6 +7,10 @@ const siteUrl =
 export default function sitemap(): MetadataRoute.Sitemap {
   const routes = [
     { path: "/", priority: 1.0 },
+    { path: "/field", priority: 0.95 },
+    { path: "/editorial", priority: 0.9 },
+    { path: "/terminal", priority: 0.85 },
+    { path: "/lab", priority: 0.85 },
     { path: "/research", priority: 0.9 },
     { path: "/research/parallm-pybamm", priority: 0.8 },
     { path: "/research/cheme-llm", priority: 0.8 },

@@ -20,14 +20,13 @@ design must be developed into a polished, original experience.
 |---|---|
 | V2 — visual foundation | **Complete** (QA-passed `main` baseline; see `docs/EXECUTION_PLAN.md`, `docs/QA_REPORT.md`) |
 | V3 — motion experience layer | **Complete** (final QA verdict PASS in `docs/QA_REPORT.md`; V05 is a documented non-blocking FAIL) |
-| V4 — multi-experience portfolio | **PLANNED — DO NOT IMPLEMENT** |
+| V4 — multi-experience portfolio | **IMPLEMENTED on branch** `feat/v4-multi-experience-and-motion-revalidation` (owner-approved 2026-12-13; browser-verified per `docs/V4_QA_REPORT.md`, awaiting owner visual review before merge) |
 
 ---
 
 ## V4 — MULTI-EXPERIENCE PORTFOLIO
 
-**Status: PLANNED. Do not begin V4 implementation until explicitly instructed
-by the owner.**
+**Status: IMPLEMENTED on the V4 branch (2026-12-13) — owner instructed implementation, browser-verified, awaiting owner visual review before merge.**
 
 Objective: Transform THE FIELD from a single-design portfolio into a
 collection of independently art-directed experiences connected by one shared
