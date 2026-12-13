@@ -61,6 +61,7 @@
 }
 
 .window {
+  cursor: text;
   border: 1px solid var(--field-line-strong);
   background: color-mix(in srgb, var(--graphite) 32%, var(--void));
 }
@@ -78,7 +79,7 @@
 }
 
 .output {
-  height: 22rem;
+  height: min(54vh, 27rem);
   overflow-y: auto;
   padding: var(--space-4);
   font-family: var(--font-instrument);
@@ -155,7 +156,8 @@
   border: 0;
   color: var(--frost);
   font-family: var(--font-instrument);
-  font-size: 0.9375rem;
+  /* 16px minimum: prevents mobile focus zoom-restyling of the prompt. */
+  font-size: 1rem;
   caret-color: var(--glacier);
 }
 
@@ -224,6 +226,12 @@
   color: var(--field-ink-muted);
   font-size: 0.8125rem;
   line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+  .output {
+    height: min(48vh, 20rem);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
