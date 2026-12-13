@@ -10,7 +10,9 @@ import {
   type RefObject,
 } from "react";
 import { gsap } from "gsap";
+import { useThree } from "@react-three/fiber";
 import { useField } from "@/components/field-provider";
+import { FIELD_PATH } from "@/lib/swarm-shared";
 
 /**
  * One GSAP timeline owns the arrival *progress values*. Object3D properties
@@ -102,11 +104,13 @@ export function useArrival(): ArrivalContextValue {
 }
 
 export function ArrivalProvider({ children }: { children: ReactNode }) {
-  const { state, setCalibrationDone } = useField();
+  const { state, setCalibrationDone, effectBus } = useField();
+  const invalidate = useThree((s) => s.invalidate);
   // Only the initial load of the home field gets an arrival; deep links boot
   // directly at their final composition.
   const [homeLoad] = useState(
-    () => typeof window !== "undefined" && window.location.pathname === "/",
+    () =>
+      typeof window !== "undefined" && window.location.pathname === FIELD_PATH,
   );
   const [shouldArrive] = useState(
     () => homeLoad && state.motion === "full" && !state.motionOff && !state.calibrationDone,
@@ -174,8 +178,26 @@ export function ArrivalProvider({ children }: { children: ReactNode }) {
       }, [], 3.4)
       .set(v, { done: 1 }, 3.4);
 
-    tl.play(0);
+    tl.eventCallback("onUpdate", invalidate);
+
+    // Shared timeline (Swarm Construction): the swarm is the master clock.
+    // Play only when its progress crosses the Engineer act (≈40%), or
+    // immediately when the swarm already settled (repeat visit sets
+    // progress 1), so the instrument forms as the Engineer connects.
+    // Skipping either system jumps this timeline to FINAL via the watcher.
+    let poll: number | undefined;
+    if (effectBus.signals.swarm >= 0.4) {
+      tl.play(0);
+    } else {
+      poll = window.setInterval(() => {
+        if (effectBus.signals.swarm >= 0.4) {
+          if (poll) window.clearInterval(poll);
+          tl.play(0);
+        }
+      }, 120);
+    }
     return () => {
+      if (poll) window.clearInterval(poll);
       tl.kill();
       if (timeline.current === tl) timeline.current = null;
     };

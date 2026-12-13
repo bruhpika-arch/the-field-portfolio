@@ -24,9 +24,17 @@ export function SwarmBridge() {
     const listener = (event: Event) => {
       const detail = (event as CustomEvent<EffectEventDetail>).detail;
       if (!detail || detail.id !== "swarm") return;
-      const progress = detail.value ?? (detail.action === "end" ? 1 : 0);
-      effectBus.setSwarmProgress(progress);
-      if (detail.action === "end" && progress >= 1) skipArrival();
+      // Advisory gate ends carry no value and must never commit the arrival
+      // mid-construction; only the swarm's own explicit completion (value 1)
+      // settles it. Replay starts progress over without touching arrival.
+      if (detail.action === "end") {
+        if (detail.value !== undefined && detail.value >= 1) {
+          effectBus.setSwarmProgress(1);
+          skipArrival();
+        }
+        return;
+      }
+      effectBus.setSwarmProgress(detail.value ?? 0);
     };
     window.addEventListener(EFFECT_EVENT, listener);
     return () => window.removeEventListener(EFFECT_EVENT, listener);

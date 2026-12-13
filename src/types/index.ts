@@ -36,14 +36,16 @@ export type V3EffectId =
   | "carousel"
   | "swarm";
 
-/** The six choreographed cursor roles in FX-10. */
+/** The eight choreographed cursor roles in FX-10 / Swarm Construction. */
 export type SwarmAgentId =
   | "structure"
   | "type"
   | "geometry"
   | "data"
   | "research"
-  | "signal";
+  | "signal"
+  | "cartographer"
+  | "supervisor";
 
 export interface ProjectLink {
   label: string;

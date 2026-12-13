@@ -11,9 +11,10 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { createTimeline, stagger, type Timeline } from "animejs";
 import { useField } from "@/components/field-provider";
+import { FIELD_PATH, SWARM_SEEN_KEY } from "@/lib/swarm-shared";
 import type { SwarmAgentId } from "@/types";
 
-const SEEN_KEY = "field:v3:swarm-seen";
+const SEEN_KEY = SWARM_SEEN_KEY;
 const END_MS = 5600;
 
 /** Phase starts in ms, from V3_SPEC §3. TYPE's tail overlaps GEOMETRY by
@@ -111,7 +112,7 @@ export function SwarmConstruction() {
   const [activeAgent, setActiveAgent] = useState(0);
 
   const staticMode = state.motion === "reduced" || state.motionOff;
-  const eligible = pathname === "/" && !staticMode;
+  const eligible = pathname === FIELD_PATH && !staticMode;
 
   const dispatch = useCallback((action: "start" | "end", value?: number) => {
     window.dispatchEvent(
@@ -165,7 +166,7 @@ export function SwarmConstruction() {
     // A new mount (including StrictMode's simulated remount) cancels any
     // flag scheduled by the previous cleanup before it can be written.
     cancelPendingExitFlag();
-    if (pathname !== "/") return;
+    if (pathname !== FIELD_PATH) return;
     if (staticMode) {
       // Reduced/OFF never create a timeline: the settled state is immediate.
       persistSeen();

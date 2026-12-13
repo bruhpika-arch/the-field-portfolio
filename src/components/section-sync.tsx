@@ -21,7 +21,9 @@ export function SectionSync({
       setActiveStation(projectSlug);
       setInspectorOpen(true);
     }
-    if (section !== "field") setCalibrationDone(true);
+    // The selector is a landing surface, not a FIELD deep link: it must not
+    // consume the field arrival/calibration state (V4 routing).
+    if (section !== "field" && section !== "selector") setCalibrationDone(true);
   }, [section, projectSlug, setSection, setActiveStation, setInspectorOpen, setCalibrationDone]);
 
   return null;
