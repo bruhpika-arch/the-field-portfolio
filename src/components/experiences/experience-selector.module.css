@@ -420,22 +420,47 @@
   text-decoration: underline;
 }
 
-.replayButton {
-  min-height: 44px;
-  padding: 0 0.85rem;
+.mastheadTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.replayChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0 0.7rem;
   border: 1px solid var(--field-line-strong);
   background: transparent;
   color: var(--alloy);
   font-family: var(--font-interface);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
+  transition: color 180ms var(--field-ease), border-color 180ms var(--field-ease);
 }
 
-.replayButton:hover {
-  color: var(--frost);
+.replayChip:hover {
+  color: var(--glacier);
   border-color: var(--glacier);
+}
+
+.replayChip:disabled {
+  opacity: 0.55;
+  color: var(--field-ink-faint);
+  border-color: var(--field-line);
+  cursor: not-allowed;
+}
+
+.replayIcon {
+  font-size: 0.9rem;
+  line-height: 1;
 }
 
 .directLabel {

@@ -11,13 +11,12 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { gsap } from "gsap";
 import { useField } from "@/components/field-provider";
-import { FIELD_PATH, SWARM_SEEN_KEY } from "@/lib/swarm-shared";
+import { FIELD_PATH, hasSeenSwarm, markSwarmSeen } from "@/lib/swarm-shared";
 import { sceneAnchors, APERTURE_ANCHORS } from "@/lib/scene-anchors";
 import { dispatchEffect } from "@/components/motion/effects-gate";
 import { AgentGlyph } from "./AgentGlyph";
 import type { SwarmAgentId } from "@/types";
 
-const SEEN_KEY = SWARM_SEEN_KEY;
 /** Desktop choreography length (s). Mobile compresses by TIME_SCALE. */
 const TOTAL_S = 6.8;
 const TIME_SCALE_MOBILE = 0.72;
@@ -157,11 +156,7 @@ export function SwarmConstruction() {
   );
 
   const persistSeen = useCallback(() => {
-    try {
-      window.localStorage.setItem(SEEN_KEY, "1");
-    } catch {
-      // Storage can be blocked; the settled DOM still never replays.
-    }
+    markSwarmSeen();
   }, []);
 
   const clearProxies = useCallback(() => {
@@ -204,13 +199,7 @@ export function SwarmConstruction() {
       return;
     }
 
-    let seen = false;
-    try {
-      seen = window.localStorage.getItem(SEEN_KEY) === "1";
-    } catch {
-      seen = false;
-    }
-    if (seen && runKey === 0) {
+    if (hasSeenSwarm() && runKey === 0) {
       effectBus.setSwarmProgress(1);
       queueMicrotask(() => {
         setSlot(document.getElementById("field-calibration-slot"));
