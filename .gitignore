@@ -37,3 +37,4 @@ tmp/
 
 # private source material (never publish raw CV)
 private/
+.vercel
