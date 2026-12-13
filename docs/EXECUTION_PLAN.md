@@ -107,3 +107,22 @@ recordings + screenshots in `docs/screenshots/v4-proof/` — full verdict and
 stated limitations (V01–V20/V05/hardware-fps not re-claimed) in
 `docs/V4_QA_REPORT.md`. Next: owner visual review; r5 V3 re-measurement
 packet; full eight-recording V4 proof packet; merge decision.
+
+
+## Swarm Construction Experience (2026-12-13, branch)
+
+- Inspection found the FX-10 swarm, GSAP arrival and calibration all gated
+  on the pre-V4 home route `/`, i.e. dead on `/field` since V4. Restored on
+  `/field` via shared constants, gated the 3D arrival onto the swarm clock
+  (Engineer act), and stopped calibration force-settling the instrument.
+- Rebuilt the choreography: 8 palette-glyph agents with anticipation /
+  overshoot / dwell waypoint routes, causal proxy strikes, Engineer locked
+  to a live projected aperture anchor, sequential per-part 3D assembly
+  transforms, hero elevation (de-tombstoned title, connected scale chain,
+  annotation cluster), and a lite selector construction swarm with replay.
+- Verified in Chromium against the production build (all checks pass,
+  0 console errors, recording + act screenshots in
+  `docs/screenshots/swarm-proof/`); hardware fps NOT MEASURED (SwiftShader
+  only, idle ≈ during-swarm frame times). Full verdict and limitations in
+  `docs/SWARM_QA_REPORT.md`. Branch `feat/swarm-construction-experience`;
+  merge/deploy on owner approval.

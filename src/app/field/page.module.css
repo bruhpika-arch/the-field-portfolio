@@ -35,8 +35,8 @@
   left: var(--field-gutter);
   /* Compact upper-left band: the last labelled tick clears the kicker by
      ≥24 px at 1100–1280 px widths, without moving into the apparatus. */
-  top: 14%;
-  height: 27%;
+  top: 11%;
+  height: 34%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -51,9 +51,13 @@
 }
 
 .scaleLeader {
-  width: 14px;
+  width: 18px;
   height: 1px;
-  background: color-mix(in srgb, var(--alloy) 48%, transparent);
+  background: color-mix(in srgb, var(--alloy) 62%, transparent);
+}
+
+.scaleMark:nth-child(odd) .scaleLeader {
+  width: 24px;
 }
 
 .scaleValue {
@@ -70,13 +74,13 @@
   z-index: 2;
   left: var(--field-gutter);
   bottom: clamp(2rem, 7vh, 4.5rem);
-  width: min(26rem, calc(100% - 2 * var(--field-gutter)));
+  width: min(28.5rem, calc(100% - 2 * var(--field-gutter)));
   display: grid;
   justify-items: start;
 }
 
 .kicker {
-  margin: 0 0 1.25rem;
+  margin: 0 0 1rem;
   font-family: var(--font-instrument);
   font-size: 0.625rem;
   font-weight: 400;
@@ -88,7 +92,6 @@
 
 .title {
   margin: 0;
-  max-width: 22ch;
   font-family: var(--font-display);
   font-weight: 400;
   font-size: clamp(1.75rem, 2.8vw, 2.5rem); /* 28–40px */
@@ -103,7 +106,7 @@
 }
 
 .discipline {
-  margin: 1.125rem 0 0;
+  margin: 0.875rem 0 0;
   max-width: 26rem;
   font-family: var(--font-interface);
   font-size: 0.8125rem; /* 13px */
@@ -115,7 +118,7 @@
 }
 
 .description {
-  margin: 0.75rem 0 0;
+  margin: 0.625rem 0 0;
   max-width: 34ch;
   font-family: var(--font-interface);
   font-size: 0.9375rem; /* 15px */
@@ -129,7 +132,7 @@
   align-items: baseline;
   gap: 0.75rem;
   min-height: 44px;
-  margin-top: 1.5rem;
+  margin-top: 1.25rem;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--field-line-strong);
   font-family: var(--font-interface);
@@ -155,6 +158,63 @@
 .ctaArrow {
   font-size: 0.85em;
   line-height: 1;
+}
+
+/* Instrument annotation cluster: the swarm's DATA agent frames it; generic
+   factual labels only, never invented measurements. */
+.annotations {
+  position: absolute;
+  right: var(--field-gutter);
+  bottom: clamp(2rem, 7vh, 4.5rem);
+  width: 15rem;
+  text-align: right;
+  display: grid;
+  gap: 0.35rem;
+  pointer-events: none;
+}
+
+.annEyebrow {
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--glacier);
+  margin: 0;
+}
+
+.annTitle {
+  font-family: var(--font-interface);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--frost);
+  margin: 0;
+}
+
+.annLine {
+  font-family: var(--font-instrument);
+  font-size: 0.625rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--alloy);
+  margin: 0;
+  line-height: 1.7;
+}
+
+/* Desktop: ease the object into the right void, freeing the widened label.
+   Swarm geometry fractions track this shift (0.58 -> 0.60). */
+@media (min-width: 721px) {
+  .sceneLayer {
+    transform: translateX(2.75%) scale(0.98);
+    transform-origin: 58% 46%;
+  }
+}
+
+@media (max-width: 900px) {
+  .annotations {
+    display: none;
+  }
 }
 
 /* --------------------------------------------------------------------------

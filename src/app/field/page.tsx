@@ -123,6 +123,12 @@ export default function FieldPage() {
             <span className={styles.ctaArrow} aria-hidden="true">↗</span>
           </Link>
         </section>
+
+        <aside className={styles.annotations} data-swarm="annotations" aria-label="Instrument annotations">
+          <p className={styles.annEyebrow}>INSTRUMENT / 00</p>
+          <p className={styles.annTitle}>Aperture Assembly</p>
+          <p className={styles.annLine}>Measurement field — stations 01–03 below</p>
+        </aside>
       </div>
 
       {/* FX-02 camera waypoints: real DOM anchors for assistive tech, but

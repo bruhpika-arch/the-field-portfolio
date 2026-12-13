@@ -10,7 +10,9 @@ import {
   type RefObject,
 } from "react";
 import { gsap } from "gsap";
+import { useThree } from "@react-three/fiber";
 import { useField } from "@/components/field-provider";
+import { FIELD_PATH, SWARM_ARRIVAL_GATE } from "@/lib/swarm-shared";
 
 /**
  * One GSAP timeline owns the arrival *progress values*. Object3D properties
@@ -102,11 +104,13 @@ export function useArrival(): ArrivalContextValue {
 }
 
 export function ArrivalProvider({ children }: { children: ReactNode }) {
-  const { state, setCalibrationDone } = useField();
+  const { state, setCalibrationDone, effectBus } = useField();
+  const invalidate = useThree((s) => s.invalidate);
   // Only the initial load of the home field gets an arrival; deep links boot
   // directly at their final composition.
   const [homeLoad] = useState(
-    () => typeof window !== "undefined" && window.location.pathname === "/",
+    () =>
+      typeof window !== "undefined" && window.location.pathname === FIELD_PATH,
   );
   const [shouldArrive] = useState(
     () => homeLoad && state.motion === "full" && !state.motionOff && !state.calibrationDone,
@@ -166,6 +170,11 @@ export function ArrivalProvider({ children }: { children: ReactNode }) {
       .to(v, { beatSweep: 1, duration: 0.9, ease: "none" }, 2.8)
       .set(v, { beatSweep: -1 }, 3.75)
 
+      // Camera lean-in pulse on the final lock, returning to FINAL offsets
+      // (CameraRig remains the sole camera writer; scalars only).
+      .to(v, { camTx: FINAL.camTx + 0.05, duration: 0.25, ease: "power1.out" }, 2.6)
+      .to(v, { camTx: FINAL.camTx, duration: 0.45, ease: "power2.inOut" }, 2.85)
+
       // 2.60–3.40 field boot: one optical sweep, then handoff.
       .to(v, { sweep: 1, duration: 0.4, ease: "power1.inOut" }, 2.6)
       .call(() => {
@@ -174,8 +183,26 @@ export function ArrivalProvider({ children }: { children: ReactNode }) {
       }, [], 3.4)
       .set(v, { done: 1 }, 3.4);
 
-    tl.play(0);
+    tl.eventCallback("onUpdate", invalidate);
+
+    // Shared timeline (Swarm Construction): the swarm is the master clock.
+    // Play only when its progress crosses the Engineer act, or immediately
+    // when the swarm already settled (repeat visit sets progress 1), so the
+    // instrument forms as the Engineer connects.
+    // Skipping either system jumps this timeline to FINAL via the watcher.
+    let poll: number | undefined;
+    if (effectBus.signals.swarm >= SWARM_ARRIVAL_GATE) {
+      tl.play(0);
+    } else {
+      poll = window.setInterval(() => {
+        if (effectBus.signals.swarm >= SWARM_ARRIVAL_GATE) {
+          if (poll) window.clearInterval(poll);
+          tl.play(0);
+        }
+      }, 120);
+    }
     return () => {
+      if (poll) window.clearInterval(poll);
       tl.kill();
       if (timeline.current === tl) timeline.current = null;
     };

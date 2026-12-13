@@ -13,6 +13,7 @@ import {
 } from "@/lib/experience-transition";
 import type { ExperienceId } from "@/types";
 import styles from "./experience-selector.module.css";
+import { SELECTOR_REPLAY_EVENT, SelectorSwarm } from "@/components/shell/SelectorSwarm";
 
 /** Miniature animated environment per portal (Sequence B previews).
  *  Pure CSS/DOM — the selector works fully without WebGL. */
@@ -90,7 +91,7 @@ export function ExperienceSelector() {
     <div className={styles.selector} data-preview={previewId ?? "none"}>
       <SectionSync section="selector" />
 
-      <header className={styles.masthead}>
+      <header className={styles.masthead} data-selector="masthead">
         <p className={styles.eyebrow}>HBK / FIELD SYSTEM — ONE PORTFOLIO, FOUR WORLDS</p>
         <IrisReveal as="h1" blade={0} className={styles.title}>
           <KineticText
@@ -101,6 +102,7 @@ export function ExperienceSelector() {
             delay={150}
           />
         </IrisReveal>
+        <div data-selector="discipline">
         <KineticText
           as="p"
           className={styles.discipline}
@@ -108,6 +110,8 @@ export function ExperienceSelector() {
           reveal
           delay={300}
         />
+        </div>
+        <div data-selector="invitation">
         <KineticText
           as="p"
           className={styles.invitation}
@@ -115,6 +119,7 @@ export function ExperienceSelector() {
           reveal
           delay={450}
         />
+        </div>
         <p className={styles.intro}>{site.introduction}</p>
       </header>
 
@@ -124,6 +129,7 @@ export function ExperienceSelector() {
           return (
             <li
               key={experience.id}
+              data-selector-portal={experience.index}
               className={styles.portalSlot}
               data-previewed={previewed || undefined}
               style={{ animationDelay: `${index * 160}ms` }}
@@ -169,13 +175,21 @@ export function ExperienceSelector() {
         })}
       </ol>
 
-      <footer className={styles.directLinks}>
+      <footer className={styles.directLinks} data-selector="direct">
         <span className={styles.directLabel}>Direct access —</span>
         <Link href="/research">Research index</Link>
         <Link href="/profile">Profile</Link>
         <Link href="/contact">Contact</Link>
         <Link href="/motion-lab">Motion Lab</Link>
+        <button
+          type="button"
+          className={styles.replayButton}
+          onClick={() => window.dispatchEvent(new Event(SELECTOR_REPLAY_EVENT))}
+        >
+          Replay construction
+        </button>
       </footer>
+      <SelectorSwarm />
     </div>
   );
 }

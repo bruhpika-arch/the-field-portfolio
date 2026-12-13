@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { animate } from "animejs";
 import { useField } from "@/components/field-provider";
+import { FIELD_PATH, SWARM_SEEN_KEY } from "@/lib/swarm-shared";
 
 /** Handoff time of the DOM arrival readout. It lets the 3D agent's GSAP
  *  arrival (≤3.75 s, including its final calibration beat and field-boot
@@ -26,7 +27,7 @@ export function CalibrationSequence() {
   const scanRef = useRef<HTMLSpanElement>(null);
   const done = state.calibrationDone;
   const reduced = state.motion === "reduced";
-  const suppressed = done || reduced || pathname !== "/";
+  const suppressed = done || reduced || pathname !== FIELD_PATH;
 
   const skip = useCallback(() => {
     skipArrival();
@@ -38,20 +39,24 @@ export function CalibrationSequence() {
     // A first visit also belongs to the FX-10 swarm construction, which owns
     // the opening choreography and its own SKIP control; running the V2
     // calibration scan at the same time stacks two intro systems in the rail
-    // and over the hero. Yield to the swarm on that first visit only.
+    // and over the hero. Yield to the swarm on that first visit only — and
+    // yield WITHOUT skip(): the swarm is the master clock and gates the 3D
+    // arrival, so settling calibration here would jump the instrument to
+    // its final state before the Engineer cursor ever connects. The swarm
+    // SKIP (same rail slot, CSS-hidden calibration) settles both systems.
     let swarmPending = false;
-    if (pathname === "/") {
+    if (pathname === FIELD_PATH) {
       try {
-        swarmPending =
-          window.localStorage.getItem("field:v3:swarm-seen") !== "1";
+        swarmPending = window.localStorage.getItem(SWARM_SEEN_KEY) !== "1";
       } catch {
         swarmPending = false;
       }
     }
-    if (reduced || pathname !== "/" || swarmPending) {
+    if (pathname !== FIELD_PATH || reduced) {
       skip();
       return;
     }
+    if (swarmPending) return;
 
     const scan = scanRef.current;
     const sequence = scan

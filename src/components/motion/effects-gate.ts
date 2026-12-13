@@ -1,4 +1,5 @@
 import type { EffectBus, EffectSnapshot } from "@/lib/effect-bus";
+import { SWARM_WATCHDOG_MS } from "@/lib/swarm-shared";
 import type { V3EffectId } from "@/types";
 
 /** Advisory cross-domain event name from docs/V3_CONTRACTS.md §Shared effect bus. */
@@ -100,8 +101,12 @@ export function createEffectsGate(bus: EffectBus): EffectsGate {
         // Advisory end so scene consumers always tear down the old hero instead
         // of leaving an invisible hit plane or a stuck canvas on stage.
         // Momentum already emits its own paired end on release; skip a second
-        // advisory end for it (duplicate at the same millisecond).
-        if (previous !== "momentum") dispatchEffect(previous, "end");
+        // advisory end for it (duplicate at the same millisecond). The swarm
+        // likewise owns its long timeline and emits its own completion —
+        // an advisory end would read as completion in SwarmBridge.
+        if (previous !== "momentum" && previous !== "swarm") {
+          dispatchEffect(previous, "end");
+        }
         if (now - lastStartAt <= HANDOFF_MS) {
           handoffUntil = now + HANDOFF_MS;
           const timer = setTimeout(() => {
@@ -120,11 +125,16 @@ export function createEffectsGate(bus: EffectBus): EffectsGate {
       // carries no explicit value (e.g. PROBE / DISPERSE, phase genie).
       bus.trigger(id, value ?? 1);
       // A hero is never allowed to stay active forever (V03/V11 ghost hero).
+      // The swarm construction is a multi-second choreography by design, so
+      // it gets its own longer watchdog (still bounded, still self-ending).
       if (watchdog) clearTimeout(watchdog);
-      watchdog = setTimeout(() => {
-        if (current === id) gate.end(id);
-        watchdog = null;
-      }, 1800);
+      watchdog = setTimeout(
+        () => {
+          if (current === id) gate.end(id);
+          watchdog = null;
+        },
+        id === "swarm" ? SWARM_WATCHDOG_MS : 1800,
+      );
     },
     end(id) {
       if (current === id) {
