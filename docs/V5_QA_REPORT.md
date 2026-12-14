@@ -37,12 +37,19 @@ software WebGL, `--enable-unsafe-swiftshader`):
 | `/` mobile 390×844 | no overflow; document 1559 px; title 48.36 px; plate 358×358; 0 errors |
 | Hover row 2 | readout switches to `02 / 04 THE EDITORIAL`; exactly one active band and one active row |
 | Swarm (fresh session) | starts once, completes, sets the session flag, leaves every row clickable; after Replay it completes again |
+| Swarm skip | SKIP ends the run immediately: `data-constructed` set, session flag written, no staging styles left on the page, rows stay clickable |
 | Keyboard | second Tab stop is row 2's link with a 2 px Glacier outline |
 | REDUCED preference | `data-motion="reduced"`, no swarm mounted, replay disabled reading "Swarm off", sweep/orbit animations off, no pointer tilt |
 | OFF preference | `data-motion="off"`, same as above |
 | AUTO + OS reduce | `data-motion="reduced"`, no swarm (with the explicit-AUTO marker) |
 | Legacy stored `auto` | migrated to NORMAL, as documented |
 | `/field` hero | canvas 1199×659 at DPR 0.85; renderer SwiftShader; 0 errors; mean luminance 20.47, 12.25 % lit, 1.66 % bright |
+
+Live production (after pushing the merge): the new landing was served within
+30 s; live desktop 1440 re-measured 1060 px document, 560 px plate at y 124,
+four correct row links and zero errors; live mobile 390 re-measured 1559 px and
+no overflow; live `/field` rendered the canvas with mean luminance 20.48 and
+bright share 1.66 %, matching the local environment measurement below.
 
 Aperture A/B (same page, same viewport, environment temporarily removed and
 restored): mean luminance 19.09 → 20.47 (+7.2 %), bright-pixel share
