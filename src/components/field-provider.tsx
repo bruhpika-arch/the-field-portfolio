@@ -42,6 +42,8 @@ interface FieldContextValue {
   setCalibrationDone: (done: boolean) => void;
   setScrollProgress: (progress: number) => void;
   skipArrival: () => void;
+  /** False until the stored motion preference has been read (first paint). */
+  preferenceHydrated: boolean;
 }
 
 const FieldContext = createContext<FieldContextValue | null>(null);
@@ -65,15 +67,18 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<InternalState>(initialState);
   const [motionBus] = useState(createMotionBus);
   const [effectBus] = useState(createEffectBus);
+  // Default AUTO (audit X-1): with nothing stored, the OS reduced-motion
+  // preference is respected from the first hydrated render. An explicit
+  // stored choice always wins over this default.
   const [motionPreference, setMotionPreference] =
-    useState<MotionPreference>("normal");
+    useState<MotionPreference>("auto");
   const [preferenceHydrated, setPreferenceHydrated] = useState(false);
   const preferenceTouched = useRef(false);
   const media = useMediaMode();
   const prefersReduced = useReducedMotion();
 
-  // NORMAL always performs; AUTO is the explicit opt-in that follows the OS.
-  // REDUCED/OFF remain explicit overrides.
+  // AUTO follows the OS; NORMAL/REDUCED/OFF are explicit overrides. With no
+  // stored preference the initial AUTO keeps OS reduced-motion respected.
   const motionOff = motionPreference === "off";
   const motion: MotionSetting =
     motionOff ||
@@ -98,16 +103,10 @@ export function FieldProvider({ children }: { children: ReactNode }) {
             stored === "off"
           ) {
             // V2 stored "full"; V3 calls that explicit state "normal".
-            // A legacy V3 "auto" default is migrated to explicit NORMAL; an
-            // AUTO chosen from the current control keeps following the OS.
-            const explicitAuto =
-              stored === "auto" &&
-              window.localStorage.getItem(AUTO_EXPLICIT_KEY) === "1";
-            setMotionPreference(
-              stored === "full" || (stored === "auto" && !explicitAuto)
-                ? "normal"
-                : stored,
-            );
+            // A bare legacy "auto" (never an explicit choice) now simply
+            // remains AUTO — the default — instead of being forced to NORMAL.
+            if (stored === "full") setMotionPreference("normal");
+            else setMotionPreference(stored);
           }
         }
       } catch {
@@ -244,6 +243,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
       setCalibrationDone,
       setScrollProgress,
       skipArrival,
+      preferenceHydrated,
     };
   }, [
     state,
@@ -263,6 +263,7 @@ export function FieldProvider({ children }: { children: ReactNode }) {
     setCalibrationDone,
     setScrollProgress,
     skipArrival,
+    preferenceHydrated,
   ]);
 
   return <FieldContext.Provider value={value}>{children}</FieldContext.Provider>;

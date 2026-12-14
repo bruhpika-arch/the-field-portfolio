@@ -10,11 +10,7 @@ import {
 } from "@/components/shell";
 import { ScrollProbe } from "@/components/scroll-probe";
 import { Reticle, SkipLink } from "@/components/ui";
-import { site } from "@/data/site";
-
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+import { site, siteUrl } from "@/data/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

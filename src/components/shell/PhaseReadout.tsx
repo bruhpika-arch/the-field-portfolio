@@ -23,16 +23,6 @@ const phaseFromProgress = (progress: number) => {
   return phase;
 };
 
-/** Real DOM anchors for the six bands, in phase order (see app/page.tsx). */
-const ANCHOR_IDS = [
-  "phase-threshold",
-  "phase-observation",
-  "phase-calibration",
-  "phase-stations",
-  "phase-profile",
-  "phase-signal",
-] as const;
-
 /** Mirrors `motionBus.signals.phase` into the fixed rail. The bus is read in
  *  rAF; DOM writes happen only when the phase changes (≤10 Hz), never as React
  *  state. Reduced motion uses the same synchronous end state with no animation. */
@@ -60,14 +50,9 @@ export function PhaseReadout() {
       if (full) full.textContent = `PHASE ${number} / ${label}`;
       if (short) short.textContent = `P${number} ${label}`;
 
-      // Same ≤10 Hz, DOM-only write path: exactly one phase anchor is current.
-      for (const id of ANCHOR_IDS) {
-        document.getElementById(id)?.removeAttribute("aria-current");
-      }
-      document.getElementById(ANCHOR_IDS[index])?.setAttribute(
-        "aria-current",
-        "step",
-      );
+      // The sr-only phase anchors in the field page are plain paragraphs, so
+      // they carry no aria-current stepping semantics; this rail readout is
+      // the single communicated phase label (aria-label above).
     };
 
     // The first write also waits for a frame: mutating the server-rendered

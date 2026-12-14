@@ -1,3 +1,11 @@
+/**
+ * Canonical production origin for metadata, sitemap and robots.
+ * `NEXT_PUBLIC_SITE_URL` overrides it; the Vercel preview hostname
+ * (`VERCEL_URL`) must never be used as the canonical host (audit A-F1).
+ */
+export const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://the-field-portfolio.vercel.app";
+
 /** Public identity and links. All values are sourced from the owner's CV / repositories. */
 export const site = {
   system: "FIELD SYSTEM / HBK",
