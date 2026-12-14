@@ -23,6 +23,10 @@ import { createMotionBus, type MotionBus } from "@/lib/motion-bus";
 import { createEffectBus, type EffectBus } from "@/lib/effect-bus";
 
 const PREF_KEY = "field:motion-preference";
+// V3 stored "auto" as the default for everyone, so a bare stored "auto" is
+// still migrated to NORMAL. This marker records an AUTO choice made from the
+// current four-way control, which must survive a reload.
+const AUTO_EXPLICIT_KEY = "field:motion-auto-explicit";
 
 interface FieldContextValue {
   state: FieldState;
@@ -94,10 +98,15 @@ export function FieldProvider({ children }: { children: ReactNode }) {
             stored === "off"
           ) {
             // V2 stored "full"; V3 calls that explicit state "normal".
-            // "auto" was the V3 default that could silently disable motion when
-            // the OS requested reduced motion, so migrate it to explicit NORMAL.
+            // A legacy V3 "auto" default is migrated to explicit NORMAL; an
+            // AUTO chosen from the current control keeps following the OS.
+            const explicitAuto =
+              stored === "auto" &&
+              window.localStorage.getItem(AUTO_EXPLICIT_KEY) === "1";
             setMotionPreference(
-              stored === "full" || stored === "auto" ? "normal" : stored,
+              stored === "full" || (stored === "auto" && !explicitAuto)
+                ? "normal"
+                : stored,
             );
           }
         }
@@ -191,6 +200,12 @@ export function FieldProvider({ children }: { children: ReactNode }) {
   );
   const choosePreference = useCallback((next: MotionPreference) => {
     preferenceTouched.current = true;
+    try {
+      if (next === "auto") window.localStorage.setItem(AUTO_EXPLICIT_KEY, "1");
+      else window.localStorage.removeItem(AUTO_EXPLICIT_KEY);
+    } catch {
+      // Storage may be blocked; the in-memory preference still applies.
+    }
     setMotionPreference(next);
   }, []);
 
