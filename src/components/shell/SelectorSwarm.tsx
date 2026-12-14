@@ -20,17 +20,34 @@ interface MiniAgent {
   id: SwarmAgentId;
   label: string;
   color: string;
-  at: number;
   tilt: number;
 }
 
+/** Six roles, one plate. Each agent arrives on the beat that places a real
+ *  block of the title page; the rows remain clickable at every frame. */
 const DESKTOP_AGENTS: ReadonlyArray<MiniAgent> = [
-  { id: "structure", label: "ARCHITECT", color: "#91beb4", at: 0.3, tilt: -8 },
-  { id: "type", label: "TYPOGRAPHER", color: "#e6eceb", at: 1.15, tilt: -4 },
-  { id: "research", label: "NAVIGATOR", color: "#91beb4", at: 1.95, tilt: 6 },
-  { id: "supervisor", label: "SUPERVISOR", color: "#89849F", at: 2.55, tilt: 0 },
+  { id: "structure", label: "ARCHITECT", color: "#91beb4", tilt: -8 },
+  { id: "cartographer", label: "CARTOGRAPHER", color: "#a9b9bc", tilt: 5 },
+  { id: "geometry", label: "GEOMETRY", color: "#91beb4", tilt: -4 },
+  { id: "type", label: "TYPOGRAPHER", color: "#e6eceb", tilt: -5 },
+  { id: "research", label: "NAVIGATOR", color: "#e6eceb", tilt: 4 },
+  { id: "supervisor", label: "SUPERVISOR", color: "#89849f", tilt: 0 },
 ];
-const MOBILE_AGENTS: ReadonlyArray<SwarmAgentId> = ["structure", "supervisor"];
+const MOBILE_AGENTS: ReadonlyArray<SwarmAgentId> = [
+  "structure",
+  "type",
+  "research",
+  "supervisor",
+];
+
+const STRIKE: Partial<Record<SwarmAgentId, number>> = {
+  structure: 0.34,
+  cartographer: 0.74,
+  geometry: 1.06,
+  type: 1.4,
+  research: 1.86,
+  supervisor: 2.34,
+};
 
 // Deferred so a StrictMode double-effect or a motion-only rerun cancels it on
 // the immediately following mount, while a real unmount (route change) still
@@ -63,14 +80,11 @@ function cssPx(name: string, fallback: number): number {
 }
 
 /**
- * Selector landing construction (Swarm Construction §9, lite): four cursor
- * agents travel the masthead and portal edges, drawing the same palette
- * proxy strokes as the FIELD swarm. Content, portals and links are in the
- * DOM from first paint and fully clickable throughout; the overlay is
- * aria-hidden and pointer-inert. Once per browsing session (own key, so the
- * FIELD swarm keeps its own flag); Replay construction in the selector
- * masthead replays it. REDUCED/OFF mount nothing (static settings hide the
- * proxy layer globally, and the replay control reports that state).
+ * Selector landing construction (V5). Six cursor agents draw a proxy plate
+ * around the identity, the instrument and the four index rows, then assemble
+ * the real elements from their staging states. The overlay is aria-hidden and
+ * pointer-inert; every link is live from first paint. Once per session; the
+ * plate header owns Replay. REDUCED/OFF mount nothing.
  */
 export function SelectorSwarm() {
   const { state } = useField();
@@ -93,14 +107,12 @@ export function SelectorSwarm() {
     markSwarmSeen(SELECTOR_SWARM_SEEN_KEY);
   }, []);
 
-  /** Release the build's staging transforms so hover/focus states and CSS
-   *  transitions behave exactly as if no construction had run. */
   const clearConstructedStyles = useCallback(() => {
     const host = rootRef.current?.parentElement;
     if (!host) return;
     host
       .querySelectorAll<HTMLElement>(
-        '[data-selector-part], [data-portal-part], [data-selector-portal], [data-selector="discipline"], [data-selector="invitation"], [data-selector="masthead"] h1, [data-selector="direct"], [data-selector="direct"] > *',
+        '[data-selector-part], [data-row-part], [data-selector-row], [data-selector="discipline"], [data-selector="invitation"], [data-selector="masthead"] h1 > span, [data-selector="instrument"], [data-selector="readout"], [data-selector="index"], [data-selector="index"] > div, [data-selector="direct"], [data-selector="direct"] > *',
       )
       .forEach((node) => {
         node.style.removeProperty("opacity");
@@ -134,7 +146,6 @@ export function SelectorSwarm() {
   }, []);
 
   useEffect(() => {
-    // A new mount cancels any flag scheduled by the previous cleanup.
     cancelPendingExitFlag();
     if (staticMode) return;
     if (hasSeenSwarm(SELECTOR_SWARM_SEEN_KEY) && runKey === 0) return;
@@ -149,9 +160,8 @@ export function SelectorSwarm() {
     finishedRef.current = false;
     setRunning(true);
 
-    // The selector owns the first-visit build: freeze its CSS arrival so the
-    // cards assemble once, under the agents, instead of pre-arriving.
     const host = root.parentElement;
+    host?.removeAttribute("data-constructed");
     host?.setAttribute("data-constructing", "true");
 
     const header = cssPx("--field-header-height", 56);
@@ -166,52 +176,60 @@ export function SelectorSwarm() {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top - header, w: r.width, h: r.height };
     };
+
     const masthead = boxOf('[data-selector="masthead"]');
-    const invitation = boxOf('[data-selector="invitation"]');
-    const discipline = boxOf('[data-selector="discipline"]');
+    const instrument = boxOf('[data-selector="instrument"]');
+    const readout = boxOf('[data-selector="readout"]');
     const direct = boxOf('[data-selector="direct"]');
-    const portals = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-selector-portal]"),
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-selector-row]"),
     )
       .map((el) => {
         const r = el.getBoundingClientRect();
         return { x: r.left, y: r.top - header, w: r.width, h: r.height };
       })
-      .filter((b) => b.y > 8 && b.y < vh - 8);
+      .filter((box) => box.h > 8 && box.y < vh + 80);
 
-    // Real page elements the agents assemble (all already in the DOM).
-    const mastheadEl = document.querySelector<HTMLElement>(
-      '[data-selector="masthead"]',
+    const titleEl = document.querySelector<HTMLElement>(
+      '[data-selector="masthead"] h1',
     );
     const mastheadParts = {
       eyebrow:
-        mastheadEl?.querySelector<HTMLElement>(
-          '[data-selector-part="eyebrow"]',
-        ) ?? null,
-      title: mastheadEl?.querySelector<HTMLElement>("h1") ?? null,
-      discipline: document.querySelector<HTMLElement>(
-        '[data-selector="discipline"]',
-      ),
-      invitation: document.querySelector<HTMLElement>(
-        '[data-selector="invitation"]',
-      ),
+        document.querySelector<HTMLElement>('[data-selector-part="eyebrow"]') ??
+        null,
+      title: titleEl,
+      titleLines: titleEl
+        ? Array.from(titleEl.querySelectorAll<HTMLElement>(":scope > span"))
+        : [],
+      discipline:
+        document.querySelector<HTMLElement>('[data-selector="discipline"]') ??
+        null,
+      invitation:
+        document.querySelector<HTMLElement>('[data-selector="invitation"]') ??
+        null,
       intro:
-        mastheadEl?.querySelector<HTMLElement>('[data-selector-part="intro"]') ??
+        document.querySelector<HTMLElement>('[data-selector-part="intro"]') ??
         null,
     };
-    const cards = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-selector-portal]"),
+    const instrumentEl = document.querySelector<HTMLElement>(
+      '[data-selector="instrument"]',
     );
-    const cardParts = cards.map((card) => ({
-      card,
-      index: card.querySelector<HTMLElement>('[data-portal-part="index"]'),
-      scene: card.querySelector<HTMLElement>('[data-portal-part="scene"]'),
-      title: card.querySelector<HTMLElement>('[data-portal-part="title"]'),
-      short: card.querySelector<HTMLElement>('[data-portal-part="short"]'),
-      description: card.querySelector<HTMLElement>(
-        '[data-portal-part="description"]',
-      ),
-      enter: card.querySelector<HTMLElement>('[data-portal-part="enter"]'),
+    const readoutEl = document.querySelector<HTMLElement>(
+      '[data-selector="readout"]',
+    );
+    const indexEl = document.querySelector<HTMLElement>(
+      '[data-selector="index"]',
+    );
+    const indexHead = indexEl?.querySelector<HTMLElement>(":scope > div") ?? null;
+    const rowEls = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-selector-row]"),
+    );
+    const rowParts = rowEls.map((row) => ({
+      row,
+      index: row.querySelector<HTMLElement>('[data-row-part="index"]'),
+      title: row.querySelector<HTMLElement>('[data-row-part="title"]'),
+      short: row.querySelector<HTMLElement>('[data-row-part="short"]'),
+      enter: row.querySelector<HTMLElement>('[data-row-part="enter"]'),
     }));
     const directEl = document.querySelector<HTMLElement>(
       '[data-selector="direct"]',
@@ -220,10 +238,21 @@ export function SelectorSwarm() {
     const includedHere = DESKTOP_AGENTS.filter(
       (agent) => !mobile || MOBILE_AGENTS.includes(agent.id),
     );
-    interface Meta { el: SVGElement; agent: SwarmAgentId; kind: "stroke" | "fade"; len: number; late: number }
+    interface Meta {
+      el: SVGElement;
+      agent: SwarmAgentId;
+      kind: "stroke" | "fade";
+      len: number;
+      late: number;
+    }
     const metas: Meta[] = [];
-    const included = new Set(includedHere.map((a) => a.id));
-    const make = <T extends SVGElement>(tag: string, agent: SwarmAgentId, kind: Meta["kind"], late = 0): T | null => {
+    const included = new Set(includedHere.map((agent) => agent.id));
+    const make = <T extends SVGElement>(
+      tag: string,
+      agent: SwarmAgentId,
+      kind: Meta["kind"],
+      late = 0,
+    ): T | null => {
       if (!included.has(agent)) return null;
       const el = document.createElementNS(SVG_NS, tag) as T;
       el.setAttribute("data-agent", agent);
@@ -250,7 +279,14 @@ export function SelectorSwarm() {
       el.style.opacity = "0";
       meta.len = len;
     };
-    const line = (agent: SwarmAgentId, x1: number, y1: number, x2: number, y2: number, late = 0) => {
+    const line = (
+      agent: SwarmAgentId,
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number,
+      late = 0,
+    ) => {
       const el = make<SVGLineElement>("line", agent, "stroke", late);
       if (!el) return;
       el.setAttribute("x1", String(x1));
@@ -259,7 +295,14 @@ export function SelectorSwarm() {
       el.setAttribute("y2", String(y2));
       dashed(metas[metas.length - 1]);
     };
-    const rect = (agent: SwarmAgentId, x: number, y: number, w: number, h: number, late = 0) => {
+    const rect = (
+      agent: SwarmAgentId,
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      late = 0,
+    ) => {
       const el = make<SVGRectElement>("rect", agent, "stroke", late);
       if (!el) return;
       el.setAttribute("x", String(x));
@@ -268,66 +311,76 @@ export function SelectorSwarm() {
       el.setAttribute("height", String(h));
       dashed(metas[metas.length - 1]);
     };
-
-    const T = mobile ? 0.7 : 1;
-    /** Normalised strike/build clock (seconds at T = 1). */
-    const STRIKE: Partial<Record<SwarmAgentId, number>> = {
-      structure: 0.62,
-      type: 1.18,
-      research: 1.72,
-      supervisor: 2.26,
+    const circle = (
+      agent: SwarmAgentId,
+      cx: number,
+      cy: number,
+      r: number,
+      late = 0,
+    ) => {
+      const el = make<SVGCircleElement>("circle", agent, "stroke", late);
+      if (!el) return;
+      el.setAttribute("cx", String(cx));
+      el.setAttribute("cy", String(cy));
+      el.setAttribute("r", String(r));
+      dashed(metas[metas.length - 1]);
     };
-    const S = (value: number) => value * T;
-    const cardBuildTime = (i: number) =>
-      i < 2 ? 1.18 + i * 0.22 : 1.72 + (i - 2) * 0.22;
-    const cardAgent = (i: number): SwarmAgentId =>
-      mobile ? (i < 2 ? "structure" : "supervisor") : i < 2 ? "type" : "research";
-    const strikeOf = (agent: SwarmAgentId) => S(STRIKE[agent] ?? 0.62);
 
-    // Geometry: the agents draw a frame around the block they assemble.
+    const T = mobile ? 0.72 : 1;
+    const S = (value: number) => value * T;
+    const strikeOf = (agent: SwarmAgentId) => S(STRIKE[agent] ?? 0.34);
+
+    // The plate: structure owns the title block, cartographer the instrument,
+    // research the four rows, geometry the corner registrations.
     if (masthead) {
       rect("structure", masthead.x - 8, masthead.y - 8, masthead.w + 16, masthead.h + 16);
     }
-    portals.forEach((portal, i) => {
-      const agent = cardAgent(i);
-      const late = cardBuildTime(i) - (STRIKE[agent] ?? 0.62);
-      rect(agent, portal.x - 5, portal.y - 5, portal.w + 10, portal.h + 10, late);
-    });
-    if (invitation) {
-      line("type", invitation.x, invitation.y + invitation.h - 2, invitation.x + invitation.w, invitation.y + invitation.h - 2);
-    }
-    if (discipline) {
-      line("type", discipline.x, discipline.y + discipline.h - 2, discipline.x + discipline.w, discipline.y + discipline.h - 2, 0.3);
-    }
-    if (direct) {
-      line("supervisor", direct.x, direct.y + direct.h - 2, direct.x + Math.min(direct.w, 420), direct.y + direct.h - 2);
-    }
-    if (masthead) {
-      line("supervisor", masthead.x - 12, masthead.y + masthead.h + 10, masthead.x + masthead.w + 12, masthead.y + masthead.h + 10);
-    }
-    const firstPortal = portals[0];
-    if (firstPortal) {
+    if (instrument) {
+      const cx = instrument.x + instrument.w / 2;
+      const cy = instrument.y + instrument.h * 0.46;
+      const r = Math.min(instrument.w, instrument.h) * 0.36;
+      rect("cartographer", instrument.x - 6, instrument.y - 6, instrument.w + 12, instrument.h + 12);
+      circle("geometry", cx, cy, r, 0.28);
+      line("cartographer", instrument.x + 8, cy, instrument.x + instrument.w - 8, cy, 0.12);
+      line("cartographer", cx, instrument.y + 8, cx, instrument.y + instrument.h - 8, 0.18);
       const corners: Array<readonly [number, number, number, number]> = [
-        [firstPortal.x - 5, firstPortal.y - 5, 12, 12],
-        [firstPortal.x + firstPortal.w + 5, firstPortal.y - 5, -12, 12],
+        [instrument.x - 6, instrument.y - 6, 14, 14],
+        [instrument.x + instrument.w + 6, instrument.y - 6, -14, 14],
+        [instrument.x - 6, instrument.y + instrument.h + 6, 14, -14],
+        [instrument.x + instrument.w + 6, instrument.y + instrument.h + 6, -14, -14],
       ];
-      corners.forEach(([x, y, dx, dy], i) => {
-        const el = make<SVGPathElement>("path", cardAgent(0), "fade", cardBuildTime(0) - (STRIKE[cardAgent(0)] ?? 0.62) + 0.1 + i * 0.08);
+      corners.forEach(([x, y, dx, dy], index) => {
+        const el = make<SVGPathElement>(
+          "path",
+          "geometry",
+          "fade",
+          0.24 + index * 0.06,
+        );
         if (!el) return;
         el.setAttribute("d", `M0 ${dy}V0H${dx}`);
         el.setAttribute("transform", `translate(${x} ${y})`);
         el.style.opacity = "0";
       });
     }
-
-    const tl = gsap.timeline({
-      paused: true,
-      onComplete: () => finish(),
+    rows.forEach((row, index) => {
+      const el = make<SVGRectElement>("rect", "research", "stroke", index * 0.1);
+      if (!el) return;
+      el.setAttribute("x", String(row.x - 4));
+      el.setAttribute("y", String(row.y - 2));
+      el.setAttribute("width", String(row.w + 8));
+      el.setAttribute("height", String(row.h + 4));
+      dashed(metas[metas.length - 1]);
     });
+    if (direct) {
+      line("supervisor", direct.x, direct.y - 4, direct.x + Math.min(direct.w, 460), direct.y - 4);
+    }
+    if (readout) {
+      line("supervisor", readout.x, readout.y + readout.h + 6, readout.x + readout.w, readout.y + readout.h + 6, 0.12);
+    }
+
+    const tl = gsap.timeline({ paused: true, onComplete: () => finish() });
     timelineRef.current = tl;
 
-    /** Travel to the strike point, arriving exactly on the build beat. */
-    const LEAD = 0.66;
     const route = (
       agent: MiniAgent,
       entry: readonly [number, number],
@@ -337,116 +390,280 @@ export function SelectorSwarm() {
     ) => {
       const chip = chipRefs.current[agent.id];
       if (!chip) return;
+      const LEAD = 0.62;
       const t0 = Math.max(0, strike - LEAD * T);
       const dx = target[0] - entry[0];
       const dy = target[1] - entry[1];
       const len = Math.hypot(dx, dy) || 1;
       const ux = dx / len;
       const uy = dy / len;
-      const staging: readonly [number, number] = [target[0] - ux * 80, target[1] - uy * 80];
-      const pull: readonly [number, number] = [target[0] - ux * 100, target[1] - uy * 100];
-      gsap.set(chip, { x: entry[0], y: entry[1], opacity: 0, rotation: agent.tilt });
-      tl.fromTo(chip, { x: entry[0], y: entry[1], opacity: 0, rotation: agent.tilt },
-        { x: staging[0], y: staging[1], opacity: 1, duration: 0.34 * T, ease: "power3.out" }, t0);
-      tl.to(chip, { x: pull[0], y: pull[1], duration: 0.14 * T, ease: "power2.in" }, t0 + 0.34 * T);
-      tl.to(chip, { x: target[0], y: target[1], rotation: 0, duration: 0.18 * T, ease: "back.out(1.6)" }, t0 + 0.48 * T);
-      tl.to(chip, { x: exitTo[0], y: exitTo[1], opacity: 0, duration: 0.42 * T, ease: "power2.in" }, strike + 0.28 * T);
+      const staging: readonly [number, number] = [
+        target[0] - ux * 84,
+        target[1] - uy * 84,
+      ];
+      const pull: readonly [number, number] = [
+        target[0] - ux * 104,
+        target[1] - uy * 104,
+      ];
+      gsap.set(chip, {
+        x: entry[0],
+        y: entry[1],
+        opacity: 0,
+        rotation: agent.tilt,
+      });
+      tl.fromTo(
+        chip,
+        { x: entry[0], y: entry[1], opacity: 0, rotation: agent.tilt },
+        {
+          x: staging[0],
+          y: staging[1],
+          opacity: 1,
+          duration: 0.34 * T,
+          ease: "power3.out",
+        },
+        t0,
+      );
+      tl.to(
+        chip,
+        { x: pull[0], y: pull[1], duration: 0.14 * T, ease: "power2.in" },
+        t0 + 0.34 * T,
+      );
+      tl.to(
+        chip,
+        {
+          x: target[0],
+          y: target[1],
+          rotation: 0,
+          duration: 0.18 * T,
+          ease: "back.out(1.6)",
+        },
+        t0 + 0.48 * T,
+      );
+      tl.to(
+        chip,
+        {
+          x: exitTo[0],
+          y: exitTo[1],
+          opacity: 0,
+          duration: 0.44 * T,
+          ease: "power2.in",
+        },
+        strike + 0.3 * T,
+      );
     };
 
     const arch = DESKTOP_AGENTS[0];
-    const sup = DESKTOP_AGENTS[3];
-    const type = DESKTOP_AGENTS[1];
-    const nav = DESKTOP_AGENTS[2];
+    const cart = DESKTOP_AGENTS[1];
+    const geo = DESKTOP_AGENTS[2];
+    const type = DESKTOP_AGENTS[3];
+    const nav = DESKTOP_AGENTS[4];
+    const sup = DESKTOP_AGENTS[5];
+
     if (masthead) {
-      route(arch, [-24, -16], [masthead.x - 8, masthead.y - 8], [-30, 40], strikeOf("structure"));
+      route(arch, [-26, -18], [masthead.x - 8, masthead.y - 8], [-34, 42], strikeOf("structure"));
     }
-    if (firstPortal) {
-      route(type, [-24, vh * 0.52], [firstPortal.x - 5, firstPortal.y - 5], [-30, vh * 0.4], strikeOf("type"));
+    if (instrument) {
+      route(
+        cart,
+        [vw + 24, vh * 0.16],
+        [instrument.x + instrument.w - 8, instrument.y + 10],
+        [vw + 30, vh * 0.1],
+        strikeOf("cartographer"),
+      );
+      route(
+        geo,
+        [vw + 20, vh * 0.72],
+        [instrument.x + instrument.w - 18, instrument.y + instrument.h - 18],
+        [vw + 28, vh * 0.84],
+        strikeOf("geometry"),
+      );
     }
-    const thirdPortal = portals[2];
-    if (thirdPortal) {
-      route(nav, [vw + 24, vh * 0.42], [thirdPortal.x - 5, thirdPortal.y - 5], [vw + 30, vh * 0.3], strikeOf("research"));
+    route(type, [-24, vh * 0.48], [8, masthead ? masthead.y + masthead.h - 22 : vh * 0.5], [-30, vh * 0.42], strikeOf("type"));
+    if (rows[0]) {
+      route(nav, [-24, vh * 0.74], [rows[0].x - 4, rows[0].y + rows[0].h / 2], [-30, vh * 0.8], strikeOf("research"));
     }
-    if (direct) {
-      route(sup, [vw * 0.82, -20], [direct.x + 4, direct.y + direct.h - 2], [vw + 24, -20], strikeOf("supervisor"));
+    if (readout) {
+      route(sup, [vw * 0.76, -22], [readout.x + 4, readout.y + readout.h - 4], [vw - 24, -26], strikeOf("supervisor"));
     }
 
-    // Frame strokes draw as each agent arrives.
     for (const meta of metas) {
       const base = strikeOf(meta.agent);
       if (meta.kind === "stroke") {
-        tl.fromTo(meta.el,
+        tl.fromTo(
+          meta.el,
           { strokeDashoffset: meta.len, opacity: 0 },
-          { strokeDashoffset: 0, opacity: 1, duration: 0.5 * T, ease: "power2.inOut" },
-          base + meta.late * T);
+          {
+            strokeDashoffset: 0,
+            opacity: 1,
+            duration: 0.5 * T,
+            ease: "power2.inOut",
+          },
+          base + meta.late * T,
+        );
       } else {
-        tl.fromTo(meta.el, { opacity: 0 },
+        tl.fromTo(
+          meta.el,
+          { opacity: 0 },
           { opacity: 1, duration: 0.22 * T, ease: "power1.out" },
-          base + meta.late * T);
+          base + meta.late * T,
+        );
       }
     }
 
-    // Masthead assembles under the ARCHITECT.
+    // Real elements. The title stays partially legible from the first frame.
     const m = strikeOf("structure");
     if (mastheadParts.eyebrow) {
-      tl.fromTo(mastheadParts.eyebrow, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 * T, ease: "power2.out" }, m);
+      tl.fromTo(
+        mastheadParts.eyebrow,
+        { opacity: 0.2, y: 8 },
+        { opacity: 1, y: 0, duration: 0.3 * T, ease: "power2.out" },
+        m,
+      );
     }
-    if (mastheadParts.title) {
-      tl.fromTo(mastheadParts.title, { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.5 * T, ease: "power3.out" }, m + 0.05 * T);
-    }
+    mastheadParts.titleLines.forEach((lineEl, index) => {
+      tl.fromTo(
+        lineEl,
+        { opacity: 0.18, y: 18 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.46 * T,
+          ease: "power3.out",
+        },
+        m + (0.04 + index * 0.07) * T,
+      );
+    });
+
     if (mastheadParts.discipline) {
-      tl.fromTo(mastheadParts.discipline, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.34 * T, ease: "power2.out" }, m + 0.16 * T);
+      tl.fromTo(
+        mastheadParts.discipline,
+        { opacity: 0.2, y: 10 },
+        { opacity: 1, y: 0, duration: 0.32 * T, ease: "power2.out" },
+        strikeOf("type"),
+      );
     }
     if (mastheadParts.invitation) {
-      tl.fromTo(mastheadParts.invitation, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.34 * T, ease: "power2.out" }, m + 0.22 * T);
+      tl.fromTo(
+        mastheadParts.invitation,
+        { opacity: 0.2, y: 10 },
+        { opacity: 1, y: 0, duration: 0.32 * T, ease: "power2.out" },
+        strikeOf("type") + 0.06 * T,
+      );
     }
     if (mastheadParts.intro) {
-      tl.fromTo(mastheadParts.intro, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.34 * T, ease: "power2.out" }, m + 0.3 * T);
+      tl.fromTo(
+        mastheadParts.intro,
+        { opacity: 0.2, y: 8 },
+        { opacity: 1, y: 0, duration: 0.3 * T, ease: "power2.out" },
+        strikeOf("type") + 0.12 * T,
+      );
     }
 
-    // Portal cards assemble panel by panel: frame, scene, then the text stack.
-    cardParts.forEach((parts, i) => {
-      const base = S(cardBuildTime(i));
-      const ease = "power2.out";
-      tl.fromTo(parts.card,
-        { clipPath: "inset(0 0 100% 0)", opacity: 0.25 },
-        { clipPath: "inset(0 0 0% 0)", opacity: 1, duration: 0.46 * T, ease: "power2.inOut" },
-        base);
+    if (instrumentEl) {
+      tl.fromTo(
+        instrumentEl,
+        { opacity: 0.35, clipPath: "inset(0 0 100% 0)" },
+        {
+          opacity: 1,
+          clipPath: "inset(0 0 0% 0)",
+          duration: 0.62 * T,
+          ease: "power2.inOut",
+        },
+        strikeOf("cartographer"),
+      );
+    }
+
+    if (indexHead) {
+      tl.fromTo(
+        indexHead,
+        { opacity: 0.2, y: 6 },
+        { opacity: 1, y: 0, duration: 0.26 * T, ease: "power2.out" },
+        strikeOf("research"),
+      );
+    }
+
+    rowParts.forEach((parts, index) => {
+      const base = S(STRIKE.research ?? 1.86) + index * 0.09 * T;
+      tl.fromTo(
+        parts.row,
+        { opacity: 0.16, clipPath: "inset(0 0 100% 0)" },
+        {
+          opacity: 1,
+          clipPath: "inset(0 0 0% 0)",
+          duration: 0.42 * T,
+          ease: "power2.inOut",
+        },
+        base,
+      );
       if (parts.index) {
-        tl.fromTo(parts.index, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.24 * T, ease }, base + 0.05 * T);
-      }
-      if (parts.scene) {
-        tl.fromTo(parts.scene,
-          { clipPath: "inset(0 100% 0 0)", opacity: 0.2 },
-          { clipPath: "inset(0 0% 0 0)", opacity: 1, duration: 0.4 * T, ease: "power2.inOut" },
-          base + 0.08 * T);
+        tl.fromTo(
+          parts.index,
+          { opacity: 0.2, x: -4 },
+          { opacity: 1, x: 0, duration: 0.24 * T, ease: "power2.out" },
+          base + 0.08 * T,
+        );
       }
       if (parts.title) {
-        tl.fromTo(parts.title, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.3 * T, ease }, base + 0.14 * T);
+        tl.fromTo(
+          parts.title,
+          { opacity: 0.2, x: -8 },
+          { opacity: 1, x: 0, duration: 0.34 * T, ease: "power3.out" },
+          base + 0.12 * T,
+        );
       }
       if (parts.short) {
-        tl.fromTo(parts.short, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.26 * T, ease }, base + 0.22 * T);
-      }
-      if (parts.description) {
-        tl.fromTo(parts.description, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3 * T, ease }, base + 0.28 * T);
+        tl.fromTo(
+          parts.short,
+          { opacity: 0.2 },
+          { opacity: 1, duration: 0.26 * T, ease: "power2.out" },
+          base + 0.2 * T,
+        );
       }
       if (parts.enter) {
-        tl.fromTo(parts.enter, { opacity: 0, x: -6 }, { opacity: 1, x: 0, duration: 0.26 * T, ease }, base + 0.34 * T);
+        tl.fromTo(
+          parts.enter,
+          { opacity: 0.2, x: -4 },
+          { opacity: 1, x: 0, duration: 0.24 * T, ease: "power2.out" },
+          base + 0.24 * T,
+        );
       }
     });
 
-    // Footer is the SUPERVISOR's sign-off.
-    const f = strikeOf("supervisor");
+    if (readoutEl) {
+      tl.fromTo(
+        readoutEl,
+        { opacity: 0.2, y: 10 },
+        { opacity: 1, y: 0, duration: 0.3 * T, ease: "power2.out" },
+        strikeOf("supervisor"),
+      );
+    }
     if (directEl) {
-      tl.fromTo(directEl, { opacity: 0 }, { opacity: 1, duration: 0.24 * T, ease: "power2.out" }, f);
-      tl.fromTo(Array.from(directEl.children),
-        { opacity: 0, y: 8 },
-        { opacity: 1, y: 0, duration: 0.26 * T, stagger: 0.035 * T, ease: "power2.out" },
-        f + 0.05 * T);
+      tl.fromTo(
+        directEl,
+        { opacity: 0.2 },
+        { opacity: 1, duration: 0.24 * T, ease: "power2.out" },
+        strikeOf("supervisor") + 0.06 * T,
+      );
+      tl.fromTo(
+        Array.from(directEl.children),
+        { opacity: 0.2, y: 6 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.24 * T,
+          stagger: 0.03 * T,
+          ease: "power2.out",
+        },
+        strikeOf("supervisor") + 0.1 * T,
+      );
     }
 
     if (metas.length) {
-      tl.to(metas.map((meta) => meta.el), { opacity: 0, duration: 0.32 * T, stagger: 0.012 * T }, S(2.82));
+      tl.to(
+        metas.map((meta) => meta.el),
+        { opacity: 0, duration: 0.3 * T, stagger: 0.012 * T },
+        S(2.9),
+      );
     }
     tl.seek(0);
     tl.play();
@@ -481,8 +698,10 @@ export function SelectorSwarm() {
       root.hidden = true;
       setRunning(false);
       clearConstructedStyles();
-      // Real unmount/navigation away settles the flag; motion-only reruns
-      // cancel it on their immediate next mount.
+      // A preference change (or route exit) can cancel the run before it
+      // completes; never leave the page advertising construction that is not
+      // happening.
+      host?.removeAttribute("data-constructing");
       if (!finishedRef.current) scheduleExitFlag(persistSeen);
     };
   }, [clearConstructedStyles, finish, mobile, persistSeen, runKey, staticMode]);

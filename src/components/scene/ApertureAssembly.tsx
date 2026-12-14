@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { gsap } from "gsap";
+import { Environment, Lightformer } from "@react-three/drei";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { useField } from "@/components/field-provider";
 import { animated } from "@/components/motion/animation-guard";
 import { useIrisReveal } from "@/components/motion/IrisReveal";
+import { tokens } from "@/lib/tokens";
 import { useArrival } from "./arrival";
 import {
   createArcBandGeometry,
@@ -32,6 +34,51 @@ const shimmerWave = (x: number) => {
   const f = ((x % 1) + 1) % 1;
   return f < 0.9 ? f / 0.9 : 1 - (f - 0.9) / 0.1;
 };
+
+/**
+ * A bounded, procedural image-based light: four palette emitters rendered
+ * once into a small cube map. It gives the machined surfaces something to
+ * reflect without an external HDRI or a fourth scene light. Memoised so a
+ * hover or scroll re-render never re-bakes the cube map.
+ */
+const HeroEnvironment = memo(function HeroEnvironment() {
+  return (
+    <Environment frames={1} resolution={64}>
+      <Lightformer
+        form="rect"
+        intensity={1.7}
+        color={tokens.frost}
+        scale={[7, 2.6, 1]}
+        position={[-3.5, 5, 2.5]}
+        target={[0, 0, 0]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={1.2}
+        color={tokens.glacier}
+        scale={[1.4, 5.5, 1]}
+        position={[5, 1.2, 0.5]}
+        target={[0, 0, 0]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={2.4}
+        color={tokens.frost}
+        scale={[5, 0.7, 1]}
+        position={[0.5, 2.4, -5]}
+        target={[0, 0, 0]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={0.5}
+        color={tokens.alloy}
+        scale={[6, 2, 1]}
+        position={[0, -4.5, 1.5]}
+        target={[0, 0, 0]}
+      />
+    </Environment>
+  );
+});
 
 /**
  * Three offset, partial gimbal bands. None closes into a full circle, and
@@ -138,6 +185,37 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
   // The hero's frosted surfaces get their own material so ambient light
   // breathing never touches the thermal face plane's shared material.
   const heroFrost = useMemo(() => resources.materials.frost.clone(), [resources.materials.frost]);
+  // A hero-owned material set. The controlled environment is now present, so
+  // the metals can finally read as metals: higher metalness, tighter
+  // roughness breaks and explicit envMapIntensity per surface. Station
+  // materials stay untouched.
+  const heroMaterials = useMemo(() => {
+    const alloy = resources.materials.alloy.clone();
+    const alloyDark = resources.materials.alloyDark.clone();
+    const probe = resources.materials.probe.clone();
+    const ceramic = resources.materials.ceramic.clone();
+    const glacier = resources.materials.glacier.clone();
+    const lens = resources.materials.lens.clone();
+    alloy.metalness = 0.86;
+    alloy.roughness = 0.3;
+    alloy.envMapIntensity = 1.05;
+    alloyDark.metalness = 0.78;
+    alloyDark.roughness = 0.38;
+    alloyDark.envMapIntensity = 0.85;
+    probe.metalness = 0.94;
+    probe.roughness = 0.17;
+    probe.envMapIntensity = 1.2;
+    ceramic.metalness = 0.04;
+    ceramic.roughness = 0.88;
+    ceramic.envMapIntensity = 0.3;
+    glacier.metalness = 0.55;
+    glacier.roughness = 0.22;
+    glacier.envMapIntensity = 0.9;
+    lens.metalness = 0.4;
+    lens.roughness = 0.08;
+    lens.envMapIntensity = 1.25;
+    return { alloy, alloyDark, probe, ceramic, glacier, lens };
+  }, [resources.materials]);
   const planeSweeps = useMemo(
     () => [createSweepMaterial("plane"), createSweepMaterial("plane")],
     [],
@@ -154,8 +232,18 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
   }, [tickSweep, lensSweep, heroFrost, planeSweeps]);
 
   const disposables = useMemo(
-    () => [...gimbal, ...inner, etchedTicks, ...planeDatums, tickSweep, lensSweep, heroFrost, ...planeSweeps],
-    [gimbal, inner, etchedTicks, planeDatums, tickSweep, lensSweep, heroFrost, planeSweeps],
+    () => [
+      ...gimbal,
+      ...inner,
+      etchedTicks,
+      ...planeDatums,
+      tickSweep,
+      lensSweep,
+      heroFrost,
+      ...Object.values(heroMaterials),
+      ...planeSweeps,
+    ],
+    [gimbal, inner, etchedTicks, planeDatums, tickSweep, lensSweep, heroFrost, heroMaterials, planeSweeps],
   );
   useDispose(disposables);
 
@@ -405,6 +493,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
 
   return (
     <group position={[0.85, -0.05, 0]} rotation={[0.2, 0.42, -0.05]}>
+      <HeroEnvironment />
       {/* No frosted measurement planes: the translucent slabs read as grey
           rectangles floating in front of the object and flattened the
           composition. Subtraction first — the arcs, gantry, core and probe
@@ -424,7 +513,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
           {/* No separate cap meshes: bands already carry machined end caps
               in their profile. (Scaled disc caps rendered as floating
               leaf-shaped shards at the arc ends.) */}
-          <mesh geometry={gimbal[index]} material={m[band.kind]} />
+          <mesh geometry={gimbal[index]} material={heroMaterials[band.kind]} />
         </group>
       ))}
 
@@ -449,7 +538,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
           position={arc.centre}
           rotation={arc.tilt}
         >
-          <mesh geometry={inner[index]} material={m.alloyDark} />
+          <mesh geometry={inner[index]} material={heroMaterials.alloyDark} />
           <lineSegments geometry={etchedTicks} material={active ? m.etchActive : m.etch} />
           {/* FE-04 optical sweep over the tick path, never an emissive glow. */}
           <lineSegments geometry={etchedTicks} material={tickSweep} renderOrder={2} />
@@ -464,7 +553,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
             trussRefs.current[index] = node;
           }}
         >
-          <SegmentMesh from={member.from} to={member.to} thickness={member.thickness} geometry={g.rod} material={m[member.kind]} />
+          <SegmentMesh from={member.from} to={member.to} thickness={member.thickness} geometry={g.rod} material={heroMaterials[member.kind]} />
         </group>
       ))}
       {[
@@ -478,7 +567,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
             jointRefs.current[index] = node;
           }}
           geometry={g.sphere}
-          material={m.probe}
+          material={heroMaterials.probe}
           position={joint as Vec3}
           scale={[0.09, 0.09, 0.09]}
         />
@@ -497,14 +586,29 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
         }}
         rotation={[-0.12, -0.38, 0.1]}
       >
-        <mesh geometry={g.drum} material={m.alloyDark} position={[0, 0, 0.05]} rotation={[Math.PI / 2, 0, 0]} scale={[0.62, 0.85, 0.62]} />
-        <mesh geometry={g.disc} material={m.ceramic} position={[0, 0, -0.3]} rotation={[Math.PI / 2, 0, 0]} scale={[0.58, 0.58, 1]} />
+        <mesh geometry={g.drum} material={heroMaterials.alloyDark} position={[0, 0, 0.05]} rotation={[Math.PI / 2, 0, 0]} scale={[0.62, 0.85, 0.62]} />
+        <mesh geometry={g.disc} material={heroMaterials.ceramic} position={[0, 0, -0.3]} rotation={[Math.PI / 2, 0, 0]} scale={[0.58, 0.58, 1]} />
         {/* Frosted face attached to the drum front: catches the key light and
             the travelling sweep, giving the core a solid readable face. */}
         <mesh geometry={g.disc} material={heroFrost} position={[0, 0, 0.34]} rotation={[Math.PI / 2, 0, 0]} scale={[0.5, 0.5, 0.3]} />
-        <mesh geometry={g.torus} material={m.alloy} position={[0, 0, 0.52]} scale={0.62} />
+        <mesh geometry={g.torus} material={heroMaterials.alloy} position={[0, 0, 0.52]} scale={0.62} />
+        {/* Machined bezel: a short collar around the optical face with six
+            bolt heads, so the hub reads as a stepped housing, not one disc. */}
+        <mesh geometry={g.drum} material={heroMaterials.alloyDark} position={[0, 0, 0.42]} rotation={[Math.PI / 2, 0, 0]} scale={[0.72, 0.16, 0.72]} />
+        {Array.from({ length: 6 }, (_, index) => {
+          const angle = (index / 6) * Math.PI * 2 + Math.PI / 6;
+          return (
+            <mesh
+              key={`bolt-${index}`}
+              geometry={g.sphere}
+              material={heroMaterials.alloy}
+              position={[Math.cos(angle) * 0.63, Math.sin(angle) * 0.63, 0.505]}
+              scale={[0.026, 0.026, 0.026]}
+            />
+          );
+        })}
         {/* Dark optical lens with six aperture blades; one specular, no glow. */}
-        <mesh geometry={g.disc} material={m.lens} position={[0, 0, 0.57]} rotation={[Math.PI / 2, 0, 0]} scale={[0.34, 0.26, 0.34]} />
+        <mesh geometry={g.disc} material={heroMaterials.lens} position={[0, 0, 0.57]} rotation={[Math.PI / 2, 0, 0]} scale={[0.34, 0.26, 0.34]} />
         <mesh geometry={g.disc} material={lensSweep} position={[0, 0, 0.585]} rotation={[Math.PI / 2, 0, 0]} scale={[0.34, 0.26, 0.34]} renderOrder={2} />
         {Array.from({ length: 6 }, (_, index) => {
           const angle = (index / 6) * Math.PI * 2;
@@ -515,7 +619,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
                 irisRefs.current[index] = node;
               }}
               geometry={g.box}
-              material={m.alloyDark}
+              material={heroMaterials.alloyDark}
               position={[Math.cos(angle) * 0.24, Math.sin(angle) * 0.24, 0.6]}
               rotation={[0, 0, angle + Math.PI / 2]}
               scale={[0.18, 0.035, 0.014]}
@@ -530,7 +634,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
       <mesh
         ref={collarRef}
         geometry={g.sphere}
-        material={m.probe}
+        material={heroMaterials.probe}
         position={[0.04, -0.09, 0.55]}
         scale={[0.1, 0.1, 0.1]}
       />
@@ -539,19 +643,19 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
           probeRefs.current[0] = node;
         }}
       >
-        <SegmentMesh from={[0.04, -0.09, 0.55]} to={[0.62, -0.34, 0.88]} thickness={0.05} geometry={g.rod} material={m.probe} />
+        <SegmentMesh from={[0.04, -0.09, 0.55]} to={[0.62, -0.34, 0.88]} thickness={0.05} geometry={g.rod} material={heroMaterials.probe} />
       </group>
       <group
         ref={(node) => {
           probeRefs.current[1] = node;
         }}
       >
-        <SegmentMesh from={[0.6, -0.33, 0.85]} to={PROBE_TIP} thickness={0.07} geometry={g.cone} material={m.probe} />
+        <SegmentMesh from={[0.6, -0.33, 0.85]} to={PROBE_TIP} thickness={0.07} geometry={g.cone} material={heroMaterials.probe} />
       </group>
       <mesh
         ref={counterRef}
         geometry={g.sphere}
-        material={m.ceramic}
+        material={heroMaterials.ceramic}
         position={[-0.06, 0.1, 0.06]}
         scale={[0.18, 0.18, 0.18]}
       />
@@ -561,7 +665,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
           sceneAnchors.register(APERTURE_ANCHORS.tip, node as never);
         }}
         geometry={g.sphere}
-        material={m.glacier}
+        material={heroMaterials.glacier}
         position={PROBE_TIP}
         scale={[TIP_SCALE, TIP_SCALE, TIP_SCALE]}
       />
