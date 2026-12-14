@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type CSSProperties } from "react";
 import { useField } from "@/components/field-provider";
 import { experiences } from "@/data/experiences";
 import type { ExperienceId } from "@/types";
@@ -172,18 +172,19 @@ export function ApertureIndex({ activeId }: { activeId: ExperienceId }) {
 
         <g>
           <circle cx={CENTRE} cy={CENTRE} r="248" className={styles.guideRing} />
-          <path d={TICKS} className={styles.tickPath} />
+          {/* Tick marks are generated around the origin; centre them on the plate. */}
+          <path d={TICKS} className={styles.tickPath} transform={`translate(${CENTRE} ${CENTRE})`} />
 
           <g className={styles.datumGroup}>
             <path d="M260 20V238M260 282V500M20 260H238M282 260H500" />
             <path d="M42 42h18M42 42v18M478 42h-18M478 42v18M42 478h18M42 478v-18M478 478h-18M478 478v-18" />
           </g>
 
-          <g className={styles.sweepGroup} aria-hidden="true">
+          <g className={styles.sweepGroup} data-aperture-part="sweep" aria-hidden="true">
             <path d="M260 260 L260 26" stroke={`url(#${uid}-sweep)`} className={styles.sweepLine} />
           </g>
 
-          {ARCS.map((arc) => {
+          {ARCS.map((arc, arcIndex) => {
             const isActive = arc.id === activeId;
             const mid = (arc.start + arc.end) / 2;
             const [bx, by] = px(arc.radius + arc.width / 2 + 19, mid);
@@ -191,10 +192,12 @@ export function ApertureIndex({ activeId }: { activeId: ExperienceId }) {
             return (
               <g
                 key={arc.id}
-                transform={`translate(${arc.dx} ${arc.dy}) rotate(${arc.rotate})`}
+                transform={`translate(${CENTRE} ${CENTRE}) rotate(${arc.rotate}) translate(${arc.dx} ${arc.dy})`}
                 className={styles.arcGroup}
                 data-active={isActive || undefined}
                 data-world={arc.id}
+                data-aperture-part="band"
+                style={{ "--part-order": arcIndex } as CSSProperties}
               >
                 <path
                   d={bandPath(arc)}
@@ -223,12 +226,12 @@ export function ApertureIndex({ activeId }: { activeId: ExperienceId }) {
 
           {/* The orbit line is the only continuously moving element: a slow
               calibration trace, not a loading spinner. */}
-          <g className={styles.orbitGroup} aria-hidden="true">
+          <g className={styles.orbitGroup} data-aperture-part="orbit" aria-hidden="true">
             <circle cx={CENTRE} cy={CENTRE} r="104" className={styles.orbit} />
             <circle cx={CENTRE} cy={CENTRE} r="104" className={styles.orbitDot} />
           </g>
 
-          <g className={styles.probeGroup} aria-hidden="true">
+          <g className={styles.probeGroup} data-aperture-part="probe" aria-hidden="true">
             <path d="M278 278 L382 350" className={styles.probeLine} />
             <circle cx="390" cy="356" r="3.4" className={styles.probeTip} />
             <ellipse cx="390" cy="356" rx="22" ry="10" transform="rotate(-14 390 356)" className={styles.contour} />
@@ -236,7 +239,7 @@ export function ApertureIndex({ activeId }: { activeId: ExperienceId }) {
             <ellipse cx="390" cy="356" rx="53" ry="24" transform="rotate(-14 390 356)" className={styles.contour} />
           </g>
 
-          <g className={styles.lensGroup}>
+          <g className={styles.lensGroup} data-aperture-part="lens">
             <circle cx={CENTRE} cy={CENTRE} r="88" className={styles.lensRing} />
             <circle cx={CENTRE} cy={CENTRE} r="76" className={styles.lensHousing} />
             <circle cx={CENTRE} cy={CENTRE} r="62" fill={`url(#${uid}-lens)`} className={styles.lensCore} />

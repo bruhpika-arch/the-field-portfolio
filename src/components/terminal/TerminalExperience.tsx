@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -21,99 +23,50 @@ import {
   researchInterests,
 } from "@/data/profile";
 import { requestExperienceTransition } from "@/lib/experience-transition";
+import type { ProjectSlug } from "@/types";
+import { TerminalStage } from "./TerminalStage";
+import {
+  IDLE_VIEW,
+  complete,
+  helpFor,
+  helpLines,
+  parseInput,
+  resolveStation,
+  specFor,
+  suggest,
+  viewFromParam,
+  viewParam,
+  type TerminalView,
+} from "./terminal-commands";
 import styles from "./terminal.module.css";
 
 interface Line {
-  kind: "boot" | "in" | "out" | "err";
+  kind: "in" | "out" | "err" | "meta";
   text: string;
 }
 
-const BOOT_LINES = [
-  "HBK FIELD SYSTEM — terminal experience",
-  `operator: ${site.owner}`,
-  `discipline: ${site.discipline}`,
-  "loading shared portfolio record … ok",
-  "3 research stations indexed · profile, capabilities and contact loaded",
-  'type "help" for commands, or use the direct controls below.',
-] as const;
-
-const HELP = [
-  "— explore —",
-  "whoami              identity and discipline",
-  "projects            list the three research stations (alias: ls, stations)",
-  "cat <1|2|3|name>    read a station summary here (alias: show)",
-  "open <1|2|3|name>   open a station inspector (e.g. open thermal)",
-  "skills              technical capabilities",
-  "education           degree, institution, grade",
-  "experience          research internships",
-  "interests           research interests",
-  "email               contact and profile links",
-  "resume              CV location (opens the profile record)",
-  "— move —",
-  "goto <place>        field | editorial | lab | research | profile | contact",
-  "research|profile|contact   go directly",
-  "field|editorial|lab enter another experience",
-  "switch              open the experience selector",
-  "— system —",
-  "motion <mode>       auto | normal | reduced | off (no arg: show current)",
-  "help <command>      explain one command",
-  "date                current date and time",
-  "echo <text>         print text back",
-  "clear               clear the terminal",
-  "Tab completes commands and arguments · ↑↓ recall history",
-] as const;
-
-const COMMANDS = [
-  "help", "whoami", "about", "projects", "stations", "list", "ls",
-  "cat", "show", "open", "skills", "capabilities", "education",
-  "experience", "interests", "email", "links", "resume", "cv",
-  "goto", "research", "profile", "contact", "field", "editorial",
-  "lab", "terminal", "switch", "selector", "exit", "quit",
-  "motion", "date", "echo", "clear",
-] as const;
-
-const ARG_CANDIDATES: Partial<Record<string, readonly string[]>> = {
-  open: ["1", "2", "3", "parallm", "cheme", "thermal"],
-  cat: ["1", "2", "3", "parallm", "cheme", "thermal"],
-  show: ["1", "2", "3", "parallm", "cheme", "thermal"],
-  goto: ["field", "editorial", "lab", "terminal", "research", "profile", "contact", "home"],
-  motion: ["auto", "normal", "reduced", "off"],
-};
-
-const VERBS_WITH_ARG = new Set(["open", "cat", "show", "goto", "motion", "help", "echo"]);
-
-function commonPrefix(values: string[]): string {
-  if (!values.length) return "";
-  let prefix = values[0];
-  for (const value of values.slice(1)) {
-    while (!value.startsWith(prefix)) {
-      prefix = prefix.slice(0, -1);
-      if (!prefix) return "";
-    }
-  }
-  return prefix;
-}
-
-function findStation(argRaw: string) {
-  const arg = argRaw.trim().toLowerCase();
-  if (!arg) return null;
-  return (
-    projects.find(
-      (project) =>
-        project.index === arg || project.index === arg.padStart(2, "0"),
-    ) ??
-    projects.find(
-      (project) =>
-        project.slug === arg ||
-        project.slug.includes(arg.replace(/\s+/g, "-")) ||
-        project.title.toLowerCase().includes(arg) ||
-        project.station.toLowerCase().includes(arg),
-    ) ??
-    null
-  );
+interface BootStage {
+  label: string;
+  lines: string[];
 }
 
 const HISTORY_KEY = "field:terminal-history";
+const THEME_KEY = "field:terminal-theme";
+const MAX_LINES = 200;
+
+const QUICK_COMMANDS = [
+  "help",
+  "research",
+  "open parallm",
+  "open cheme",
+  "open thermal",
+  "visualize aperture",
+  "inspect aperture",
+  "skills",
+  "contact",
+  "clear",
+] as const;
+
 function loadHistory(): string[] {
   if (typeof window === "undefined") return [];
   try {
@@ -126,141 +79,310 @@ function loadHistory(): string[] {
   }
 }
 
+function probeWebGL(): string {
+  if (typeof WebGLRenderingContext === "undefined") return "unavailable";
+  try {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    if (!context) return "unavailable";
+    context.getExtension("WEBGL_lose_context")?.loseContext();
+    return "available";
+  } catch {
+    return "unknown";
+  }
+}
+
+/** Boot lines are assembled from real environment and record values. Nothing
+ *  here imitates a network request or a load that is not happening. */
+function buildBootStages(): BootStage[] {
+  const coarse = window.matchMedia("(pointer: coarse)").matches;
+  const osReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motion = document.documentElement.dataset.motion ?? "full";
+  const motionLabel = motion === "off" ? "OFF" : motion === "reduced" ? "REDUCED" : "NORMAL";
+  return [
+    { label: "VOID", lines: [] },
+    {
+      label: "ENVIRONMENT",
+      lines: [
+        `viewport ${window.innerWidth}×${window.innerHeight} · dpr ${window.devicePixelRatio.toFixed(2)}`,
+        `pointer ${coarse ? "coarse" : "fine"} · motion ${motionLabel}${osReduced ? " · OS requests reduced" : ""}`,
+        `runtime ${navigator.platform || "web"} · ${navigator.hardwareConcurrency ?? "?"} logical cores · webgl ${probeWebGL()}`,
+      ],
+    },
+    {
+      label: "FIELD SYSTEM",
+      lines: ["HBK / FIELD SYSTEM · THE FIELD", `operator ${site.owner}`],
+    },
+    {
+      label: "OPERATOR RECORD",
+      lines: [
+        `discipline ${site.discipline}`,
+        `status ${profileStatus}`,
+        `education ${education.degree} · ${education.institution} · ${education.grade}`,
+      ],
+    },
+    {
+      label: "RESEARCH ARCHIVE",
+      lines: projects.map(
+        (project) => `${project.index}  ${project.title} — ${project.subtitle}`,
+      ),
+    },
+    {
+      label: "NAVIGATION",
+      lines: [
+        "routes field · research · profile · contact",
+        "experiences field · editorial · terminal · lab",
+      ],
+    },
+    {
+      label: "HANDOVER",
+      lines: ['prompt ready · type "help" or tap a command below'],
+    },
+  ];
+}
+
 export function TerminalExperience() {
   const router = useRouter();
   const { state, setMotionPreference } = useField();
   const animated = state.motion === "full" && !state.motionOff;
 
-  const [bootCount, setBootCount] = useState(animated ? 0 : BOOT_LINES.length);
-  const [bootDone, setBootDone] = useState(!animated);
+  // Built once on the client. It is not rendered before the first stage is
+  // visible, so server and hydration output stay identical.
+  const bootStages = useMemo<BootStage[]>(
+    () => (typeof window === "undefined" ? [] : buildBootStages()),
+    [],
+  );
+  const [bootVisible, setBootVisible] = useState(0);
+  const [bootSkipped, setBootSkipped] = useState(false);
+  const [bootCleared, setBootCleared] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [command, setCommand] = useState("");
   const [history, setHistory] = useState<string[]>(loadHistory);
   const [historyIndex, setHistoryIndex] = useState(-1);
+  const [view, setView] = useState<TerminalView>(IDLE_VIEW);
+  const [theme, setTheme] = useState<"night" | "contrast">("night");
+
   const outputRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const timersRef = useRef<number[]>([]);
+  const bootTimersRef = useRef<number[]>([]);
   const lastTabRef = useRef<{ value: string; at: number }>({ value: "", at: 0 });
 
-  // A terminal is usable when typing goes to it: focus on load (fine
-  // pointers only — mobile keyboards should not auto-open), and any click
-  // inside the window returns focus to the prompt.
+  const focusInput = () => inputRef.current?.focus({ preventScroll: true });
+
+  // Fine pointers get the prompt focused; touch devices keep the keyboard down.
   useEffect(() => {
     if (window.matchMedia("(pointer: fine)").matches) {
       inputRef.current?.focus({ preventScroll: true });
     }
   }, []);
 
-  const focusInput = () => inputRef.current?.focus({ preventScroll: true });
+  // Persisted display theme (same palette, two levels of contrast). Deferred
+  // one microtask so hydration does not cascade a second render, matching the
+  // provider's storage-hydration pattern.
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const stored = window.localStorage.getItem(THEME_KEY);
+        if (stored === "contrast" || stored === "night") setTheme(stored);
+      } catch {
+        // Storage may be blocked; the default theme still applies.
+      }
+    });
+  }, []);
 
-  // Boot sequence: restrained, line-by-line, instantly skippable, and
-  // completely instant in REDUCED/OFF. Interruptible from the input too.
+  const applyTheme = (next: "night" | "contrast") => {
+    setTheme(next);
+    try {
+      window.localStorage.setItem(THEME_KEY, next);
+    } catch {
+      // Non-fatal.
+    }
+  };
+
+  // Boot: staged, honest, interruptible. Reduced/OFF show it all at once by
+  // derivation, so a preference change never needs a cascading state write.
   useEffect(() => {
     if (!animated) return;
-    BOOT_LINES.forEach((_, index) => {
-      timersRef.current.push(
+    const timers: number[] = [];
+    bootStages.forEach((_, index) => {
+      timers.push(
         window.setTimeout(() => {
-          setBootCount(index + 1);
-          if (index === BOOT_LINES.length - 1) setBootDone(true);
-        }, 360 * (index + 1)),
+          // Functional update: a re-run can only move the reveal forward.
+          setBootVisible((current) => Math.max(current, index + 1));
+        }, 200 + index * 280),
       );
     });
+    bootTimersRef.current = timers;
     return () => {
-      timersRef.current.forEach((timer) => window.clearTimeout(timer));
-      timersRef.current = [];
+      timers.forEach((timer) => window.clearTimeout(timer));
+      bootTimersRef.current = [];
     };
-  }, [animated]);
+  }, [animated, bootStages]);
 
-  const skipBoot = () => {
-    timersRef.current.forEach((timer) => window.clearTimeout(timer));
-    timersRef.current = [];
-    setBootCount(BOOT_LINES.length);
-    setBootDone(true);
-  };
+  const bootDone =
+    !animated || bootSkipped || (bootStages.length > 0 && bootVisible >= bootStages.length);
+  const bootShown = !animated || bootSkipped ? bootStages.length : bootVisible;
+
+  const skipBoot = useCallback(() => {
+    bootTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    bootTimersRef.current = [];
+    setBootSkipped(true);
+  }, []);
+
+  // URL-backed stage views: every stage is a history entry and a direct URL.
+  const pushView = useCallback((next: TerminalView) => {
+    setView(next);
+    const param = viewParam(next);
+    window.history.pushState(
+      { fieldTerminal: true, view: param ?? "idle" },
+      "",
+      param ? `/terminal?view=${encodeURIComponent(param)}` : "/terminal",
+    );
+  }, []);
+
+  useEffect(() => {
+    // Deferred one microtask: direct URLs are read after hydration without a
+    // cascading render, and a prior idle entry is planted so exit/back always
+    // returns to the prompt even when the visitor arrived on a deep view.
+    queueMicrotask(() => {
+      const initialParam = new URLSearchParams(window.location.search).get("view");
+      const initial = viewFromParam(initialParam);
+      window.history.replaceState({ fieldTerminal: true, view: "idle" }, "", "/terminal");
+      if (initialParam && initial.mode !== "idle") {
+        window.history.pushState(
+          { fieldTerminal: true, view: initialParam },
+          "",
+          `/terminal?view=${encodeURIComponent(initialParam)}`,
+        );
+      }
+      setView(initial);
+    });
+    const onPop = () => {
+      const param = new URLSearchParams(window.location.search).get("view");
+      setView(viewFromParam(param));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   useEffect(() => {
     const node = outputRef.current;
     if (node) node.scrollTop = node.scrollHeight;
-  }, [lines, bootCount]);
+  }, [lines, bootShown]);
 
   const print = (kind: Line["kind"], text: string) =>
-    setLines((current) => [...current.slice(-120), { kind, text }]);
+    setLines((current) => [...current.slice(-(MAX_LINES - 1)), { kind, text }]);
+
+  const openResearch = () => {
+    pushView({ mode: "research" });
+    print("out", "research index mounted in the stage:");
+    projects.forEach((project) =>
+      print("out", `${project.index}  ${project.title} — ${project.subtitle}`),
+    );
+    print("meta", "select a station in the stage · open parallm | open cheme | open thermal");
+  };
+
+  const openStation = (slug: ProjectSlug) => {
+    const project = projects.find((item) => item.slug === slug);
+    if (!project) return;
+    pushView({ mode: "station", slug: project.slug });
+    print("out", `mounting ${project.index} / ${project.title} in the stage …`);
+    print("out", project.summary);
+    print("meta", `exit returns to the previous stage · full route /research/${project.slug}`);
+  };
+
+  const openAperture = (inspect: boolean) => {
+    pushView({ mode: "aperture", inspect });
+    print(
+      "out",
+      inspect
+        ? "aperture inspection mounted: pointer angle/radius readout is live …"
+        : "assembling the aperture from its drafting layer …",
+    );
+    print("meta", "the plate is drawn, not a second WebGL scene · exit returns to the prompt");
+  };
+
+  const exitView = () => {
+    if (view.mode === "idle") {
+      print("out", "opening the experience selector …");
+      requestExperienceTransition("/", "the experience selector");
+      return;
+    }
+    print("out", "returning to the previous terminal state …");
+    window.history.back();
+  };
 
   const runCommand = (raw: string) => {
     const input = raw.trim();
     print("in", `$ ${input}`);
     if (!input) return;
-    const [verb, ...rest] = input.split(/\s+/);
-    const arg = rest.join(" ").toLowerCase();
+    const parsed = parseInput(input);
+    const { verb, arg } = parsed;
 
-    switch (verb.toLowerCase()) {
+    switch (verb) {
       case "help": {
         if (arg) {
-          const topic = HELP.find((line) => line.startsWith(arg));
-          if (topic) print("out", topic);
-          else if ((COMMANDS as readonly string[]).includes(arg)) {
-            print("out", `${arg} — type it and press Enter; "help" lists everything.`);
-          } else {
-            print("err", `no help topic "${arg}" — try one of: ${COMMANDS.slice(0, 8).join(", ")}, …`);
-          }
+          const line = helpFor(arg);
+          if (line) print("out", line);
+          else
+            print(
+              "err",
+              `no help topic "${arg}" — try: ${["open", "research", "aperture", "theme", "motion"].join(", ")}`,
+            );
           break;
         }
-        HELP.forEach((line) => print("out", line));
+        helpLines().forEach((line) => print("out", line));
         break;
       }
-      case "whoami":
       case "about":
         print("out", site.owner);
         print("out", site.discipline);
         print("out", `${site.introduction} ${profileStatus}.`);
+        print("meta", "goto profile opens the full operator record");
         break;
-      case "projects":
-      case "stations":
-      case "list":
-      case "ls":
-        projects.forEach((project) =>
-          print(
-            "out",
-            `${project.index}  ${project.title} — ${project.subtitle}`,
-          ),
-        );
-        print("out", 'open one with: open <1|2|3> or open <name>');
+      case "research":
+        openResearch();
         break;
       case "open": {
-        const target = findStation(arg);
-        if (!target) {
-          print("err", `no station matches "${arg}" — try: open 1, open 2, open 3`);
+        if (!arg) {
+          print("err", "open needs a target — open research | open parallm | open cheme | open thermal | open aperture");
           break;
         }
-        print("out", `opening ${target.index} ${target.title} …`);
-        router.push(`/research/${target.slug}`);
+        if (arg === "research") {
+          openResearch();
+          break;
+        }
+        if (arg === "aperture") {
+          openAperture(false);
+          break;
+        }
+        const station = resolveStation(arg);
+        if (station) openStation(station.slug);
+        else
+          print(
+            "err",
+            `no station matches "${arg}" — try: open research, open parallm, open cheme, open thermal`,
+          );
         break;
       }
-      case "cat":
-      case "show": {
-        const target = findStation(arg);
-        if (!target) {
-          print("err", `no station matches "${arg}" — try: cat 1, cat 2, cat 3`);
+      case "cat": {
+        const station = resolveStation(arg);
+        if (!station) {
+          print("err", `no station matches "${arg}" — try: cat 1, cat cheme, cat thermal`);
           break;
         }
-        print("out", `${target.index}  ${target.title} — ${target.subtitle}`);
-        print("out", target.summary);
-        print("out", `tools: ${target.tools.join(", ")}`);
-        print("out", `open it with: open ${target.index}`);
+        print("out", `${station.index}  ${station.title} — ${station.subtitle}`);
+        print("out", station.summary);
+        print("out", `tools: ${station.tools.join(", ")}`);
+        print("meta", `mount it with: open ${station.index}`);
         break;
       }
       case "skills":
-      case "capabilities":
         capabilities.forEach((group) =>
           print("out", `${group.title} — ${group.items.join(", ")}`),
         );
         break;
-      case "education":
-        print("out", `${education.degree} — ${education.institution}`);
-        print("out", `${education.period} · ${education.grade}`);
-        break;
       case "experience":
-      case "work":
         experience.forEach((entry) =>
           print(
             "out",
@@ -268,25 +390,52 @@ export function TerminalExperience() {
           ),
         );
         break;
+      case "profile":
+        print("out", site.owner);
+        print("out", site.discipline);
+        print("out", `status: ${profileStatus}`);
+        print("out", `${education.degree} · ${education.institution} · ${education.grade}`);
+        print(
+          "out",
+          `${capabilities.length} capability groups · ${experience.length} experience entries`,
+        );
+        print("meta", "goto profile opens the route · contact prints the open channel");
+        break;
+      case "education":
+        print("out", `${education.degree} — ${education.institution}`);
+        print("out", `${education.period} · ${education.grade}`);
+        break;
       case "interests":
         print("out", researchInterests.join(", "));
         break;
-      case "email":
-      case "links":
-      case "socials":
+      case "contact":
         print("out", `email: ${site.email}`);
         print("out", `github: ${site.github}`);
         print("out", `linkedin: ${site.linkedin}`);
+        print("meta", "goto contact opens the open-channel route");
         break;
-      case "resume":
-      case "cv":
-        print("out", "PDF CV: /cv/harshith-bhardwaz-kenkari-cv.pdf");
-        print("out", "opening the profile record (print view + download) …");
-        router.push("/profile");
+      case "visualize":
+      case "inspect": {
+        if (arg && arg !== "aperture") {
+          print("err", `${verb} reads the aperture — try: ${verb} aperture`);
+          break;
+        }
+        openAperture(verb === "inspect");
         break;
-      case "date":
-        print("out", new Date().toString());
+      }
+      case "theme": {
+        if (!arg) {
+          print("out", `theme: ${theme} (options: night | contrast)`);
+          break;
+        }
+        if (arg !== "night" && arg !== "contrast") {
+          print("err", `unknown theme "${arg}" — use night | contrast`);
+          break;
+        }
+        applyTheme(arg);
+        print("out", `theme set to ${arg}.`);
         break;
+      }
       case "goto": {
         const dest = arg.trim();
         if (dest === "field" || dest === "editorial" || dest === "lab") {
@@ -306,21 +455,6 @@ export function TerminalExperience() {
         }
         break;
       }
-      case "sudo":
-        print("err", "nice try — this terminal is read-only by design, and every command already works without it.");
-        break;
-      case "research":
-        print("out", "opening the research index …");
-        router.push("/research");
-        break;
-      case "profile":
-        print("out", "opening the operator record …");
-        router.push("/profile");
-        break;
-      case "contact":
-        print("out", "opening the open channel …");
-        router.push("/contact");
-        break;
       case "field":
         print("out", "entering THE FIELD …");
         requestExperienceTransition("/field", "THE FIELD");
@@ -337,11 +471,13 @@ export function TerminalExperience() {
         print("out", "already in THE TERMINAL.");
         break;
       case "switch":
-      case "selector":
-      case "exit":
-      case "quit":
         print("out", "opening the experience selector …");
         requestExperienceTransition("/", "the experience selector");
+        break;
+      case "resume":
+        print("out", "PDF CV: /cv/harshith-bhardwaz-kenkari-cv.pdf");
+        print("out", "opening the profile record (print view + download) …");
+        router.push("/profile");
         break;
       case "motion": {
         const modes = ["auto", "normal", "reduced", "off"] as const;
@@ -360,83 +496,72 @@ export function TerminalExperience() {
         print("out", `motion set to ${arg.toUpperCase()}.`);
         break;
       }
+      case "date":
+        print("out", new Date().toString());
+        break;
       case "echo":
-        print("out", rest.join(" "));
+        print("out", input.replace(/^echo\s+/i, ""));
         break;
       case "clear":
         setLines([]);
+        setBootCleared(true);
         break;
-      default:
-        print(
-          "err",
-          `command not found: ${verb} — type "help" for the command list, or use the direct controls.`,
-        );
+      case "exit":
+        exitView();
+        break;
+      case "sudo":
+        print("err", "nice try — this terminal is read-only by design, and every command already works without it.");
+        break;
+      default: {
+        print("err", `command not found: ${parsed.verb}${arg ? ` ${arg}` : ""}`);
+        const guesses = suggest(parsed.raw, 4);
+        if (guesses.length) print("meta", `did you mean: ${guesses.join(" · ")}`);
+        print("meta", 'type "help" for the command list, or tap a suggestion under the prompt');
+      }
     }
+  };
+
+  const submit = (raw: string) => {
+    if (!bootDone) skipBoot();
+    const value = raw;
+    setCommand("");
+    if (value.trim()) {
+      const nextHistory = [...history.slice(-49), value.trim()];
+      setHistory(nextHistory);
+      try {
+        window.localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHistory));
+      } catch {
+        // Blocked storage: in-memory history still works this visit.
+      }
+    }
+    setHistoryIndex(-1);
+    runCommand(value);
   };
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!bootDone) skipBoot();
-    const value = command;
-    setCommand("");
-    const nextHistory = value.trim()
-      ? [...history.slice(-49), value]
-      : history;
-    setHistory(nextHistory);
-    setHistoryIndex(-1);
-    try {
-      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHistory));
-    } catch {
-      // Blocked storage: in-memory history still works this visit.
-    }
-    runCommand(value);
-  };
-
-  const complete = () => {
-    const value = command;
-    const now = performance.now();
-    const doubleTab =
-      lastTabRef.current.value === value && now - lastTabRef.current.at < 800;
-    lastTabRef.current = { value, at: now };
-
-    const argMatch = value.match(/^(\S+)\s+(\S*)$/);
-    if (argMatch) {
-      const [, verb, partial] = argMatch;
-      const candidates = (ARG_CANDIDATES[verb.toLowerCase()] ?? []).filter((c) =>
-        c.startsWith(partial.toLowerCase()),
-      );
-      if (!candidates.length) return;
-      if (candidates.length === 1) {
-        setCommand(`${verb} ${candidates[0]} `);
-      } else {
-        const prefix = commonPrefix(candidates);
-        if (prefix.length > partial.length) {
-          setCommand(`${verb} ${prefix}`);
-        } else if (doubleTab) {
-          print("out", candidates.join("  "));
-        }
-      }
-      return;
-    }
-    const matches = COMMANDS.filter((c) => c.startsWith(value.toLowerCase()));
-    if (!matches.length || !value) return;
-    if (matches.length === 1) {
-      const done = matches[0];
-      setCommand(VERBS_WITH_ARG.has(done) ? `${done} ` : done);
-    } else {
-      const prefix = commonPrefix([...matches]);
-      if (prefix.length > value.length) {
-        setCommand(prefix);
-      } else if (doubleTab) {
-        print("out", matches.join("  "));
-      }
-    }
+    submit(command);
   };
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape" && !bootDone) {
+      event.preventDefault();
+      skipBoot();
+      return;
+    }
     if (event.key === "Tab") {
       event.preventDefault();
-      complete();
+      const now = performance.now();
+      const doubleTab =
+        lastTabRef.current.value === command && now - lastTabRef.current.at < 800;
+      lastTabRef.current = { value: command, at: now };
+      const result = complete(command);
+      if (result.candidates.length === 1) {
+        setCommand(result.value);
+      } else if (result.candidates.length > 1) {
+        if (result.value !== command) setCommand(result.value);
+        else if (doubleTab) print("out", result.candidates.join("  "));
+      }
       return;
     }
     if (event.key === "ArrowUp" && history.length) {
@@ -458,81 +583,164 @@ export function TerminalExperience() {
     }
   };
 
+  const suggestions = useMemo(
+    () => (command.trim() ? suggest(command, 5) : []),
+    [command],
+  );
+
+  const chooseSuggestion = (token: string) => {
+    const argMatch = command.match(/^(\S+)\s/);
+    if (argMatch) {
+      setCommand(`${argMatch[1]} ${token} `);
+    } else {
+      const spec = specFor(token);
+      const needsArg = Boolean(spec?.args?.length) || token === "open" || token === "echo";
+      setCommand(needsArg ? `${token} ` : token);
+    }
+    focusInput();
+  };
+
+  const motionLabel = state.motionOff
+    ? "OFF"
+    : state.motion === "reduced"
+      ? "REDUCED"
+      : "FULL";
+
   return (
-    <div className={styles.terminalPage}>
+    <div className={styles.terminalPage} data-theme={theme} data-booting={!bootDone || undefined}>
       <SectionSync section="terminal" />
       <div className={styles.shell}>
         <header className={styles.head}>
-          <p className={styles.eyebrow}>THE TERMINAL / HBK@FIELD</p>
-          <h1 className={styles.title}>Terminal</h1>
+          <div className={styles.headTop}>
+            <p className={styles.eyebrow}>THE TERMINAL / HBK@FIELD</p>
+            <p className={styles.headMeta}>
+              SESSION 001 · MOTION {motionLabel} · THEME {theme.toUpperCase()}
+            </p>
+          </div>
+          <h1 className={styles.title}>
+            Terminal <em>workbench</em>
+          </h1>
           <p className={styles.lede}>
-            The same portfolio record, driven by commands. Everything below
-            works — and every command has a direct control beside it.
+            An interface to the computational world behind the research: commands
+            drive a live instrument stage, and every stage has a direct control.
           </p>
-          {!bootDone ? (
-            <button type="button" className={styles.skip} onClick={skipBoot}>
-              Skip boot sequence
-            </button>
-          ) : null}
         </header>
 
-        <div className={styles.window} aria-label="Terminal session" onClick={focusInput}>
-          <div className={styles.bar} aria-hidden="true">
-            <span>hb k@field: ~</span>
-            <span>bash — 80×24</span>
-          </div>
-          <div className={styles.output} ref={outputRef} role="log" aria-label="Terminal output">
-            {BOOT_LINES.slice(0, bootCount).map((line, index) => (
-              <p key={index} className={styles.bootLine}>
-                {line}
-              </p>
-            ))}
-            {lines.map((line, index) => (
-              <p
-                key={index}
-                className={
-                  line.kind === "in"
-                    ? styles.inLine
-                    : line.kind === "err"
-                      ? styles.errLine
-                      : styles.outLine
-                }
-              >
-                {line.text}
-              </p>
-            ))}
-            {!bootDone ? <p className={styles.caret} aria-hidden="true">▋</p> : null}
-          </div>
-          <form className={styles.prompt} onSubmit={onSubmit}>
-            <label className={styles.cmdLabel} htmlFor="terminal-command">
-              Terminal command. Type help and press Enter, Tab completes, arrow keys recall history, or use the direct controls.
-            </label>
-            <span aria-hidden="true" className={styles.promptSign}>$</span>
-            <input
-              id="terminal-command"
-              ref={inputRef}
-              className={styles.input}
-              value={command}
-              onChange={(event) => {
-                if (!bootDone) skipBoot();
-                lastTabRef.current = { value: "", at: 0 };
-                setCommand(event.target.value);
-              }}
-              onKeyDown={onInputKeyDown}
-              placeholder={bootDone ? 'type "help" — Tab completes, ↑↓ history' : "booting… type to skip"}
-              autoComplete="off"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-            />
-            <button type="submit" className={styles.run}>
-              Run
-            </button>
-          </form>
+        <div className={styles.workstation}>
+          <section className={styles.console} aria-label="Terminal session">
+            <div className={styles.bar}>
+              <span className={styles.barId}>hbk@field: ~</span>
+              <span className={styles.barMeta}>TERMINAL V2 · 80×24</span>
+              {!bootDone ? (
+                <button type="button" className={styles.skip} onClick={skipBoot}>
+                  Skip boot
+                </button>
+              ) : (
+                <span className={styles.barState}>
+                  {view.mode === "idle" ? "PROMPT" : `STAGE ${view.mode.toUpperCase()}`}
+                </span>
+              )}
+            </div>
+
+            <div
+              className={styles.output}
+              ref={outputRef}
+              role="log"
+              aria-label="Terminal output"
+              aria-live={bootDone ? "polite" : "off"}
+            >
+              {!bootCleared
+                ? bootStages.slice(0, bootShown).map((stage, index) => (
+                    <div key={stage.label} className={styles.bootStage}>
+                      <p className={styles.bootTag}>
+                        <span>[{String(index).padStart(2, "0")}]</span> {stage.label}
+                      </p>
+                      {stage.lines.map((line) => (
+                        <p key={line} className={styles.bootLine}>
+                          {line}
+                        </p>
+                      ))}
+                    </div>
+                  ))
+                : null}
+              {lines.map((line, index) => (
+                <p key={index} className={styles[`${line.kind}Line`]} data-kind={line.kind}>
+                  {line.text}
+                </p>
+              ))}
+              {!bootDone ? (
+                <p className={styles.caret} aria-hidden="true">
+                  ▋
+                </p>
+              ) : null}
+            </div>
+
+            {suggestions.length ? (
+              <div className={styles.suggestions} role="group" aria-label="Command suggestions">
+                <span className={styles.suggestionsLabel} aria-hidden="true">
+                  Complete
+                </span>
+                {suggestions.map((item) => (
+                  <button key={item} type="button" onClick={() => chooseSuggestion(item)}>
+                    {item}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            <form className={styles.prompt} onSubmit={onSubmit}>
+              <label className={styles.cmdLabel} htmlFor="terminal-command">
+                Terminal command. Type help and press Enter, Tab completes, arrow keys
+                recall history, or tap a command chip.
+              </label>
+              <span aria-hidden="true" className={styles.promptSign}>
+                $
+              </span>
+              <input
+                id="terminal-command"
+                ref={inputRef}
+                className={styles.input}
+                value={command}
+                onChange={(event) => {
+                  if (!bootDone) skipBoot();
+                  lastTabRef.current = { value: "", at: 0 };
+                  setCommand(event.target.value);
+                }}
+                onKeyDown={onInputKeyDown}
+                placeholder={bootDone ? 'type "help"' : "booting… type to skip"}
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="send"
+              />
+              <span className={styles.promptCursor} aria-hidden="true" />
+              <button type="submit" className={styles.run}>
+                Run
+              </button>
+            </form>
+          </section>
+
+          <TerminalStage
+            view={view}
+            onOpenStation={openStation}
+            onOpenResearch={openResearch}
+            onOpenAperture={openAperture}
+            onExit={exitView}
+          />
         </div>
 
-        <nav className={styles.direct} aria-label="Direct controls (no commands required)">
-          <span className={styles.directLabel}>Direct controls —</span>
+        <nav className={styles.deck} aria-label="Command chips">
+          <span className={styles.deckLabel}>Commands</span>
+          {QUICK_COMMANDS.map((item) => (
+            <button key={item} type="button" onClick={() => submit(item)}>
+              {item}
+            </button>
+          ))}
+        </nav>
+
+        <nav className={styles.direct} aria-label="Direct routes">
+          <span className={styles.directLabel}>Routes</span>
           <Link href="/field">Field</Link>
           <Link href="/editorial">Editorial</Link>
           <Link href="/lab">Lab</Link>
@@ -543,9 +751,9 @@ export function TerminalExperience() {
         </nav>
 
         <p className={styles.footNote}>
-          {site.owner} · {site.discipline} · {profileStatus}. Click anywhere in
-          the terminal to type. Arrow keys recall history (saved between
-          visits), Tab completes. Unknown commands always answer with guidance.
+          {site.owner} · {site.discipline} · {profileStatus}. Every command is safe:
+          the terminal only navigates this site. History is kept between visits;
+          Tab completes; the stage is a touch target.
         </p>
       </div>
     </div>

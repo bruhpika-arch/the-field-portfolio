@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { FieldProvider } from "@/components/field-provider";
 import { TerminalExperience } from "@/components/terminal/TerminalExperience";
 
@@ -25,35 +25,31 @@ function run(input: HTMLElement, form: HTMLFormElement, command: string) {
   fireEvent.submit(form);
 }
 
-describe("terminal usability", () => {
+const stageTitle = () => document.getElementById("terminal-stage-title")?.textContent;
+
+describe("terminal workstation", () => {
   beforeEach(() => {
     mockPush.mockClear();
     window.localStorage.clear();
+    window.history.replaceState(null, "", "/terminal");
   });
 
   it("typing during boot skips it immediately", () => {
     const { input } = setup();
-    expect(screen.queryByText(/discipline:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/HANDOVER/)).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: "h" } });
-    expect(screen.getByText(/discipline:/i)).toBeInTheDocument();
+    expect(screen.getByText(/HANDOVER/)).toBeInTheDocument();
   });
 
-  it("clicking the window focuses the prompt", () => {
-    const { input } = setup();
-    const win = input.closest("form")?.parentElement;
-    if (!win) throw new Error("window not found");
-    fireEvent.click(win);
-    expect(input).toHaveFocus();
-  });
-
-  it("help lists the fuller command set", () => {
+  it("help lists the index instruments and completion", () => {
     const { input, form } = setup();
     run(input, form, "help");
-    expect(screen.getByText(/skills/)).toBeInTheDocument();
-    expect(screen.getByText(/goto <place>/)).toBeInTheDocument();
+    expect(screen.getByText(/index and instruments/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Tab completes/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/visualize/).length).toBeGreaterThan(0);
   });
 
-  it("skills, cat and email answer from shared data without navigating", () => {
+  it("skills, cat and contact answer from shared data without navigating", () => {
     const { input, form } = setup();
     run(input, form, "skills");
     expect(screen.getByText(/Python, C\+\+, Dart/)).toBeInTheDocument();
@@ -64,10 +60,33 @@ describe("terminal usability", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it("open accepts names as well as numbers", () => {
+  it("research mounts the stage and a station mounts its instrument", () => {
     const { input, form } = setup();
-    run(input, form, "open thermal");
-    expect(mockPush).toHaveBeenCalledWith("/research/battery-thermal");
+    run(input, form, "research");
+    expect(stageTitle()).toBe("Research index");
+    expect(window.location.search).toBe("?view=research");
+    run(input, form, "open cheme");
+    expect(stageTitle()).toBe("ChemE-LLM");
+    expect(window.location.search).toBe("?view=cheme-llm");
+    expect(screen.getByRole("group", { name: /Knowledge engine rotation/ })).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("visualize and inspect aperture reuse the drawn plate", () => {
+    const { input, form } = setup();
+    run(input, form, "visualize aperture");
+    expect(stageTitle()).toBe("Aperture assembly");
+    expect(window.location.search).toBe("?view=aperture");
+    run(input, form, "inspect aperture");
+    expect(stageTitle()).toBe("Aperture inspection");
+    expect(window.location.search).toBe("?view=inspect");
+    expect(screen.getByText(/Graduated ring/)).toBeInTheDocument();
+  });
+
+  it("goto profile still navigates the real route", () => {
+    const { input, form } = setup();
+    run(input, form, "goto profile");
+    expect(mockPush).toHaveBeenCalledWith("/profile");
   });
 
   it("Tab completes a command and an argument", () => {
@@ -80,10 +99,25 @@ describe("terminal usability", () => {
     expect(input).toHaveValue("open thermal ");
   });
 
-  it("unknown commands answer with guidance", () => {
+  it("unknown commands answer with guidance and a suggestion", () => {
     const { input, form } = setup();
-    run(input, form, "bogus");
-    expect(screen.getByText(/command not found: bogus/)).toBeInTheDocument();
+    run(input, form, "reserch");
+    expect(screen.getByText(/command not found: reserch/)).toBeInTheDocument();
+    expect(screen.getByText(/did you mean:.*research/)).toBeInTheDocument();
+  });
+
+  it("theme switches the workstation surface", () => {
+    const { input, form } = setup();
+    run(input, form, "theme contrast");
+    expect(document.querySelector("[data-theme='contrast']")).not.toBeNull();
+  });
+
+  it("clear removes the boot record too", () => {
+    const { input, form } = setup();
+    run(input, form, "help");
+    expect(screen.getByText(/HANDOVER/)).toBeInTheDocument();
+    run(input, form, "clear");
+    expect(screen.queryByText(/HANDOVER/)).not.toBeInTheDocument();
   });
 
   it("history persists and ArrowUp recalls it", () => {
@@ -92,5 +126,13 @@ describe("terminal usability", () => {
     expect(window.localStorage.getItem("field:terminal-history")).toContain("date");
     fireEvent.keyDown(input, { key: "ArrowUp" });
     expect(input).toHaveValue("date");
+  });
+
+  it("exit from the prompt offers the experience selector", async () => {
+    const { input, form } = setup();
+    run(input, form, "exit");
+    await waitFor(() =>
+      expect(screen.getByText(/opening the experience selector/)).toBeInTheDocument(),
+    );
   });
 });
