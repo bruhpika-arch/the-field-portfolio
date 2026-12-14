@@ -25,6 +25,7 @@
   text-transform: uppercase;
   color: color-mix(in srgb, var(--frost) 62%, var(--graphite));
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-3);
   border-bottom: 2px solid var(--frost);
@@ -38,7 +39,7 @@
 
 .title {
   font-family: var(--font-display);
-  font-size: clamp(3rem, 9vw, 7.5rem);
+  font-size: clamp(2.25rem, 6vw, 3.5rem);
   font-weight: 400;
   line-height: 0.98;
   letter-spacing: -0.015em;
@@ -93,7 +94,7 @@
 
 .sectionHead h2 {
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  font-size: clamp(2rem, 4vw, 2.75rem);
   font-weight: 400;
 }
 
@@ -106,9 +107,23 @@
 .article {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  grid-template-areas:
+    "intro figure"
+    "body figure";
   gap: var(--space-5);
   padding: var(--space-5) 0;
   border-bottom: 1px solid var(--field-line);
+  scroll-margin-top: calc(var(--field-header-height) + var(--space-4));
+}
+
+.articleIntro {
+  grid-area: intro;
+  min-width: 0;
+}
+
+.articleBody {
+  grid-area: body;
+  min-width: 0;
 }
 
 .article:last-child {
@@ -125,7 +140,7 @@
 
 .articleTitle {
   font-family: var(--font-display);
-  font-size: clamp(1.875rem, 4.5vw, 3.25rem);
+  font-size: clamp(1.75rem, 3.5vw, 2.25rem);
   font-weight: 400;
   line-height: 1.05;
   margin: var(--space-2) 0;
@@ -136,6 +151,15 @@
   font-family: var(--font-display);
   font-size: 1.125rem;
   color: color-mix(in srgb, var(--frost) 76%, var(--graphite));
+  margin-bottom: var(--space-3);
+}
+
+.problemStandfirst {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
+  line-height: 1.4;
+  max-width: 42rem;
   margin-bottom: var(--space-3);
 }
 
@@ -154,15 +178,25 @@
 
 .tags li {
   font-family: var(--font-instrument);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   border: 1px solid var(--field-line-strong);
   padding: 0.3rem 0.55rem;
 }
 
-.results {
+.resultsKicker {
+  font-family: var(--font-instrument);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--glacier);
   margin-top: var(--space-4);
+}
+
+.results {
+  margin-top: var(--space-2);
   display: grid;
   gap: var(--space-3);
 }
@@ -178,7 +212,7 @@
 
 .resultSource {
   font-family: var(--font-instrument);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--frost) 62%, var(--graphite));
@@ -214,6 +248,32 @@
   padding-left: 1.25rem;
 }
 
+/* Numbered stages as magazine ruled entries: hairline above each stage,
+   mono stage label, then purpose and implementation in the body voice. */
+/* The <ol> carries the numbering for assistive tech; the stage label
+   itself ("01 / …") is the visible magazine numeral, so markers stay off. */
+.stageList {
+  margin-top: var(--space-4);
+  display: grid;
+  gap: 0;
+  list-style: none;
+}
+
+.stageList li {
+  border-top: 1px solid var(--field-line);
+  padding: var(--space-2) 0 var(--space-3);
+  line-height: 1.55;
+  font-size: 0.9375rem;
+}
+
+.stageList strong {
+  font-family: var(--font-instrument);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 .articleLinks {
   display: flex;
   flex-wrap: wrap;
@@ -234,8 +294,21 @@
   text-underline-offset: 4px;
 }
 
-/* Geometric plate — a typographic figure, clip-path revealed. */
+.articleStatus {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--frost) 76%, var(--graphite));
+  border-top: 1px solid var(--field-line);
+  padding-top: var(--space-3);
+  margin-top: var(--space-2);
+  max-width: 42rem;
+}
+
+/* Geometric plate — a decorative typographic plate, clip-path revealed. */
 .plate {
+  grid-area: figure;
   clip-path: polygon(8% 0, 100% 0, 100% 88%, 88% 100%, 0 100%, 0 12%);
   background: var(--void);
   color: var(--frost);
@@ -261,13 +334,18 @@
   color: var(--glacier);
 }
 
-.plate figcaption {
-  font-size: 0.8125rem;
-  line-height: 1.55;
+.plateTools {
+  font-family: var(--font-instrument);
+  font-size: 0.6875rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  line-height: 1.6;
   color: color-mix(in srgb, var(--frost) 82%, var(--void));
+  margin: 0;
 }
 
 .figure {
+  grid-area: figure;
   align-self: start;
   background: var(--void);
   border: 1px solid var(--field-line-strong);
@@ -276,12 +354,16 @@
 
 .figure figcaption {
   font-family: var(--font-instrument);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--frost) 62%, var(--graphite));
   margin-top: var(--space-2);
   line-height: 1.6;
+}
+
+.recordSection {
+  scroll-margin-top: calc(var(--field-header-height) + var(--space-4));
 }
 
 .recordGrid {
@@ -316,6 +398,7 @@
 .expOrg {
   font-family: var(--font-display);
   font-size: 1.25rem;
+  font-weight: 400;
 }
 
 .expRole {
@@ -323,15 +406,39 @@
   color: color-mix(in srgb, var(--frost) 70%, var(--graphite));
 }
 
+.expPoints {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: var(--space-2);
+  padding-left: 1.125rem;
+  list-style: disc;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--frost) 82%, var(--graphite));
+}
+
+.expTags {
+  font-family: var(--font-instrument);
+  font-size: 0.6875rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--frost) 62%, var(--graphite));
+  margin-top: var(--space-2);
+}
+
 .capGrid {
   display: grid;
   gap: var(--space-3);
 }
 
-.capGroup strong {
+.capTitle {
   font-family: var(--font-instrument);
   font-size: 0.6875rem;
+  font-weight: 500;
   letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--glacier);
+  margin-bottom: var(--space-1);
 }
 
 .colophon {
@@ -339,6 +446,20 @@
   padding-top: var(--space-4);
   display: grid;
   gap: var(--space-3);
+  scroll-margin-top: calc(var(--field-header-height) + var(--space-4));
+}
+
+/* Correspondence is an h2 in the outline but wears the eyebrow voice. */
+.colophonTitle {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  margin: 0;
+}
+
+.printControlRow :global(.field-print-trigger) {
+  font-size: 0.6875rem;
 }
 
 .colophonLinks {
@@ -361,8 +482,14 @@
 }
 
 @media (max-width: 860px) {
+  /* Single column in DOM order: intro (summary) -> figure -> body
+     (results -> details -> links), so the figure precedes the links. */
   .article {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "intro"
+      "figure"
+      "body";
   }
 
   .recordGrid {
@@ -371,5 +498,192 @@
 
   .plate {
     min-height: 11rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .eyebrowEnd {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Print — ink on white. Frost-on-white is illegible with backgrounds off,
+   so every editorial surface is forced to transparent/black/grey here.
+   -------------------------------------------------------------------------- */
+
+@media print {
+  .page,
+  .page * {
+    background: transparent !important;
+    color: #000 !important;
+    border-color: #999 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .page {
+    min-height: 0;
+    orphans: 3;
+    widows: 3;
+  }
+
+  .page p,
+  .page li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  .shell {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    display: block;
+  }
+
+  .article,
+  .recordGrid {
+    display: block;
+  }
+
+  /* Entrance animation must not leave a half-revealed page in print. */
+  .page :global(.field-reveal) {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+
+  .page :global(.field-iris),
+  .page :global(.kinetic__unit) {
+    clip-path: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  /* Print type in points; Bodoni ships at 400 only, so never faux-bold it. */
+  .title {
+    font-size: 32pt !important;
+    font-weight: 400 !important;
+    line-height: 1.05;
+  }
+
+  .sectionHead h2 {
+    font-size: 22pt !important;
+    font-weight: 400 !important;
+  }
+
+  .articleTitle {
+    font-size: 18pt !important;
+    font-weight: 400 !important;
+  }
+
+  .page h1,
+  .page h2,
+  .page h3,
+  .page h4 {
+    font-weight: 400 !important;
+  }
+
+  .standfirst,
+  .problemStandfirst {
+    font-size: 13pt !important;
+    font-weight: 400 !important;
+    line-height: 1.35;
+  }
+
+  .articleSummary,
+  .articleStatus,
+  .resultStatement,
+  .detailsList,
+  .stageList li,
+  .recordBlock p,
+  .expPoints,
+  .capGroup p {
+    font-size: 10.5pt !important;
+    line-height: 1.5;
+  }
+
+  .eyebrow,
+  .articleIndex,
+  .metaRow,
+  .sectionNumber,
+  .resultsKicker,
+  .resultSource,
+  .tags li,
+  .figure figcaption,
+  .plateTools,
+  .plateStation,
+  .expTags,
+  .capTitle,
+  .stageList strong {
+    font-size: 8.5pt !important;
+    letter-spacing: 0.06em;
+  }
+
+  .contents {
+    display: none !important;
+  }
+
+  .printControlRow {
+    display: none !important;
+  }
+
+  /* Closed disclosures are forced open in print so nothing is dropped. */
+  .details > :not(summary) {
+    display: block !important;
+  }
+
+  .detailsList {
+    list-style: disc;
+  }
+
+  .figure,
+  .plate {
+    break-inside: avoid;
+  }
+
+  .plate {
+    clip-path: none !important;
+    min-height: 0;
+    border: 1px solid #999 !important;
+  }
+
+  .sectionHead,
+  .articleTitle {
+    break-after: avoid;
+  }
+
+  .results li {
+    break-inside: avoid;
+  }
+
+  .recordSection {
+    break-before: page;
+  }
+
+  .expEntry,
+  .capGroup {
+    break-inside: avoid;
+  }
+
+  /* The JS chart is not print material; its data table below it is. */
+  .figure [role="img"] {
+    display: none !important;
+  }
+
+  .figure table {
+    display: table !important;
+  }
+
+  .page a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 8pt;
+    word-break: break-all;
+  }
+
+  .articleLinks a,
+  .colophonLinks a {
+    min-height: 0;
   }
 }

@@ -8,6 +8,8 @@ type RevealTag = "div" | "section" | "span" | "li" | "article";
 export interface RevealProps {
   as?: RevealTag;
   className?: string;
+  /** Optional id passthrough for anchored blocks (e.g. editorial articles). */
+  id?: string;
   /** Stagger delay in ms, applied once the block enters the viewport. */
   delay?: number;
   children: ReactNode;
@@ -20,7 +22,7 @@ export interface RevealProps {
  * scripting fails. Reduced motion / OFF mark it revealed with no observer
  * and no animation (globals.css kills `.field-reveal` animations there).
  */
-export function Reveal({ as = "div", className, delay = 0, children }: RevealProps) {
+export function Reveal({ as = "div", className, id, delay = 0, children }: RevealProps) {
   const { state } = useField();
   const animated = state.motion === "full" && !state.motionOff;
   const ref = useRef<HTMLElement>(null);
@@ -54,6 +56,7 @@ export function Reveal({ as = "div", className, delay = 0, children }: RevealPro
   return (
     <Tag
       ref={ref as never}
+      id={id}
       className={["field-reveal", className].filter(Boolean).join(" ")}
       data-revealed={revealed || !animated ? "true" : "false"}
       style={
