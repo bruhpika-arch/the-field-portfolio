@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ApertureIndex } from "@/components/experiences/ApertureIndex";
 import { EvidenceNetwork } from "@/components/research/EvidenceNetwork";
 import { KnowledgeEngine } from "@/components/research/KnowledgeEngine";
@@ -124,24 +124,67 @@ function ApertureStage({
     setReading({ angle: Math.round(angle), radius: Math.round(radius * 100) / 100 });
   };
 
+  // Keyboard readout (T-04): the plate is focusable with slider semantics.
+  // ArrowLeft/Right adjust the angle, ArrowUp/Down adjust the radius, in
+  // the same state the pointer writes; the readout below is a polite live
+  // region so keyboard (and pointer) changes are announced.
+  const onPlateKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const current = reading ?? { angle: 0, radius: 0 };
+    let next: { angle: number; radius: number } | null = null;
+    switch (event.key) {
+      case "ArrowRight":
+        next = { angle: (current.angle + 5) % 360, radius: current.radius };
+        break;
+      case "ArrowLeft":
+        next = { angle: (current.angle - 5 + 360) % 360, radius: current.radius };
+        break;
+      case "ArrowUp":
+        next = {
+          angle: current.angle,
+          radius: Math.round(Math.min(1, current.radius + 0.05) * 100) / 100,
+        };
+        break;
+      case "ArrowDown":
+        next = {
+          angle: current.angle,
+          radius: Math.round(Math.max(0, current.radius - 0.05) * 100) / 100,
+        };
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    setReading(next);
+  };
+
+  const readoutText = reading
+    ? `θ ${String(reading.angle).padStart(3, "0")}° · r ${reading.radius.toFixed(2)}`
+    : "θ ---° · r --.--";
+
   return (
     <div className={styles.stageAperture} data-inspect={inspect || undefined}>
       <div
         className={styles.plate}
         data-plate="aperture"
+        tabIndex={0}
+        role="slider"
+        aria-label="Aperture plate angle and radius. Arrow keys adjust: left and right the angle, up and down the radius."
+        aria-valuemin={0}
+        aria-valuemax={360}
+        aria-valuenow={reading?.angle ?? 0}
+        aria-valuetext={readoutText}
         onPointerMove={onPlateMove}
         onPointerLeave={() => setReading(null)}
+        onKeyDown={onPlateKeyDown}
       >
         <ApertureIndex activeId="field" />
-        <span className={styles.plateReadout} aria-hidden="true">
-          {reading
-            ? `θ ${String(reading.angle).padStart(3, "0")}° · r ${reading.radius.toFixed(2)}`
-            : "θ ---° · r --.--"}
+        <span className={styles.plateReadout} aria-live="polite">
+          {readoutText}
         </span>
       </div>
       <p className={styles.stageNote}>
         {inspect
-          ? "Move the pointer across the plate to read angle and radius. The plate tilts within 2.4°; every band is a world."
+          ? "Move the pointer across the plate, or focus the plate and use the arrow keys, to read angle and radius. Every band is a world."
           : "Drafting layer first, then the bands, probe and lens. Each group is drawn from the same aperture language as THE FIELD."}
       </p>
       <div className={styles.stageControls} role="group" aria-label="Aperture view">
@@ -179,13 +222,35 @@ export function TerminalStage({
   const title = viewTitle(view);
   const stageIndex = STAGE_INDEX[view.mode];
   const station = view.mode === "station" ? projectOf(view.slug) : null;
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const previousViewRef = useRef<string | null>(null);
+
+  // Focus fallback (T-03a): stage controls normally return focus to the
+  // terminal input from the parent. If a control unmounts with its stage
+  // and focus is ever lost to <body> anyway (e.g. a browser-back stage
+  // change), land on the stage heading instead of dropping focus entirely.
+  // Typed commands keep focus in the input, so they never trigger this.
+  useEffect(() => {
+    const viewKey = `${view.mode}:${station?.slug ?? ""}:${view.mode === "aperture" && view.inspect ? "inspect" : ""}`;
+    const previous = previousViewRef.current;
+    previousViewRef.current = viewKey;
+    if (previous === null || previous === viewKey) return;
+    if (document.activeElement === document.body) {
+      titleRef.current?.focus({ preventScroll: true });
+    }
+  }, [view, station]);
 
   return (
     <aside className={styles.stage} aria-labelledby="terminal-stage-title">
       <header className={styles.stageHead}>
         <div className={styles.stageHeadText}>
           <p className={styles.stageEyebrow}>STAGE / {stageIndex}</p>
-          <h2 id="terminal-stage-title" className={styles.stageTitle}>
+          <h2
+            id="terminal-stage-title"
+            ref={titleRef}
+            tabIndex={-1}
+            className={styles.stageTitle}
+          >
             {title}
           </h2>
         </div>

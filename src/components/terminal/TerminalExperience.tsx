@@ -27,6 +27,7 @@ import type { ProjectSlug } from "@/types";
 import { TerminalStage } from "./TerminalStage";
 import {
   IDLE_VIEW,
+  argCandidates,
   complete,
   helpFor,
   helpLines,
@@ -162,10 +163,13 @@ export function TerminalExperience() {
   const [view, setView] = useState<TerminalView>(IDLE_VIEW);
   const [theme, setTheme] = useState<"night" | "contrast">("night");
 
+  // bootAnnouncement is derived from bootDone at render (see below).
   const outputRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const bootTimersRef = useRef<number[]>([]);
-  const lastTabRef = useRef<{ value: string; at: number }>({ value: "", at: 0 });
+  // The in-progress input stashed on the first ArrowUp, restored when
+  // ArrowDown walks past the newest history entry (T-03e).
+  const draftRef = useRef("");
 
   const focusInput = () => inputRef.current?.focus({ preventScroll: true });
 
@@ -223,6 +227,14 @@ export function TerminalExperience() {
     !animated || bootSkipped || (bootStages.length > 0 && bootVisible >= bootStages.length);
   const bootShown = !animated || bootSkipped ? bootStages.length : bootVisible;
 
+  // Boot readiness announcement (T-03b): the staged boot renders with
+  // aria-live="off" so it does not flood a screen reader stage by stage.
+  // Derived at render: once boot is done the polite status line carries the
+  // readiness text, so it is announced exactly once.
+  const bootAnnouncement = bootDone
+    ? 'Terminal ready. Type "help" or tap a command below.'
+    : "";
+
   const skipBoot = useCallback(() => {
     bootTimersRef.current.forEach((timer) => window.clearTimeout(timer));
     bootTimersRef.current = [];
@@ -265,9 +277,14 @@ export function TerminalExperience() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // Stick-to-bottom (T-03c): only follow new lines when the reader was
+  // already at (or near) the bottom before they arrived. If they scrolled
+  // up to re-read, leave their reading position alone.
   useEffect(() => {
     const node = outputRef.current;
-    if (node) node.scrollTop = node.scrollHeight;
+    if (!node) return;
+    const distanceFromBottom = node.scrollHeight - node.scrollTop - node.clientHeight;
+    if (distanceFromBottom <= 80) node.scrollTop = node.scrollHeight;
   }, [lines, bootShown]);
 
   const print = (kind: Line["kind"], text: string) =>
@@ -296,7 +313,7 @@ export function TerminalExperience() {
     print(
       "out",
       inspect
-        ? "aperture inspection mounted: pointer angle/radius readout is live …"
+        ? "aperture inspection mounted: pointer and keyboard angle/radius readout is live …"
         : "assembling the aperture from its drafting layer …",
     );
     print("meta", "the plate is drawn, not a second WebGL scene · exit returns to the prompt");
@@ -310,6 +327,30 @@ export function TerminalExperience() {
     }
     print("out", "returning to the previous terminal state …");
     window.history.back();
+  };
+
+  // Stage/footer controls (T-03a): a stage change initiated by a stage
+  // control returns focus to the terminal input, predictably. The clicked
+  // control often unmounts with the new stage (e.g. Exit stage), which would
+  // otherwise drop focus to <body>; the input is never unmounted, so it is
+  // the safe landing spot. TerminalStage falls back to its heading
+  // (tabIndex=-1) only if focus is ever lost to <body> anyway.
+  // Typed commands call the unwrapped handlers above and NEVER move focus.
+  const openStationFromStage = (slug: ProjectSlug) => {
+    openStation(slug);
+    focusInput();
+  };
+  const openResearchFromStage = () => {
+    openResearch();
+    focusInput();
+  };
+  const openApertureFromStage = (inspect: boolean) => {
+    openAperture(inspect);
+    focusInput();
+  };
+  const exitFromStage = () => {
+    exitView();
+    focusInput();
   };
 
   const runCommand = (raw: string) => {
@@ -327,7 +368,7 @@ export function TerminalExperience() {
           else
             print(
               "err",
-              `no help topic "${arg}" — try: ${["open", "research", "aperture", "theme", "motion"].join(", ")}`,
+              `no help topic "${arg}" — try: ${argCandidates("help").join(", ")}`,
             );
           break;
         }
@@ -451,7 +492,7 @@ export function TerminalExperience() {
           print("out", "opening the experience selector …");
           requestExperienceTransition("/", "the experience selector");
         } else {
-          print("err", `unknown place "${dest}" — try: field, editorial, lab, research, profile, contact, home`);
+          print("err", `unknown place "${dest}" — try: field, editorial, lab, terminal, selector, research, profile, contact, home`);
         }
         break;
       }
@@ -525,8 +566,11 @@ export function TerminalExperience() {
     if (!bootDone) skipBoot();
     const value = raw;
     setCommand("");
-    if (value.trim()) {
-      const nextHistory = [...history.slice(-49), value.trim()];
+    const trimmed = value.trim();
+    // Dedupe consecutive duplicates (T-03e): re-running the recalled newest
+    // entry must not stack copies of it in history.
+    if (trimmed && trimmed !== history[history.length - 1]) {
+      const nextHistory = [...history.slice(-49), trimmed];
       setHistory(nextHistory);
       try {
         window.localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHistory));
@@ -534,6 +578,7 @@ export function TerminalExperience() {
         // Blocked storage: in-memory history still works this visit.
       }
     }
+    draftRef.current = "";
     setHistoryIndex(-1);
     runCommand(value);
   };
@@ -544,28 +589,42 @@ export function TerminalExperience() {
   };
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Escape" && !bootDone) {
+    // Shift+Tab (T-01): backward focus navigation passes through untouched.
+    // Never preventDefault it, or the prompt becomes a focus trap.
+    if (event.key === "Tab" && event.shiftKey) return;
+    if (event.key === "Escape") {
+      if (!bootDone) {
+        event.preventDefault();
+        skipBoot();
+        return;
+      }
+      // Escape post-boot (T-01): move focus out of the input by blurring it.
+      // There is no synthetic focus target to jump to; blurring returns focus
+      // to the document, so the next Tab/Shift+Tab starts sequential
+      // navigation from the following controls instead of being trapped in
+      // the prompt.
       event.preventDefault();
-      skipBoot();
+      inputRef.current?.blur();
       return;
     }
     if (event.key === "Tab") {
-      event.preventDefault();
-      const now = performance.now();
-      const doubleTab =
-        lastTabRef.current.value === command && now - lastTabRef.current.at < 800;
-      lastTabRef.current = { value: command, at: now };
+      // preventDefault ONLY when completion actually changes the value: a
+      // single candidate completes, or several candidates share a longer
+      // common prefix. With no candidates — or nothing left to extend —
+      // Tab must move focus naturally out of the prompt (T-01).
       const result = complete(command);
-      if (result.candidates.length === 1) {
-        setCommand(result.value);
-      } else if (result.candidates.length > 1) {
-        if (result.value !== command) setCommand(result.value);
-        else if (doubleTab) print("out", result.candidates.join("  "));
-      }
+      if (result.value === command) return;
+      event.preventDefault();
+      setCommand(result.value);
+      // Completion edits the current text, so abandon any history walk.
+      if (historyIndex >= 0) setHistoryIndex(-1);
       return;
     }
     if (event.key === "ArrowUp" && history.length) {
       event.preventDefault();
+      // Stash the draft on the first ArrowUp so ArrowDown past the newest
+      // entry can restore it instead of discarding what was being typed.
+      if (historyIndex < 0) draftRef.current = command;
       const next = historyIndex < 0 ? history.length - 1 : Math.max(0, historyIndex - 1);
       setHistoryIndex(next);
       setCommand(history[next]);
@@ -575,7 +634,7 @@ export function TerminalExperience() {
       const next = historyIndex + 1;
       if (next >= history.length) {
         setHistoryIndex(-1);
-        setCommand("");
+        setCommand(draftRef.current);
       } else {
         setHistoryIndex(next);
         setCommand(history[next]);
@@ -589,6 +648,7 @@ export function TerminalExperience() {
   );
 
   const chooseSuggestion = (token: string) => {
+    if (historyIndex >= 0) setHistoryIndex(-1);
     const argMatch = command.match(/^(\S+)\s/);
     if (argMatch) {
       setCommand(`${argMatch[1]} ${token} `);
@@ -606,6 +666,14 @@ export function TerminalExperience() {
       ? "REDUCED"
       : "FULL";
 
+  // Honest header counts (T-04): the real number of visible log lines
+  // (boot transcript lines currently shown + command log lines), replacing
+  // the static "SESSION 001" label.
+  const visibleLineCount =
+    (!bootCleared
+      ? bootStages.slice(0, bootShown).reduce((total, stage) => total + stage.lines.length, 0)
+      : 0) + lines.length;
+
   return (
     <div className={styles.terminalPage} data-theme={theme} data-booting={!bootDone || undefined}>
       <SectionSync section="terminal" />
@@ -614,7 +682,7 @@ export function TerminalExperience() {
           <div className={styles.headTop}>
             <p className={styles.eyebrow}>THE TERMINAL / HBK@FIELD</p>
             <p className={styles.headMeta}>
-              SESSION 001 · MOTION {motionLabel} · THEME {theme.toUpperCase()}
+              LINES {visibleLineCount} · MOTION {motionLabel} · THEME {theme.toUpperCase()}
             </p>
           </div>
           <h1 className={styles.title}>
@@ -630,7 +698,7 @@ export function TerminalExperience() {
           <section className={styles.console} aria-label="Terminal session">
             <div className={styles.bar}>
               <span className={styles.barId}>hbk@field: ~</span>
-              <span className={styles.barMeta}>TERMINAL V2 · 80×24</span>
+              <span className={styles.barMeta}>TERMINAL V2</span>
               {!bootDone ? (
                 <button type="button" className={styles.skip} onClick={skipBoot}>
                   Skip boot
@@ -674,6 +742,12 @@ export function TerminalExperience() {
                 </p>
               ) : null}
             </div>
+            {/* Boot-done announcement (T-03b): one polite status line, set
+                when boot completes, so screen-reader users hear readiness
+                without the staged boot lines being announced one by one. */}
+            <p className={styles.visuallyHidden} role="status">
+              {bootAnnouncement}
+            </p>
 
             {suggestions.length ? (
               <div className={styles.suggestions} role="group" aria-label="Command suggestions">
@@ -703,7 +777,9 @@ export function TerminalExperience() {
                 value={command}
                 onChange={(event) => {
                   if (!bootDone) skipBoot();
-                  lastTabRef.current = { value: "", at: 0 };
+                  // Editing a recalled entry abandons the history walk
+                  // (T-03e): the edited text is a new draft, not a stop.
+                  if (historyIndex >= 0) setHistoryIndex(-1);
                   setCommand(event.target.value);
                 }}
                 onKeyDown={onInputKeyDown}
@@ -723,10 +799,10 @@ export function TerminalExperience() {
 
           <TerminalStage
             view={view}
-            onOpenStation={openStation}
-            onOpenResearch={openResearch}
-            onOpenAperture={openAperture}
-            onExit={exitView}
+            onOpenStation={openStationFromStage}
+            onOpenResearch={openResearchFromStage}
+            onOpenAperture={openApertureFromStage}
+            onExit={exitFromStage}
           />
         </div>
 

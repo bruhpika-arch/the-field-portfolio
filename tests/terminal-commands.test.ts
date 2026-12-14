@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  COMMANDS,
+  argCandidates,
   complete,
   helpFor,
+  helpLines,
   parseInput,
   resolveStation,
   suggest,
@@ -65,5 +68,38 @@ describe("terminal command language", () => {
   it("explains one command with its aliases", () => {
     expect(helpFor("open")).toContain("aliases: o");
     expect(helpFor("nope")).toBeNull();
+  });
+
+  it("help lists every declared argument token, untruncated (T-02)", () => {
+    const text = helpLines().join("\n");
+    for (const spec of COMMANDS) {
+      for (const token of spec.args ?? []) {
+        expect(text, `${spec.name} arg ${token}`).toContain(token);
+      }
+    }
+    // Topics include motion; goto includes terminal and selector.
+    expect(text).toContain("motion");
+    expect(helpFor("help")).toContain("motion");
+    expect(helpFor("goto")).toContain("terminal");
+    expect(helpFor("goto")).toContain("selector");
+    expect(helpFor("motion")).toContain("reduced");
+  });
+
+  it("help for open derives its arguments from argCandidates (T-02)", () => {
+    const line = helpFor("open") ?? "";
+    for (const candidate of argCandidates("open")) {
+      expect(line).toContain(candidate);
+    }
+    const all = helpLines().join("\n");
+    for (const candidate of argCandidates("open")) {
+      expect(all).toContain(candidate);
+    }
+  });
+
+  it("clear summary honestly describes what it clears (T-02)", () => {
+    const clear = COMMANDS.find((spec) => spec.name === "clear");
+    expect(clear?.summary).not.toContain("clear the session");
+    expect(clear?.summary).toContain("boot transcript");
+    expect(helpFor("clear")).toContain("boot transcript");
   });
 });

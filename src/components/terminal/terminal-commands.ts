@@ -55,7 +55,7 @@ export interface CommandSpec {
 }
 
 export const COMMANDS: readonly CommandSpec[] = [
-  { name: "help", aliases: ["h", "?"], args: ["open", "research", "aperture", "theme"], group: "system", summary: "command list; help <command> for one entry" },
+  { name: "help", aliases: ["h", "?"], args: ["open", "research", "aperture", "theme", "motion"], group: "system", summary: "command list; help <command> for one entry" },
   { name: "about", aliases: ["whoami", "identity"], group: "record", summary: "operator and discipline" },
   { name: "research", aliases: ["stations", "projects", "ls", "list"], group: "index", summary: "research index in the stage" },
   { name: "open", aliases: ["o"], args: ["research", "parallm", "cheme", "thermal", "aperture"], group: "index", summary: "open a view: open research | open parallm" },
@@ -68,7 +68,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   { name: "contact", aliases: ["email", "links", "socials"], group: "record", summary: "email and profile links" },
   { name: "visualize", aliases: ["visualise", "viz"], args: ["aperture"], group: "index", summary: "assemble the aperture in the stage" },
   { name: "inspect", aliases: ["probe"], args: ["aperture"], group: "index", summary: "rotate and read the aperture" },
-  { name: "goto", aliases: ["go", "cd"], args: ["field", "editorial", "lab", "research", "profile", "contact", "home"], group: "move", summary: "navigate to a real route" },
+  { name: "goto", aliases: ["go", "cd"], args: ["field", "editorial", "lab", "terminal", "selector", "research", "profile", "contact", "home"], group: "move", summary: "navigate to a real route" },
   { name: "field", aliases: [], group: "move", summary: "enter THE FIELD" },
   { name: "editorial", aliases: [], group: "move", summary: "enter THE EDITORIAL" },
   { name: "lab", aliases: [], group: "move", summary: "enter THE LAB" },
@@ -79,7 +79,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   { name: "motion", aliases: [], args: ["auto", "normal", "reduced", "off"], group: "system", summary: "auto | normal | reduced | off" },
   { name: "date", aliases: ["time"], group: "system", summary: "current date and time" },
   { name: "echo", aliases: [], group: "system", summary: "print text back" },
-  { name: "clear", aliases: ["cls"], group: "system", summary: "clear the session" },
+  { name: "clear", aliases: ["cls"], group: "system", summary: "clears the log and boot transcript; history and stage stay" },
   { name: "exit", aliases: ["quit", "q", "close"], group: "system", summary: "leave the stage, or the experience" },
 ];
 
@@ -266,6 +266,17 @@ export function suggest(value: string, limit = 5): string[] {
   return [...new Set(scored.map((item) => item.candidate))].slice(0, limit);
 }
 
+/**
+ * Arguments shown in help for a spec. `open` has more working tokens than its
+ * short spec list (every station token completes too), so its help derives
+ * from argCandidates("open") — the same list completion offers. All other
+ * commands list every declared arg; nothing is truncated.
+ */
+function helpArgs(spec: CommandSpec): string[] {
+  if (spec.name === "open") return [...new Set(argCandidates("open"))];
+  return spec.args ? [...spec.args] : [];
+}
+
 export function helpLines(): string[] {
   const groups: Array<[CommandSpec["group"], string]> = [
     ["index", "index and instruments"],
@@ -277,8 +288,9 @@ export function helpLines(): string[] {
   for (const [group, label] of groups) {
     lines.push(`— ${label} —`);
     for (const spec of COMMANDS.filter((item) => item.group === group)) {
-      const args = spec.args ? ` ${spec.args.map((arg) => `<${arg.split(" ")[0]}>`).slice(0, 2).join("|")}` : "";
-      lines.push(`${(spec.name + args).padEnd(28)} ${spec.summary}`);
+      const args = helpArgs(spec);
+      const rendered = args.length ? ` ${args.map((arg) => `<${arg}>`).join(" | ")}` : "";
+      lines.push(`${(spec.name + rendered).padEnd(28)} ${spec.summary}`);
     }
   }
   lines.push("Tab completes · ↑↓ recalls history · the stage controls are touch targets");
@@ -289,5 +301,6 @@ export function helpFor(topic: string): string | null {
   const spec = specFor(topic);
   if (!spec) return null;
   const aliases = spec.aliases.length ? ` · aliases: ${spec.aliases.join(", ")}` : "";
-  return `${spec.name}${spec.args ? ` ${spec.args.map((arg) => `<${arg}>`).join(" | ")}` : ""}${aliases} — ${spec.summary}`;
+  const args = helpArgs(spec);
+  return `${spec.name}${args.length ? ` ${args.map((arg) => `<${arg}>`).join(" | ")}` : ""}${aliases} — ${spec.summary}`;
 }

@@ -325,7 +325,7 @@
 }
 
 .suggestions button {
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 0.55rem;
   border: 1px solid var(--term-line);
   background: transparent;
@@ -358,6 +358,16 @@
   white-space: nowrap;
 }
 
+/* Visually hidden but available to assistive tech (boot-done status). */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .promptSign {
   font-family: var(--font-instrument);
   color: var(--glacier);
@@ -381,7 +391,7 @@
 }
 
 .input:focus-visible {
-  outline: 1px solid var(--glacier);
+  outline: 2px solid var(--glacier);
   outline-offset: 2px;
 }
 
@@ -872,7 +882,7 @@
 }
 
 .deck button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 0.65rem;
   border: 1px solid var(--term-line);
   background: transparent;
@@ -932,6 +942,16 @@
 .stageExit:focus-visible {
   outline: 2px solid var(--glacier);
   outline-offset: 2px;
+}
+
+.plate:focus-visible {
+  outline: 2px solid var(--glacier);
+  outline-offset: 2px;
+}
+
+/* Programmatic heading focus (focus fallback) should not draw a ring. */
+.stageTitle:focus {
+  outline: none;
 }
 
 /* ----- responsive ----- */
@@ -1019,7 +1039,7 @@
   .suggestions button,
   .deck button {
     flex: 0 0 auto;
-    min-height: 40px;
+    min-height: 44px;
   }
 
   .deck {
@@ -1061,4 +1081,11 @@
 :global(:root[data-motion="reduced"]) .plate [data-aperture-part],
 :global(:root[data-motion="off"]) .plate [data-aperture-part] {
   animation: none;
+}
+
+/* Mirror the OS reduced-motion block: no smooth autoscroll under the
+   site's own reduced/OFF motion preferences either. */
+:global(:root[data-motion="reduced"]) .output,
+:global(:root[data-motion="off"]) .output {
+  scroll-behavior: auto;
 }
