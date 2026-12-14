@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { SceneMount } from "@/components/scene";
 import { KineticText } from "@/components/ui";
 import { SceneGate } from "@/components/shell";
@@ -61,6 +61,10 @@ export function SpatialInspector({ project }: { project: Project }) {
   const [flipStatus, setFlipStatus] = useState("Layers assembled");
   const [flipDockStatus, setFlipDockStatus] = useState("ASSEMBLED");
   const timeline = useEffectTimeline();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  /** Set by the footer links before navigating; consumed when the new
+   *  slug commits, so focus lands on the new station title (F-02). */
+  const focusTitleOnSlugChangeRef = useRef(false);
 
   /**
    * Project identity is derived state: reset the reading UI during render when
@@ -99,6 +103,15 @@ export function SpatialInspector({ project }: { project: Project }) {
   useEffect(() => {
     timeline.reset();
   }, [project.slug, timeline]);
+
+  /** Footer-initiated slug change: move focus to the new station title so
+   *  keyboard and screen-reader users land at the top of the new reading
+   *  panel instead of on a detached footer link. */
+  useEffect(() => {
+    if (!focusTitleOnSlugChangeRef.current) return;
+    focusTitleOnSlugChangeRef.current = false;
+    titleRef.current?.focus({ preventScroll: false });
+  }, [project.slug]);
 
   /** Advisory exit travel with a clean, single-hero handoff. */
   const dispatchExit = (from: number, to: number) => {
@@ -145,6 +158,7 @@ export function SpatialInspector({ project }: { project: Project }) {
   };
 
   const close = () => {
+    const exitSlug = project.slug;
     emitStationClear(project.slug);
     timeline.reset();
     timeline.start("genie");
@@ -152,9 +166,30 @@ export function SpatialInspector({ project }: { project: Project }) {
     setInspectorOpen(false);
     setSelected(null);
     if (pathname !== "/research") router.push("/research");
+    // Focus return: this component unmounts on the way to the index, so
+    // poll briefly for the committed route, then land on this station's
+    // own link there (falling back to the layout <main>) instead of
+    // dropping focus on <body>.
+    let attempts = 0;
+    const attemptFocusReturn = () => {
+      attempts += 1;
+      if (window.location.pathname !== "/research" && attempts < 20) {
+        window.setTimeout(attemptFocusReturn, 100);
+        return;
+      }
+      const stationLink = document.querySelector<HTMLElement>(`a[href="/research/${exitSlug}"]`);
+      const target = stationLink ?? document.getElementById("main-content");
+      if (target) {
+        target.focus({ preventScroll: false });
+        return;
+      }
+      if (attempts < 20) window.setTimeout(attemptFocusReturn, 100);
+    };
+    window.setTimeout(attemptFocusReturn, 50);
   };
 
   const navigate = (slug: (typeof projects)[number]["slug"]) => {
+    focusTitleOnSlugChangeRef.current = true;
     const from = projects.findIndex((item) => item.slug === project.slug);
     const to = projects.findIndex((item) => item.slug === slug);
     dispatchExit(from, to);
@@ -213,8 +248,8 @@ export function SpatialInspector({ project }: { project: Project }) {
               </ul>
             </section>
             <p className={styles.resultSource}>
-              The instrument occupies the stage at left. Its dock carries the station identifier, the
-              current stage and an expand control.
+              The instrument occupies the stage shown with this reading panel. Its dock carries the
+              station identifier, the current stage and an expand control.
             </p>
           </div>
         );
@@ -347,7 +382,7 @@ export function SpatialInspector({ project }: { project: Project }) {
                 <ul className={styles.monospaceList}>
                   {quantizations.map((item) => (
                     <li key={item.label}>
-                      {item.label} — {item.size}
+                      {item.label} — {item.size} ({item.source})
                     </li>
                   ))}
                 </ul>
@@ -462,7 +497,7 @@ export function SpatialInspector({ project }: { project: Project }) {
             <span className={styles.panelMeta}>
               Station {project.index} / {project.station}
             </span>
-            <h1>
+            <h1 ref={titleRef} tabIndex={-1}>
               <KineticText as="span" text={project.title} reveal delay={180} />
             </h1>
             <p className={styles.summary}>{project.subtitle}</p>
@@ -495,8 +530,6 @@ export function SpatialInspector({ project }: { project: Project }) {
           <section className={styles.layerBrief} aria-label="Documented cross-section layers">
             <span className={styles.layerKicker}>Documented cross-section layers</span>
             <ol className={styles.layerList}>
-              <li>Separator</li>
-              <li>Electrode layers (Si-C / graphite)</li>
               <li>{thermalGeometryAnnotations.slab}</li>
               <li>
                 {thermalGeometryAnnotations.nodes} · {thermalGeometryAnnotations.spacing}

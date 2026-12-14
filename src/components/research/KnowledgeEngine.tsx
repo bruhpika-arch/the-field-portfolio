@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-} from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { animate } from "animejs";
 import { useField } from "@/components/field-provider";
 import {
@@ -44,15 +38,43 @@ const SLUG = "cheme-llm" as const;
 const coreX = 616;
 const coreY = 176;
 const queryX = 58;
-const queryY = 286;
+const queryY = 318;
 
 function stratumY(index: number) {
-  return 32 + index * 54;
+  return 30 + index * 46;
 }
 
+/** Build-time stages: ingestion → … → offline fine-tuning → indexing. */
+const buildTimeStageIds = ["ingestion", "parsing", "synthesis", "finetune", "indexing"] as const;
+/** Query-time stages: the retrieval store built by indexing, and presentation. */
+const queryTimeStageIds = ["indexing", "presentation"] as const;
+
+function isBuildTimeStage(id: string): boolean {
+  return (buildTimeStageIds as readonly string[]).includes(id);
+}
+
+function isQueryTimeStage(id: string): boolean {
+  return (queryTimeStageIds as readonly string[]).includes(id);
+}
+
+function stagePhase(id: string): string {
+  if (id === "presentation") return "Query-time";
+  if (id === "indexing") return "Build-time indexing · retrieval store searched at query time";
+  return "Build-time";
+}
+
+/** Query-time route only: query node → retrieval/presentation stratum → core.
+ *  Offline fine-tuning and the earlier build stages are never on this path. */
 function retrievalPoints(index: number): string {
   const y = stratumY(index);
-  return `${queryX},${queryY} ${queryX + 36},${y + 26} ${430 + index * 28},${y + 26} ${coreX - 66},${coreY}`;
+  const midX = Math.min(430 + index * 20, coreX - 150);
+  return `${queryX},${queryY} ${queryX + 36},${y + 22} ${midX},${y + 22} ${coreX - 66},${coreY}`;
+}
+
+/** Left point of a stratum — the build-time chain runs down these, outside
+ *  the polygons, from one stratum's left point to the next. */
+function buildAnchor(index: number): string {
+  return `82,${stratumY(index)}`;
 }
 
 export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngineProps) {
@@ -131,12 +153,24 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
     });
   };
 
-  const onSlabKeyDown = (event: KeyboardEvent<SVGGElement>, id: string) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      select(id);
+  // Travelling dash: along the query-time route for query stages, down the
+  // build-time chain for build stages — never from a query through training.
+  const dashPoints = (() => {
+    if (isQueryTimeStage(selected.id)) return retrievalPoints(selectedIndex);
+    if (isBuildTimeStage(selected.id)) {
+      const from = Math.max(0, selectedIndex - 1);
+      const to = selectedIndex === 0 ? 1 : selectedIndex;
+      return `${buildAnchor(from)} ${buildAnchor(to)}`;
     }
-  };
+    return retrievalPoints(selectedIndex);
+  })();
+
+  const buildStageLabels = engineStages
+    .filter((stage) => isBuildTimeStage(stage.id))
+    .map((stage) => stage.label.replace(/^\d+ \/ /, ""));
+  const queryStageLabels = engineStages
+    .filter((stage) => isQueryTimeStage(stage.id))
+    .map((stage) => stage.label.replace(/^\d+ \/ /, ""));
 
   return (
     <div className={styles.viz} ref={energyRef}>
@@ -152,14 +186,33 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
       <div className={styles.engineDiagram}>
         <svg
           className={styles.diagramSvg}
-          viewBox="0 0 760 300"
-          // role="group", not "img": the SVG contains focusable layer
-          // buttons; role="img" would flatten them out of the a11y tree.
+          viewBox="0 0 760 348"
+          // role="group", not "img": the SVG is a schematic labelled by its
+          // aria-label; the one operable control set is the real button
+          // list below (SVG strata are aria-hidden indicators only).
           role="group"
-          aria-label="Schematic layered architecture: four separated strata, a faceted model core and retrieval paths branching from a query node. The selected layer's path is highlighted."
+          aria-label={`Schematic layered architecture: ${engineStages.length} separated strata. A build-time chain (${buildStageLabels.join(", ")}) builds the retrieval store; a separate query-time path runs from the query node through ${queryStageLabels.join(" and ")} to the faceted model core. Offline fine-tuning is not on the query-time path. The selected layer is highlighted.`}
         >
-          {/* Retrieval pathways. Alloy by default; only the selected path is Glacier. */}
+          <defs>
+            <marker id="build-arrow-alloy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path className={styles.arrowAlloy} d="M 0 1 L 9 5 L 0 9 z" />
+            </marker>
+            <marker id="build-arrow-glacier" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path className={styles.arrowGlacier} d="M 0 1 L 9 5 L 0 9 z" />
+            </marker>
+          </defs>
+
+          {/* Separately labelled phases. Build-time chain first (behind the
+              strata, down their left-front corners); the query-time label
+              sits with the query node at the bottom. */}
+          <text className={styles.phaseLabel} x={82} y={16} aria-hidden="true">
+            BUILD-TIME CHAIN ↓
+          </text>
+
+          {/* Query-time pathways ONLY (indexing store + presentation).
+              Alloy by default; only the selected path is Glacier. */}
           {engineStages.map((stage, index) => {
+            if (!isQueryTimeStage(stage.id)) return null;
             const active = stage.id === selectedId;
             return (
               <polyline
@@ -171,34 +224,51 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
             );
           })}
 
-          {/* Four separated horizontal strata, tonal steps only. The outer
-              group assembles bottom-up on entry; the inner group handles the
-              raised/settled selection state. */}
+          {/* Build-time chain segments between consecutive build stages. */}
+          {engineStages.flatMap((stage, index) => {
+            if (!isBuildTimeStage(stage.id)) return [];
+            const nextStage = engineStages[index + 1];
+            if (!nextStage || !isBuildTimeStage(nextStage.id)) return [];
+            const active = stage.id === selectedId || nextStage.id === selectedId;
+            return [
+              <line
+                key={`build-${stage.id}-${nextStage.id}`}
+                className={`${styles.buildChainPath} ${active ? styles.buildChainPathActive : ""}`}
+                x1={82}
+                y1={stratumY(index)}
+                x2={82}
+                y2={stratumY(index + 1)}
+                markerEnd={active ? "url(#build-arrow-glacier)" : "url(#build-arrow-alloy)"}
+                aria-hidden="true"
+              />,
+            ];
+          })}
+
+          {/* Separated horizontal strata, tonal steps only. The outer group
+              assembles bottom-up on entry; the inner group handles the
+              raised/settled selection state. Visual indicators only — the
+              button list below is the single operable control set. */}
           {engineStages.map((stage, index) => {
             const active = stage.id === selectedId;
             const stratumStyle = {
               "--i": engineStages.length - 1 - index,
-              "--collapse": index < 2 ? "12px" : "-12px",
+              "--collapse": index < 3 ? "10px" : "-10px",
             } as CSSProperties;
             return (
               <g
                 key={stage.id}
                 className={`${styles.stratum} ${styles.stratumEnter} ${styles[`stratumTone${index + 1}` as keyof typeof styles]} ${active ? styles.stratumActive : ""}`}
                 style={stratumStyle}
-                role="button"
-                tabIndex={0}
-                aria-pressed={active}
-                aria-label={`${stage.label}. Select to read the documented role and technologies.`}
-                onClick={() => select(stage.id)}
-                onKeyDown={(event) => onSlabKeyDown(event, stage.id)}
+                aria-hidden="true"
+                tabIndex={-1}
               >
                 <g
                   className={`${styles.stratumShift} ${active ? styles.stratumRaised : styles.stratumSettled}`}
                 >
                   <path
-                    d={`M 82 ${stratumY(index)} L 606 ${stratumY(index) - 20} L 650 ${stratumY(index) + 10} L 126 ${stratumY(index) + 30} Z`}
+                    d={`M 82 ${stratumY(index)} L 606 ${stratumY(index) - 18} L 650 ${stratumY(index) + 8} L 126 ${stratumY(index) + 26} Z`}
                   />
-                  <text x={132} y={stratumY(index) + 12}>
+                  <text x={132} y={stratumY(index) + 11}>
                     {stage.label.replace(/^\d+ \/ /, "")}
                   </text>
                 </g>
@@ -260,12 +330,14 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
             <circle className={styles.dialPivot} cx={coreX} cy={coreY} r={6} />
           </g>
 
-          {/* One travelling dash, replayed once per selection, to the core.
-              Painted above the strata so the single Glacier dash stays legible. */}
+          {/* One travelling dash, replayed once per selection: down the
+              build-time chain for build stages, along the query-time route
+              to the core for query stages. Painted above the strata so the
+              single Glacier dash stays legible. */}
           <polyline
             key={`dash-${selectedId}`}
             className={styles.retrievalDash}
-            points={retrievalPoints(selectedIndex)}
+            points={dashPoints}
             pathLength={1}
             aria-hidden="true"
           />
@@ -273,10 +345,10 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
           <g className={styles.queryNode} aria-hidden="true">
             <circle cx={queryX} cy={queryY} r={9} />
             <text x={queryX + 16} y={queryY + 3}>
-              QUERY PATH · SCHEMATIC
+              QUERY-TIME PATH · SCHEMATIC
             </text>
           </g>
-          <path className={styles.energyGuide} d="M 22 294 H 738" aria-hidden="true" />
+          <path className={styles.energyGuide} d="M 22 340 H 738" aria-hidden="true" />
         </svg>
       </div>
 
@@ -284,6 +356,19 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
         Schematic geometry: strata, facets and paths are illustrative. No query transcript was supplied
         and this site does not connect to a live LLM.
       </p>
+
+      {/* Phase legend (visible text): build-time work is drawn as its own
+          chain, separate from the query-time route. */}
+      <div className={styles.phaseLegend}>
+        <p>
+          <span className={styles.badge}>Build-time chain</span>{" "}
+          {buildStageLabels.join(" → ")} — builds the offline model and the retrieval store.
+        </p>
+        <p>
+          <span className={styles.badge}>Query-time path</span> Query → {queryStageLabels.join(" + ")} →
+          model core. Offline fine-tuning is not on the query-time path.
+        </p>
+      </div>
 
       {/* FX-01: documented layer purposes, never a query or an invention. */}
       <LiquidAnnotations
@@ -331,6 +416,7 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
           <p id="engine-detail-title" className={styles.detailTitle}>
             {selected.label}
           </p>
+          <p className={styles.vizNote}>Phase: {stagePhase(selected.id)}</p>
           <p>{selected.purpose}</p>
           {selected.implementation ? <p>{selected.implementation}</p> : null}
           {selected.technologies ? (
@@ -354,6 +440,7 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
             <tr>
               <th scope="col">Build</th>
               <th scope="col">Size</th>
+              <th scope="col">Source</th>
             </tr>
           </thead>
           <tbody>
@@ -361,6 +448,7 @@ export function KnowledgeEngine({ onStageChange, rotation = 0 }: KnowledgeEngine
               <tr key={quantization.label}>
                 <th scope="row">{quantization.label}</th>
                 <td>{quantization.size}</td>
+                <td>{quantization.source}</td>
               </tr>
             ))}
           </tbody>

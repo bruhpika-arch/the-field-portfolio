@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-} from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   evidenceEdges,
   evidenceNodes,
@@ -36,12 +30,31 @@ export interface EvidenceNetworkProps {
 
 const SLUG = "parallm-pybamm" as const;
 
+/**
+ * Canonical workflow order, by node id (resilient to data-file ordering):
+ * literature → extraction → validation (hand-set rubric V2.1, with the
+ * V2.3 CALIBRATE/FIX/MEASURE detail carried inside the validation node)
+ * → dossier + human approval gate (V2.2) → integration / synthetic
+ * validation (V2.4). Any node id not listed here is appended after them.
+ */
+const canonicalNodeOrder = ["literature", "extraction", "validation", "representation", "integration"] as const;
+
+const orderedEvidenceNodes: EvidenceNode[] = [
+  ...canonicalNodeOrder.flatMap((id) => {
+    const node = evidenceNodes.find((item) => item.id === id);
+    return node ? [node] : [];
+  }),
+  ...evidenceNodes.filter(
+    (node) => !(canonicalNodeOrder as readonly string[]).includes(node.id),
+  ),
+];
+
 const nodeX = (index: number) => 96 + index * 142;
 const nodeY = 234;
 
 function edgePoints(from: string, to: string): string {
-  const fromIndex = evidenceNodes.findIndex((node) => node.id === from);
-  const toIndex = evidenceNodes.findIndex((node) => node.id === to);
+  const fromIndex = orderedEvidenceNodes.findIndex((node) => node.id === from);
+  const toIndex = orderedEvidenceNodes.findIndex((node) => node.id === to);
   const x1 = nodeX(fromIndex);
   const x2 = nodeX(toIndex);
   return toIndex > fromIndex
@@ -50,10 +63,10 @@ function edgePoints(from: string, to: string): string {
 }
 
 export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
-  const [selectedId, setSelectedId] = useState(evidenceNodes[0].id);
-  const selected = evidenceNodes.find((node) => node.id === selectedId) ?? evidenceNodes[0];
-  const selectedIndex = evidenceNodes.findIndex((node) => node.id === selectedId);
-  const documentIndex = selectedIndex % evidenceNodes.length;
+  const [selectedId, setSelectedId] = useState(orderedEvidenceNodes[0].id);
+  const selected = orderedEvidenceNodes.find((node) => node.id === selectedId) ?? orderedEvidenceNodes[0];
+  const selectedIndex = orderedEvidenceNodes.findIndex((node) => node.id === selectedId);
+  const documentIndex = selectedIndex % orderedEvidenceNodes.length;
   const energyRef = useEnergySignal<HTMLDivElement>();
 
   useStationPresence(SLUG);
@@ -77,12 +90,8 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
 
   const select = (node: EvidenceNode) => setSelectedId(node.id);
 
-  const onNodeKeyDown = (event: KeyboardEvent<SVGGElement>, node: EvidenceNode) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      select(node);
-    }
-  };
+  const nodeLabel = (id: string) =>
+    orderedEvidenceNodes.find((node) => node.id === id)?.label ?? id;
 
   return (
     <div className={styles.viz} ref={energyRef}>
@@ -99,10 +108,11 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
         <svg
           className={styles.diagramSvg}
           viewBox="0 0 760 292"
-          // role="group", not "img": the SVG contains focusable stage
-          // buttons; role="img" would flatten them out of the a11y tree.
+          // role="group", not "img": the SVG carries descriptive edge
+          // titles; the one operable control set is the real button row
+          // below (SVG discs are aria-hidden visual indicators only).
           role="group"
-          aria-label="Schematic provenance graph: five fanned source-document planes feed five workflow stages through routed evidence paths. The selected path is highlighted."
+          aria-label={`Schematic provenance graph in canonical order: ${orderedEvidenceNodes.map((node) => node.label).join(" → ")}. Fanned source-document planes feed the workflow stages through routed evidence paths; the selected path is highlighted. Each path's documented label is in its title and in the Documented evidence paths list below.`}
         >
           <defs>
             <marker id="evidence-arrow-alloy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
@@ -118,7 +128,7 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
 
           {/* Five abstract source-document planes: ruled lines, no fake glyphs.
               CSS separates them in depth (offset) and yaw (±1.5°) on entry. */}
-          {evidenceNodes.map((node, index) => {
+          {orderedEvidenceNodes.map((node, index) => {
             const x = 46 + index * 142;
             const y = 34 + (index % 2) * 6;
             const isDocument = index === documentIndex;
@@ -154,8 +164,10 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
 
           {/* Documented edges: upper route forward, lower route feedback.
               Re-keyed with the selection so the paths reveal progressively
-              (120 ms stagger: literature → extraction → representation →
-              validation → integration) instead of redrawing instantly. */}
+              (120 ms stagger in canonical order: literature → extraction →
+              validation → dossier/gate → integration) instead of redrawing
+              instantly. Every edge carries its documented label as an SVG
+              <title>; the same labels are listed visibly below the diagram. */}
           {evidenceEdges.map((edge) => {
             const active = related.edges.includes(edge);
             const touches = edge.source === selectedId || edge.target === selectedId;
@@ -164,7 +176,7 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
               : touches
                 ? "evidence-arrow-frost"
                 : "evidence-arrow-alloy";
-            const stageIndex = evidenceNodes.findIndex((node) => node.id === edge.source);
+            const stageIndex = orderedEvidenceNodes.findIndex((node) => node.id === edge.source);
             return (
               <polyline
                 key={`${selectedId}-${edge.source}-${edge.target}`}
@@ -173,8 +185,9 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
                 pathLength={1}
                 style={{ "--i": stageIndex } as CSSProperties}
                 markerEnd={`url(#${marker})`}
-                aria-hidden="true"
-              />
+              >
+                <title>{`${nodeLabel(edge.source)} → ${nodeLabel(edge.target)}: ${edge.label}`}</title>
+              </polyline>
             );
           })}
 
@@ -182,20 +195,18 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
               bus at ≤10 Hz. Alloy only; no new focal role. */}
           <path className={styles.energyGuide} d="M 22 262 H 738" aria-hidden="true" />
 
-          {/* Stage discs — also operable from the real button row below. */}
-          {evidenceNodes.map((node, index) => {
+          {/* Stage discs — visual indicators only. The single operable
+              control set is the real button row below, so these nodes are
+              aria-hidden and removed from the tab order entirely. */}
+          {orderedEvidenceNodes.map((node, index) => {
             const active = node.id === selectedId;
             const relatedNode = related.nodes.has(node.id) && !active;
             return (
               <g
                 key={node.id}
                 className={`${styles.disc} ${active ? styles.discActive : ""} ${relatedNode ? styles.discRelated : ""}`}
-                role="button"
-                tabIndex={0}
-                aria-pressed={active}
-                aria-label={`${String(index + 1).padStart(2, "0")} ${node.label}. Show documented stage detail.`}
-                onClick={() => select(node)}
-                onKeyDown={(event) => onNodeKeyDown(event, node)}
+                aria-hidden="true"
+                tabIndex={-1}
               >
                 <line x1={nodeX(index)} y1={122} x2={nodeX(index)} y2={nodeY - 15} aria-hidden="true" />
                 <circle cx={nodeX(index)} cy={nodeY} r={active ? 13 : 10} />
@@ -218,11 +229,23 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
         caveats are documented. No experimental validation is claimed.
       </p>
 
+      {/* Visible form of every edge <title>: source → target, documented label. */}
+      <section aria-label="Documented evidence paths">
+        <p className={styles.controlLabel}>Documented evidence paths</p>
+        <ul className={styles.edgeLabelList}>
+          {evidenceEdges.map((edge) => (
+            <li key={`${edge.source}-${edge.target}-${edge.label}`}>
+              {nodeLabel(edge.source)} → {nodeLabel(edge.target)}: {edge.label}
+            </li>
+          ))}
+        </ul>
+      </section>
+
       {/* FX-01: each line is a documented stage summary from src/data/parallm.ts,
           already visible at rest. The lens only raises local contrast. */}
       <LiquidAnnotations
         label="Provenance annotations (documented)"
-        items={evidenceNodes.map((node) => ({
+        items={orderedEvidenceNodes.map((node) => ({
           id: node.id,
           label: node.stage,
           value: node.summary,
@@ -230,7 +253,7 @@ export function EvidenceNetwork({ onStageChange }: EvidenceNetworkProps) {
       />
 
       <div className={styles.stageButtonRow} role="group" aria-label="Documented workflow stages">
-        {evidenceNodes.map((node, index) => (
+        {orderedEvidenceNodes.map((node, index) => (
           <button
             key={node.id}
             type="button"

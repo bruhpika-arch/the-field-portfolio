@@ -143,7 +143,7 @@
 .arrowGlacier { fill: var(--glacier); }
 
 .disc {
-  cursor: pointer;
+  cursor: default;
 }
 
 .disc line {
@@ -175,17 +175,9 @@
   fill: var(--glacier);
 }
 
-.disc:focus-visible,
-.stratum:focus-visible {
-  outline: 2px solid var(--glacier);
-  outline-offset: 2px;
-}
-
-.disc:focus-visible > circle:first-of-type,
-.stratum:focus-visible path {
-  stroke: var(--glacier);
-  stroke-width: 2;
-}
+/* SVG discs and strata are aria-hidden indicators (tabIndex -1); the real
+   button rows below are the single operable control set, so no SVG focus
+   style is needed — and none may imply a second tab stop. */
 
 .warningMark {
   fill: var(--interference) !important;
@@ -204,7 +196,7 @@
 }
 
 .stratum {
-  cursor: pointer;
+  cursor: default;
 }
 
 .stratum path {
@@ -221,13 +213,61 @@
 
 .stratumTone1 path { fill: var(--graphite); }
 .stratumTone2 path { fill: color-mix(in srgb, var(--graphite) 78%, var(--alloy)); }
-.stratumTone3 path { fill: color-mix(in srgb, var(--graphite) 52%, var(--alloy)); }
-.stratumTone4 path { fill: color-mix(in srgb, var(--graphite) 52%, var(--alloy)); }
+.stratumTone3 path { fill: color-mix(in srgb, var(--graphite) 60%, var(--alloy)); }
+.stratumTone4 path { fill: color-mix(in srgb, var(--graphite) 42%, var(--alloy)); }
+.stratumTone5 path { fill: color-mix(in srgb, var(--graphite) 26%, var(--alloy)); }
+.stratumTone6 path { fill: color-mix(in srgb, var(--graphite) 12%, var(--alloy)); }
 
 .stratumActive path {
   fill: color-mix(in srgb, var(--glacier) 14%, var(--graphite));
   stroke: var(--glacier);
   stroke-width: 1.6;
+}
+
+/* Build-time chain (knowledge engine): segments down the strata's
+   left-front corners, separate from the query-time retrieval paths. */
+.buildChainPath {
+  fill: none;
+  stroke: color-mix(in srgb, var(--alloy) 55%, transparent);
+  stroke-width: 1.2;
+}
+
+.buildChainPathActive {
+  stroke: var(--glacier);
+  stroke-width: 1.6;
+}
+
+.phaseLabel {
+  font-family: var(--font-instrument) !important;
+  font-size: 9px !important;
+  letter-spacing: 0.1em;
+  fill: var(--alloy) !important;
+}
+
+.phaseLegend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--field-line);
+  color: var(--alloy);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+.phaseLegend p { margin: 0; }
+
+/* Visible list of the documented evidence edges (the text form of each
+   SVG edge <title>). */
+.edgeLabelList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding-left: 1rem;
+  color: var(--alloy);
+  font-size: 0.75rem;
+  line-height: 1.55;
 }
 
 .core path {
@@ -273,15 +313,6 @@
   stroke: color-mix(in srgb, var(--alloy) 55%, transparent);
   stroke-width: 1;
 }
-
-.isotherm {
-  fill: none;
-  stroke-width: 1.2;
-}
-
-.isothermFrost { stroke: color-mix(in srgb, var(--frost) 65%, transparent); }
-.isothermAlloy { stroke: color-mix(in srgb, var(--alloy) 60%, transparent); }
-.isothermGraphite { stroke: var(--graphite); }
 
 .dimension,
 .convectionArrow line,
@@ -581,6 +612,15 @@
   font-size: 0.625rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.chartMount {
+  width: 100%;
+  min-width: 0;
+}
+
+.chartKindBadge {
+  align-self: flex-start;
 }
 
 .chartTable caption { padding-top: var(--space-2); }
@@ -953,7 +993,7 @@
   pointer-events: none;
 }
 
-/* Four strata assemble bottom-up with a 110 ms stagger. */
+/* Strata assemble bottom-up with a 110 ms stagger. */
 .stratumEnter {
   transform-box: fill-box;
   transform-origin: center;
@@ -999,19 +1039,6 @@
 .core {
   transform-box: fill-box;
   transform-origin: center;
-}
-
-/* Committed contour spacings propagate outward in ≤880 ms, inner band first. */
-.contourGroup path {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: contour-propagate 700ms var(--field-ease) backwards;
-  animation-delay: calc(var(--i, 0) * 90ms);
-}
-
-@keyframes contour-propagate {
-  from { opacity: 0.3; transform: scale(0.82); }
-  to { opacity: 1; transform: scale(1); }
 }
 
 /* Research index: cards arrive via the in-view Reveal wrapper (see

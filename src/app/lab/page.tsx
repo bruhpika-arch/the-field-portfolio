@@ -3,15 +3,12 @@ import Link from "next/link";
 import { SectionSync } from "@/components/section-sync";
 import { Reveal } from "@/components/ui";
 import { DataUnavailable } from "@/components/research/DataUnavailable";
-import { LabSpecimen } from "@/components/lab/LabSpecimen";
-import { LabDatasets } from "@/components/lab/LabDatasets";
+import { LabBench } from "@/components/lab/LabSpecimen";
 import { site } from "@/data/site";
 import { projects } from "@/data/projects";
-import { parallmBenchmark } from "@/data/parallm";
 import {
   coolingScenarios,
   materials,
-  thermalGeometryAnnotations,
   thermalStages,
   unavailableThermalSeries,
 } from "@/data/thermal";
@@ -43,33 +40,9 @@ export default function LabPage() {
           </p>
         </header>
 
-        <section aria-labelledby="lab-specimen-title">
-          <Reveal as="div" className={styles.sectionHead}>
-            <span className={styles.sectionIndex}>BENCH 01</span>
-            <h2 id="lab-specimen-title">Specimen — thermal cross-section</h2>
-          </Reveal>
-          <p className={styles.benchNote}>
-            {thermalGeometryAnnotations.illustrativeNote} Documented
-            annotations: {thermalGeometryAnnotations.slab} ·{" "}
-            {thermalGeometryAnnotations.nodes} ·{" "}
-            {thermalGeometryAnnotations.spacing} ·{" "}
-            {thermalGeometryAnnotations.fourier} ·{" "}
-            {thermalGeometryAnnotations.threshold}.
-          </p>
-          <LabSpecimen />
-        </section>
-
-        <section aria-labelledby="lab-data-title">
-          <Reveal as="div" className={styles.sectionHead}>
-            <span className={styles.sectionIndex}>BENCH 02</span>
-            <h2 id="lab-data-title">Documented datasets</h2>
-          </Reveal>
-          <LabDatasets />
-          <p className={styles.benchNote}>
-            {parallmBenchmark.statement} Source: {parallmBenchmark.source}.{" "}
-            {parallmBenchmark.caveat}
-          </p>
-        </section>
+        {/* Bench 01 + 02 share one client state owner (material, dataset,
+            exploded) so the specimen and dataset charts cannot diverge. */}
+        <LabBench />
 
         <section aria-labelledby="lab-materials-title">
           <Reveal as="div" className={styles.sectionHead}>
