@@ -89,7 +89,8 @@ export const thermalStages: ProjectStage[] = [
     id: "scheme",
     label: "04 / Numerical setup",
     purpose: "Explicit time stepping held inside the stability limit.",
-    implementation: "dt = 0.001892 s; Fourier number Fo = 0.4 (≤ 0.5 stability); timestep set by the faster-diffusing material.",
+    implementation:
+      "dt = 0.001892 s; documented Fourier number Fo = 0.4 (≤ 0.5 stability), but the documented dt, dz and α imply Fo≈0.025 (Si-C) / 0.035 (graphite) — a documented inconsistency; stability holds either way. Timestep set by the faster-diffusing material.",
     evidence: "Repository README.",
   },
   {
@@ -103,25 +104,39 @@ export const thermalStages: ProjectStage[] = [
   {
     id: "cooling",
     label: "06 / Cooling & throttle",
-    purpose: "Compare natural convection with forced cooling and apply a 45 °C throttle threshold.",
+    purpose: "Compare natural convection with higher-convection cooling scenarios and apply a 45 °C throttle threshold.",
     implementation:
-      "Natural convection h = 2.5 W/(m²·K) (sealed chassis); forced airflow / vapour chamber h ≥ 6.0 W/(m²·K); throttle threshold 45 °C.",
+      "Natural convection h = 2.5 W/(m²·K) (sealed chassis); h = 6.0 W/(m²·K) mixed convection / partial spreading; h = 12.0 W/(m²·K) forced airflow / vapour chamber; throttle threshold 45 °C. No onset published for h ≥ 6.0 W/(m²·K).",
     evidence: "Repository README.",
   },
 ];
 
 export const thermalConditions = [
   "1D transverse conduction through an 8 mm pouch cell slab.",
-  "N = 20 nodes; dz = 0.4211 mm; dt = 0.001892 s; Fo = 0.4 (≤ 0.5 stability).",
+  "N = 20 nodes; dz = 0.4211 mm; dt = 0.001892 s; documented Fo = 0.4 (≤ 0.5 stability) — the documented dt, dz and α imply Fo≈0.025 (Si-C) / 0.035 (graphite), a documented inconsistency; stability holds either way.",
   "Timestep set by the faster-diffusing material.",
   "Volumetric heat generation: ohmic + irreversible + entropic; q_nominal = 100,000 W/m³.",
   "100 W fast charge; I = 10 A (4C–5C on 2500 mAh/cell × 2); R_int ≈ 0.05 Ω; q_ohm = 5 W; ~7 W total thermal load.",
   "Convective boundary cooling; throttle threshold 45 °C.",
+  "h = 6.0 W/(m²·K): mixed convection / partial spreading.",
+  "h = 12.0 W/(m²·K): forced airflow / vapour chamber.",
+  "No onset published for h ≥ 6.0 W/(m²·K).",
 ];
 
 export const coolingScenarios = [
   { id: "natural", label: "Natural convection", value: "h = 2.5 W/(m²·K)", note: "sealed chassis" },
-  { id: "forced", label: "Forced airflow / vapour chamber", value: "h ≥ 6.0 W/(m²·K)", note: "documented condition; no onset time published" },
+  {
+    id: "mixed",
+    label: "Mixed convection / partial spreading",
+    value: "h = 6.0 W/(m²·K)",
+    note: "documented condition; no onset published for h ≥ 6.0 W/(m²·K)",
+  },
+  {
+    id: "forced",
+    label: "Forced airflow / vapour chamber",
+    value: "h = 12.0 W/(m²·K)",
+    note: "documented condition; no onset published for h ≥ 6.0 W/(m²·K)",
+  },
 ];
 
 export interface ThermalBarDataset {
@@ -187,41 +202,6 @@ export const documentedThermalDatasets: ThermalBarDataset[] = [
   },
 ];
 
-/**
- * Illustrative contour geometry committed for the DOM instrument. Every band
- * is derived from the documented series above (documented value / documented
- * maximum for that metric), never from an invented temperature field. The
- * numbers are SVG user units — schematic spacing, not measured distances,
- * temperatures or a spatial field.
- */
-export interface ThermalContourSpacing {
-  datasetId: string;
-  halfWidths: readonly [number, number, number];
-  basis: string;
-}
-
-function contourBands(series: { label: string; value: number }[]): [number, number, number] {
-  const values = series.map((row) => row.value).sort((a, b) => a - b);
-  const maximum = values[values.length - 1];
-  const ratios = values.map((value) => value / maximum);
-  const middle = (ratios[0] + ratios[ratios.length - 1]) / 2;
-  return [ratios[0], middle, ratios[ratios.length - 1]].map(
-    (ratio) => Number((154 * ratio).toFixed(2)),
-  ) as [number, number, number];
-}
-
-export const contourSpacings: Record<string, ThermalContourSpacing> =
-  Object.fromEntries(
-    documentedThermalDatasets.map((dataset) => [
-      dataset.id,
-      {
-        datasetId: dataset.id,
-        halfWidths: contourBands(dataset.series),
-        basis: `${dataset.title}: documented values from ${dataset.provenance}`,
-      },
-    ]),
-  );
-
 export interface UnavailableThermalSeries {
   id: string;
   title: string;
@@ -245,27 +225,35 @@ export const unavailableThermalSeries: UnavailableThermalSeries[] = [
     id: "forced-onset",
     title: "Throttle onset under forced cooling",
     reason:
-      "The h ≥ 6.0 W/(m²·K) scenario is described but no onset time is published; no value is estimated here.",
+      "The h = 6.0 W/(m²·K) mixed-convection / partial-spreading scenario and the h = 12.0 W/(m²·K) forced-airflow / vapour-chamber scenario are described, but no onset time is published for h ≥ 6.0 W/(m²·K); no value is estimated here.",
+  },
+  {
+    id: "intermediate-si-c-fractions",
+    title: "Intermediate Si-C fractions / blended anodes",
+    reason:
+      "No intermediate Si-C fraction or blended-anode dataset was supplied with the repository documentation. No value is estimated or interpolated here.",
   },
 ];
 
 /**
  * Documented values used as annotations on the illustrative cross-section.
  * The drawing itself is schematic; none of these fields is a measured spatial
- * temperature field or a fabricated contour value.
+ * temperature field.
  */
 export const thermalGeometryAnnotations = {
   slab: "8 mm pouch cell slab",
   nodes: "N = 20 nodes",
   spacing: "dz = 0.4211 mm",
   timestep: "dt = 0.001892 s",
-  fourier: "Fo = 0.4 (≤ 0.5 stability)",
+  fourier:
+    "Fo = 0.4 documented (≤ 0.5 stability); documented dt/dz/α imply Fo≈0.025 (Si-C) / 0.035 (graphite) — documented inconsistency, stability holds",
   heatLoad: "100 W fast charge · I = 10 A",
   threshold: "45 °C throttle threshold",
   convectionNatural: "h = 2.5 W/(m²·K)",
-  convectionForced: "h ≥ 6.0 W/(m²·K)",
+  convectionMixed: "h = 6.0 W/(m²·K)",
+  convectionForced: "h = 12.0 W/(m²·K)",
   illustrativeNote:
-    "Illustrative geometry — no spatial temperature-field data was supplied. Cross-section strata, node marks and contour lines are schematic; no contour value is asserted.",
+    "Illustrative geometry — no spatial temperature-field data was supplied. Cross-section strata and node marks are schematic; no spatial temperature field is shown.",
 } as const;
 
 /**

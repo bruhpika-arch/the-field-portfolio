@@ -104,7 +104,7 @@ export const evidenceNodes: EvidenceNode[] = [
     stage: "Synthetic validation (V2.4)",
     summary: "The approved workflow is exercised against deliberately mismatched synthetic data.",
     detail:
-      "A synthetic end-to-end validation stage tests the workflow on deliberately mismatched synthetic data. The closed loop (V2.6) is gated on V2.1–V2.4 and has NOT started.",
+      "A synthetic end-to-end validation stage tests the workflow on deliberately mismatched synthetic data. V2.5 was formally closed (2026-12-13) with its exit criterion unmet, and the closed loop (V2.6) remains hard-gated on that criterion and has NOT started.",
     fields: [
       { label: "Processing stage", value: "Synthetic end-to-end validation; simulation / export commands." },
       { label: "Model mapping", value: "Approved-only PyBaMM parameter export." },
@@ -116,10 +116,10 @@ export const evidenceNodes: EvidenceNode[] = [
 
 export const evidenceEdges: EvidenceEdge[] = [
   { source: "literature", target: "extraction", label: "passages with locators" },
-  { source: "extraction", target: "representation", label: "provenance-bearing candidates" },
-  { source: "representation", target: "validation", label: "nine-field dossier" },
-  { source: "validation", target: "representation", label: "human approval gate" },
-  { source: "validation", target: "integration", label: "approved parameters" },
+  { source: "extraction", target: "validation", label: "provenance-bearing candidates" },
+  { source: "validation", target: "representation", label: "validated candidates for dossier" },
+  { source: "representation", target: "validation", label: "human approval gate" },
+  { source: "representation", target: "integration", label: "approved parameters" },
   { source: "integration", target: "validation", label: "observability feedback" },
 ];
 
@@ -178,26 +178,26 @@ export const parallmStages: ProjectStage[] = [
   {
     id: "closed-loop",
     label: "08 / Closed loop (V2.6) — not started",
-    purpose: "A documented future stage, gated on V2.1–V2.4.",
+    purpose: "A documented future stage. V2.5 was formally closed (2026-12-13) with its exit criterion unmet; V2.6 stays hard-gated on that criterion.",
     caveat: "This stage has NOT started and is not presented as implemented.",
   },
 ];
 
 export const parallmBenchmark: ProjectResult = {
   statement:
-    "In a 37-item benchmark across six documents (three runs), the oracle-located LLM arm achieved 94.6% value-extraction and 92.8% provenance accuracy.",
-  source: "CV / repository documentation",
+    "In a 37-item benchmark across six documents (three runs), the oracle-located LLM arm achieved 0.946 ± 0.022 value-extraction and 0.928 ± 0.026 provenance accuracy (all-37 aggregate).",
+  source: "Repository BENCHMARK_RESULTS (v3, oracle-located vs real BM25)",
   caveat:
-    "Evaluation used supplied evidence windows rather than end-to-end retrieval. No experimental validation is claimed.",
+    "The oracle supplied ±260-character probe windows centred on the answer — not end-to-end retrieval, and this score must not be read as real-retrieval performance. The real-BM25 LLM arm in the same benchmark scored far lower (value extraction 0.573 ± 0.037). No experimental validation is claimed.",
 };
 
 /** Prototype status and the documented role of the language model. */
 export const parallmStatus = {
-  release: "v0.1.0-beta.1",
-  inProgress: "v0.2 in progress",
+  release: "v0.1.0-beta.1 (published wheel)",
+  inProgress: "v0.2.0b1 current upstream; v0.3 milestones integrated",
   llmRole: "Evidence interpreter and workflow orchestrator",
   numericPaths: "All numeric decision paths are deterministic",
-  closedLoop: "V2.6 closed loop — not started",
+  closedLoop: "V2.6 closed loop — not started (hard-gated on V2.5 exit criterion, unmet)",
   validation: "No experimental validation is claimed",
 } as const;
 

@@ -40,16 +40,26 @@ export const engineStages: ProjectStage[] = [
   },
   {
     id: "finetune",
-    label: "04 / Model fine-tuning & RAG",
-    purpose: "Supervised fine-tuning and retrieval augmentation adapt a small open model to the corpus.",
+    label: "04 / Offline fine-tuning (SFT + QLoRA)",
+    purpose:
+      "Offline supervised fine-tuning adapts a small open model to the corpus before any query is served. This is a build-time stage, not part of the query-time path.",
     implementation:
-      "SFT with synthetic QA generation (~5,300 pairs); QLoRA fine-tuning of Phi-3-mini; vectorization in ChromaDB with all-MiniLM-L6-v2.",
-    technologies: ["SFT", "synthetic QA", "QLoRA", "Phi-3-mini", "ChromaDB", "all-MiniLM-L6-v2"],
+      "SFT with synthetic QA generation (~5,300 pairs); QLoRA fine-tuning of Phi-3-mini. Runs offline at build time.",
+    technologies: ["SFT", "synthetic QA", "QLoRA", "Phi-3-mini"],
+    evidence: "Repository README architecture description.",
+  },
+  {
+    id: "indexing",
+    label: "05 / Indexing & retrieval store",
+    purpose:
+      "Build-time indexing vectorizes the structured chunks into the retrieval store that query-time retrieval later searches. Indexing builds the store; retrieval runs at query time.",
+    implementation: "Vectorization in ChromaDB with all-MiniLM-L6-v2 embeddings.",
+    technologies: ["ChromaDB", "all-MiniLM-L6-v2", "vector index"],
     evidence: "Repository README architecture description.",
   },
   {
     id: "presentation",
-    label: "05 / Presentation & API",
+    label: "06 / Presentation & API",
     purpose: "A backend API and web frontend expose the assistant.",
     implementation: "FastAPI backend and Next.js frontend.",
     technologies: ["FastAPI", "Next.js"],

@@ -21,7 +21,7 @@ export const projects: Project[] = [
     tags: ["PyBaMM", "provenance", "parameterisation", "LLM workflow", "research prototype"],
     overview: [
       "The repository README names the system PARALLM: “Provenance-grounded parameter assembly for PyBaMM”. The documented display title for this station is ParaLLM-PyBaMM.",
-      "Research prototype v0.1.0-beta.1 is released; v0.2 is in progress. The LLM is an evidence interpreter and workflow orchestrator, never an oracle for electrochemical constants.",
+      "Research prototype v0.1.0-beta.1 is the published release; upstream HEAD is v0.2.0b1 with v0.3 milestones integrated. The LLM is an evidence interpreter and workflow orchestrator, never an oracle for electrochemical constants.",
       "No experimental validation is claimed. Results are reported from the owner's CV and repository documentation only.",
     ],
     methodology: [
@@ -43,9 +43,9 @@ export const projects: Project[] = [
       parallmBenchmark,
       {
         statement:
-          "Released research prototype v0.1.0-beta.1; the v0.2 stage line is documented as in progress.",
+          "Published release v0.1.0-beta.1; upstream HEAD is v0.2.0b1 with v0.3 milestones integrated. V2.5 was formally closed (2026-12-13) with its exit criterion unmet.",
         source: "Repository documentation",
-        caveat: "V2.6 closed loop is gated on V2.1–V2.4 and has NOT started.",
+        caveat: "V2.6 closed loop is hard-gated on the unmet V2.5 exit criterion and has NOT started.",
       },
     ],
     links: [
@@ -62,7 +62,7 @@ export const projects: Project[] = [
       "No experimental validation is claimed.",
       "The 37-item benchmark used supplied evidence windows, not end-to-end retrieval.",
       "An optimization result is never proof of identifiability; synthetic recovery is never experimental validation.",
-      "Closed loop V2.6 is gated on V2.1–V2.4 and has NOT started.",
+      "Closed loop V2.6 is hard-gated on the unmet V2.5 exit criterion (V2.5 formally closed 2026-12-13) and has NOT started.",
       "No public example parameter name or unit was supplied, so none is displayed.",
     ],
   },
@@ -136,15 +136,14 @@ export const projects: Project[] = [
     overview: [
       "The repository README describes an NTGK (Newman–Tiedemann–Gu–Kim) multiscale thermal framework coupled with the Explicit Finite Difference Method (EFDM).",
       "The model resolves 1D transverse conduction through an 8 mm pouch cell slab, with volumetric heating (ohmic + irreversible + entropic) and convective boundary cooling.",
-      `Documented material properties: Si-C diffusivity ≈ 2.38×10⁻⁶ m²/s, specific heat 900 J/(kg·K), conductivity 4.5 W/(m·K); graphite diffusivity ≈ 3.24×10⁻⁶ m²/s, specific heat 700 J/(kg·K), conductivity 5.0 W/(m·K).`,
+      `Documented material properties: Si-C diffusivity ≈ ${materials[0].diffusivity}×10⁻⁶ m²/s, specific heat ${materials[0].specificHeat} J/(kg·K), conductivity ${materials[0].conductivity} W/(m·K); graphite diffusivity ≈ ${materials[1].diffusivity}×10⁻⁶ m²/s, specific heat ${materials[1].specificHeat} J/(kg·K), conductivity ${materials[1].conductivity} W/(m·K).`,
     ],
     methodology: thermalStages.map((stage) => `${stage.label}: ${stage.purpose} ${stage.implementation ?? ""}`.trim()),
     tools: ["NTGK", "Explicit Finite Difference Method", "console model", "Apache ECharts (presentation)"],
     stages: thermalStages,
     results: [
       {
-        statement:
-          "Repository-documented example console output (not experimental data): Si-C at h = 2.5 W/(m²·K), throttle ON at t = 72.34 s, T_core = 45.01 °C; graphite at h = 2.5 W/(m²·K), throttle ON at t = 58.12 s, T_core = 45.03 °C.",
+        statement: `Repository-documented example console output (not experimental data): ${materials[0].label} at ${materials[0].documentedThrottle?.convection}, throttle ON at t = ${materials[0].documentedThrottle?.onsetSeconds} s, T_core = ${materials[0].documentedThrottle?.coreTemperatureC} °C; ${materials[1].label} at ${materials[1].documentedThrottle?.convection}, throttle ON at t = ${materials[1].documentedThrottle?.onsetSeconds} s, T_core = ${materials[1].documentedThrottle?.coreTemperatureC} °C.`,
         source: "Repository README — documented example output",
         caveat: "Illustrative console output from the repository, not experimental measurements.",
       },
