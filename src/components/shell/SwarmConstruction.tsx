@@ -61,6 +61,21 @@ const CAMERA_KEYS = new Set([
   " ",
   "Spacebar",
 ]);
+/** Scroll keys also finish the construction (audit F-03): the proxies are
+ *  positioned for the hero at rest, so any scroll-key travel desyncs them.
+ *  Tab stays exempt (focus navigation during the intro remains possible). */
+const SCROLL_KEYS = new Set([
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  " ",
+  "Spacebar",
+]);
 const EDITABLE =
   'input, textarea, select, [contenteditable="true"], [role="textbox"]';
 const INTERACTIVE =
@@ -929,7 +944,13 @@ export function SwarmConstruction() {
         finish(true);
         return;
       }
-      if (!CAMERA_KEYS.has(event.key)) finish(true);
+      if (!CAMERA_KEYS.has(event.key) || SCROLL_KEYS.has(event.key)) finish(true);
+    };
+    // Audit F-03: the proxy layer is position:fixed over the hero's rest
+    // coordinates, so the first native scroll desyncs every proxy. Finish
+    // (and clear the proxies) as soon as the visitor actually scrolls.
+    const onScroll = () => {
+      if (window.scrollY > 0) finish(true);
     };
     const onResize = () => finish(true);
     const onPageHide = () => {
@@ -937,11 +958,13 @@ export function SwarmConstruction() {
     };
 
     window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
     window.addEventListener("pagehide", onPageHide);
 
     return () => {
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pagehide", onPageHide);
       hero?.removeEventListener("pointerdown", onTouch);

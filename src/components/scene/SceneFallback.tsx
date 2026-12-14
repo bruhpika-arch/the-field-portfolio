@@ -20,18 +20,6 @@ const svgStyle: CSSProperties = {
   display: "block",
 };
 
-const visuallyHidden: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
-
 const DEG = Math.PI / 180;
 /** Quantise computed SVG numbers so SSR and client serialise identically. */
 const q = (value: number) => Math.round(value * 100) / 100;
@@ -67,16 +55,18 @@ function arcPath(arc: ArcSpec): string {
   return `M ${from.x.toFixed(2)} ${from.y.toFixed(2)} A ${arc.rx} ${arc.ry} ${arc.rotation} ${large} 1 ${to.x.toFixed(2)} ${to.y.toFixed(2)}`;
 }
 
+// Mirrors the current ApertureAssembly constants (audit F-02): exactly two
+// gimbal bands (r2.3 arcs 35°–185° offset upper-left; r1.88 arcs 170°–300°
+// offset lower-right) — the former third band and the three inner arcs are
+// gone, as are the frosted measurement planes (removed from the 3D scene).
 const GIMBAL: ArcSpec[] = [
-  { rx: 224, ry: 172, start: 20, end: 205, rotation: -6, dx: -30, dy: 14 },
-  { rx: 184, ry: 144, start: 105, end: 330, rotation: 11, dx: 28, dy: -8 },
-  { rx: 202, ry: 154, start: 265, end: 350, rotation: 21, dx: -10, dy: 4 },
+  { rx: 224, ry: 172, start: 35, end: 185, rotation: -6, dx: -30, dy: 14 },
+  { rx: 184, ry: 144, start: 170, end: 300, rotation: 11, dx: 28, dy: -8 },
 ];
 
+// One inner scale ring (r1.58, arcs 24°–216°) with its etched ticks.
 const INNER: ArcSpec[] = [
-  { rx: 108, ry: 84, start: 18, end: 76, rotation: -4 },
-  { rx: 126, ry: 97, start: 142, end: 202, rotation: 9 },
-  { rx: 142, ry: 110, start: 266, end: 324, rotation: -13 },
+  { rx: 154, ry: 118, start: 24, end: 216, rotation: -4 },
 ];
 
 // Precomputed once from fixed trigonometry — identical on server and client.
@@ -134,13 +124,7 @@ export default function SceneFallback({ className }: { className?: string }) {
           ))}
         </g>
 
-        {/* Suspended frosted measurement planes. */}
-        <g style={{ fill: "var(--frost)", fillOpacity: 0.045, stroke: "var(--alloy)", strokeOpacity: 0.28, strokeWidth: 1 }}>
-          <rect x="374" y="150" width="84" height="148" rx="1" transform={`rotate(-4 ${CENTRE.x} ${CENTRE.y})`} />
-          <rect x="394" y="350" width="142" height="70" rx="1" transform={`rotate(-11 ${CENTRE.x} ${CENTRE.y})`} />
-        </g>
-
-        {/* Three offset partial gimbal bands with visible end caps. */}
+        {/* Two offset partial gimbal bands with visible end caps. */}
         <g style={{ fill: "none", stroke: "var(--alloy)", strokeWidth: 10, strokeLinecap: "butt", strokeOpacity: 0.78 }}>
           {GIMBAL.map((arc, index) => (
             <path key={index} d={arcPath(arc)} strokeOpacity={index === 1 ? 0.58 : 0.78} />
@@ -152,7 +136,7 @@ export default function SceneFallback({ className }: { className?: string }) {
           ))}
         </g>
 
-        {/* Segmented inner scale and etched ticks. */}
+        {/* Single inner scale ring and its etched ticks. */}
         <g style={{ fill: "none", stroke: "var(--alloy)", strokeWidth: 5, strokeOpacity: 0.5 }}>
           {INNER.map((arc, index) => (
             <path key={index} d={arcPath(arc)} />
@@ -182,9 +166,6 @@ export default function SceneFallback({ className }: { className?: string }) {
           <circle cx={TIP.x} cy={TIP.y} r="3.5" />
         </g>
       </svg>
-      <span style={visuallyHidden}>
-        Aperture measurement field with three research stations: evidence provenance, knowledge engine and thermal field.
-      </span>
     </div>
   );
 }

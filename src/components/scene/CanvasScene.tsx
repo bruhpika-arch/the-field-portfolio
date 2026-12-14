@@ -20,7 +20,6 @@ import { ArrivalProvider } from "./arrival";
 import { CameraRig } from "./CameraRig";
 import { LivingField } from "./LivingField";
 import { detectSoftwareWebGL, SOFTWARE_DPR, type SceneQuality } from "./quality";
-import { StationApparatus } from "./StationApparatus";
 import { AnchorProjector } from "./AnchorProjector";
 import { useSceneResources } from "./resources";
 
@@ -128,11 +127,8 @@ export default function CanvasScene() {
               </Momentum>
             </AssemblyRig>
           </group>
-          {/* The inspector's DOM instrument owns the stage; the 3D station
-              trio behind it read as ghost planes under the dock. */}
-          <group visible={state.sceneMode !== "inspector"}>
-            <StationApparatus resources={resources} />
-          </group>
+          {/* Atmospheric-only (audit F-01): StationApparatus is deliberately
+              not mounted on any route. The file stays in the repo, unmounted. */}
           <DisintegrationBurst />
           <TunnelTransition compact={software || state.media !== "desktop"} />
           <StationCarousel resources={resources} compact={software || state.media !== "desktop"} />

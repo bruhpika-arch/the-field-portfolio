@@ -1,5 +1,16 @@
 "use client";
 
+/**
+ * Unmounted since the atmospheric-only decision (2026-12-14 audit F-01):
+ * this apparatus was never visible on any route (scene mode "stations"
+ * only occurs on /research, which mounts no canvas). Retained in the repo
+ * for a possible future /research mount — do not import. The exported
+ * `stationOffset` / `STATION_LAYOUT` helpers intentionally stay: the
+ * forbidden-in-this-sprint motion effects (DisintegrationBurst,
+ * TunnelTransition) still import `stationOffset`, so removing it would
+ * break the build.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import * as THREE from "three";

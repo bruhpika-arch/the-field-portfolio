@@ -22,18 +22,28 @@ export interface SceneMountProps {
  * The canvas is decorative; all critical information exists as DOM text.
  */
 export default function SceneMount({ className }: SceneMountProps) {
-  const { state } = useField();
+  const field = useField();
+  const { state } = field;
+  // Guarded consumption of the manager-owned hydration flag (audit item 5):
+  // exposed top-level on the context (or, defensively, on state); absent in
+  // older shapes/test doubles, where we assume hydrated rather than block.
+  const preferenceHydrated =
+    (field as { preferenceHydrated?: boolean }).preferenceHydrated ??
+    (state as unknown as { preferenceHydrated?: boolean }).preferenceHydrated ??
+    true;
   const [supported, setSupported] = useState<boolean | null>(null);
 
   useEffect(() => {
     // OFF is a static site: never probe WebGL, never mount the canvas, never
     // start a ticker or write either bus. The fallback is aria-hidden and all
-    // critical copy already lives in DOM.
-    if (state.motionOff) return;
+    // critical copy already lives in DOM. Likewise, do not probe or import
+    // the canvas until the stored preference has hydrated (audit item 5) —
+    // the pre-hydration default could be exactly wrong for this visitor.
+    if (state.motionOff || !preferenceHydrated) return;
     // Deferred so the static fallback paints first and React can batch the swap.
     const frame = requestAnimationFrame(() => setSupported(hasWebGL()));
     return () => cancelAnimationFrame(frame);
-  }, [state.motionOff]);
+  }, [state.motionOff, preferenceHydrated]);
 
   return (
     <div
@@ -47,7 +57,11 @@ export default function SceneMount({ className }: SceneMountProps) {
       data-scene-mount="true"
     >
       <SceneErrorBoundary>
-        {!state.motionOff && supported ? <CanvasScene /> : <SceneFallback />}
+        {preferenceHydrated && !state.motionOff && supported ? (
+          <CanvasScene />
+        ) : (
+          <SceneFallback />
+        )}
       </SceneErrorBoundary>
     </div>
   );

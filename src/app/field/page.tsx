@@ -89,14 +89,16 @@ export default function FieldPage() {
               trackTo={-0.015}
             />
           </IrisReveal>
-          {/* Real, non-visual phase anchors. Position:absolute keeps them out
-              of flow, so the composition and document height are unchanged. */}
-          <h2 id="phase-threshold" className="field-sr-only" aria-current="step">
+          {/* Real, non-visual phase anchors (audit F-05: demoted from h2 so
+              they no longer pollute the heading outline; ids kept for
+              PhaseReadout). Position:absolute keeps them out of flow, so
+              the composition and document height are unchanged. */}
+          <p id="phase-threshold" className="field-sr-only">
             Phase 00 — Threshold: observation field at rest.
-          </h2>
-          <h2 id="phase-observation" className="field-sr-only">
+          </p>
+          <p id="phase-observation" className="field-sr-only">
             Phase 01 — Observation: apparatus establishing.
-          </h2>
+          </p>
           <KineticText
             as="p"
             className={styles.discipline}
@@ -136,9 +138,9 @@ export default function FieldPage() {
           from the hero straight into the stations section below — no
           printed waypoint blocks, no extra scroll length. */}
       <div className="field-sr-only">
-        <h2 id="waypoint-approach">Waypoint 01 — Approach: the camera closes on the aperture.</h2>
-        <h2 id="waypoint-between">Waypoint 02 — Between structures: past the gimbal arcs toward the stations.</h2>
-        <h2 id="waypoint-stations">Waypoint 03 — Stations: evidence, knowledge and thermal apparatuses below.</h2>
+        <p id="waypoint-approach" className="field-sr-only">Waypoint 01 — Approach: the camera closes on the aperture.</p>
+        <p id="waypoint-between" className="field-sr-only">Waypoint 02 — Between structures: past the gimbal arcs toward the stations.</p>
+        <p id="waypoint-stations" className="field-sr-only">Waypoint 03 — Stations: evidence, knowledge and thermal apparatuses below.</p>
       </div>
 
       <section className={styles.traverse} aria-labelledby="traverse-title">
@@ -156,18 +158,18 @@ export default function FieldPage() {
                 scaleTo={0.985}
               />
             </IrisReveal>
-            <h2 id="phase-calibration" className="field-sr-only">
+            <p id="phase-calibration" className="field-sr-only">
               Phase 02 — Calibration: probe active.
-            </h2>
-            <h2 id="phase-stations" className="field-sr-only">
+            </p>
+            <p id="phase-stations" className="field-sr-only">
               Phase 03 — Research stations.
-            </h2>
-            <h2 id="phase-profile" className="field-sr-only">
+            </p>
+            <p id="phase-profile" className="field-sr-only">
               Phase 04 — Profile: field retreats.
-            </h2>
-            <h2 id="phase-signal" className="field-sr-only">
+            </p>
+            <p id="phase-signal" className="field-sr-only">
               Phase 05 — Signal: open channel.
-            </h2>
+            </p>
             <KineticText
               as="p"
               text="Each station is a self-contained body of work with its own evidence structure. Open the index or enter an inspector directly."

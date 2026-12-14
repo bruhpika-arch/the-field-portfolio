@@ -1,9 +1,8 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef } from "react";
-import { gsap } from "gsap";
 import { Environment, Lightformer } from "@react-three/drei";
-import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useField } from "@/components/field-provider";
 import { animated } from "@/components/motion/animation-guard";
@@ -12,7 +11,6 @@ import { tokens } from "@/lib/tokens";
 import { useArrival } from "./arrival";
 import {
   createArcBandGeometry,
-  createDatumGeometry,
   createEtchedTicks,
   type ArcBandSpec,
   type TickArcSpec,
@@ -27,7 +25,6 @@ type MemberKey = "alloy" | "alloyDark" | "probe";
 type Vec3 = [number, number, number];
 
 const DEG = Math.PI / 180;
-const SIX_DEG = 6 * DEG;
 /** Sawtooth with a short, soft return: a near-constant change across any
  * 500 ms window, so the ambient loop stays legible without a strobe. */
 const shimmerWave = (x: number) => {
@@ -81,8 +78,8 @@ const HeroEnvironment = memo(function HeroEnvironment() {
 });
 
 /**
- * Three offset, partial gimbal bands. None closes into a full circle, and
- * no two share a plane: compound tilts plus unequal radii/centres keep the
+ * Two offset, partial gimbal bands. Neither closes into a full circle, and
+ * they share no plane: compound tilts plus unequal radii/centres keep the
  * arcs intersecting in depth instead of nesting into a flat wheel. Bands
  * are wide enough (0.15–0.17 radial) to catch specular breaks face-on.
  */
@@ -150,8 +147,7 @@ const PROBE_SEGMENTS: ReadonlyArray<readonly [Vec3, Vec3]> = [
  * values plus bounded delta-time ambient oscillation after handoff.
  */
 export function ApertureAssembly({ resources }: { resources: SceneResources }) {
-  const { state, motionBus, setHovered, setSelected, setActiveStation, setInspectorOpen } =
-    useField();
+  const { state, motionBus } = useField();
   const { valuesRef } = useArrival();
   const iris = useIrisReveal();
   const invalidate = useThree((s) => s.invalidate);
@@ -176,10 +172,6 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
     [],
   );
   const etchedTicks = useMemo(() => createEtchedTicks(ticks), [ticks]);
-  const planeDatums = useMemo(
-    () => [createDatumGeometry(1.6, 2.4), createDatumGeometry(2, 1.2)],
-    [],
-  );
   const tickSweep = useMemo(() => createSweepMaterial("ticks") as SweepMaterial, []);
   const lensSweep = useMemo(() => createSweepMaterial("lens") as SweepMaterial, []);
   // The hero's frosted surfaces get their own material so ambient light
@@ -216,34 +208,26 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
     lens.envMapIntensity = 1.25;
     return { alloy, alloyDark, probe, ceramic, glacier, lens };
   }, [resources.materials]);
-  const planeSweeps = useMemo(
-    () => [createSweepMaterial("plane"), createSweepMaterial("plane")],
-    [],
-  ) as SweepMaterial[];
   const tickSweepRef = useRef<SweepMaterial>(tickSweep);
   const lensSweepRef = useRef<SweepMaterial>(lensSweep);
   const heroFrostRef = useRef(heroFrost);
-  const planeSweepsRef = useRef<SweepMaterial[]>(planeSweeps);
   useEffect(() => {
     tickSweepRef.current = tickSweep;
     lensSweepRef.current = lensSweep;
     heroFrostRef.current = heroFrost;
-    planeSweepsRef.current = planeSweeps;
-  }, [tickSweep, lensSweep, heroFrost, planeSweeps]);
+  }, [tickSweep, lensSweep, heroFrost]);
 
   const disposables = useMemo(
     () => [
       ...gimbal,
       ...inner,
       etchedTicks,
-      ...planeDatums,
       tickSweep,
       lensSweep,
       heroFrost,
       ...Object.values(heroMaterials),
-      ...planeSweeps,
     ],
-    [gimbal, inner, etchedTicks, planeDatums, tickSweep, lensSweep, heroFrost, heroMaterials, planeSweeps],
+    [gimbal, inner, etchedTicks, tickSweep, lensSweep, heroFrost, heroMaterials],
   );
   useDispose(disposables);
 
@@ -253,65 +237,19 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
   const coreRef = useRef<THREE.Group | null>(null);
   const irisRefs = useRef<Array<THREE.Mesh | null>>([]);
   const tipRef = useRef<THREE.Mesh | null>(null);
-  const planesRef = useRef<Array<THREE.Group | null>>([]);
   const innerRefs = useRef<Array<THREE.Group | null>>([]);
   const jointRefs = useRef<Array<THREE.Mesh | null>>([]);
   const collarRef = useRef<THREE.Mesh | null>(null);
   const counterRef = useRef<THREE.Mesh | null>(null);
-  const planeState = useRef({ separation: 0 });
-  const gimbalC = useRef({ base: 0, step: 0 });
 
   useEffect(() => {
     invalidate();
   }, [active, invalidate]);
 
-  // Gimbal C is GSAP-owned: a 6° indexed step over 5 s, then an 8 s dwell.
-  // Reduced motion never creates the tween and keeps the step at zero.
-  useEffect(() => {
-    const step = gimbalC.current;
-    step.base = 0;
-    step.step = 0;
-    if (!full) {
-      invalidate();
-      return;
-    }
-    const tween = gsap.to(step, {
-      step: SIX_DEG,
-      duration: 5,
-      ease: "power1.inOut",
-      repeat: -1,
-      repeatDelay: 8,
-      overwrite: "auto",
-      onRepeat: () => {
-        step.base += SIX_DEG;
-      },
-    });
-    return () => {
-      tween.kill();
-    };
-  }, [full, invalidate]);
-
-  // CALIBRATION planes separate over 700 ms, the horizontal plane trailing
-  // by 140 ms; reversing scroll reconnects them. GSAP owns only the scalar.
-  const calibrating = state.scrollProgress >= 0.22 && state.scrollProgress <= 0.42;
-  useEffect(() => {
-    if (!full) {
-      planeState.current.separation = 0;
-      invalidate();
-      return;
-    }
-    const tween = gsap.to(planeState.current, {
-      separation: calibrating ? 1 : 0,
-      duration: 0.7,
-      ease: "power2.inOut",
-      overwrite: "auto",
-      onUpdate: invalidate,
-      onComplete: invalidate,
-    });
-    return () => {
-      tween.kill();
-    };
-  }, [calibrating, full, invalidate]);
+  // Audit F-05 dead choreography removed: the former gimbal-C tween drove
+  // `gimbalRefs[2]`, which never exists (GIMBAL has two bands), and the
+  // calibration-plane tween drove `planesRef` entries no mesh ever
+  // registered (the planes were removed from the JSX earlier).
 
   useFrame(() => {
     const v = valuesRef.current;
@@ -353,16 +291,6 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
         GIMBAL[1].offset[2] * lockedB,
       );
     }
-    const gC = gimbalRefs.current[2];
-    if (gC) {
-      gC.rotation.set(
-        GIMBAL[2].tilt[0],
-        GIMBAL[2].tilt[1],
-        GIMBAL[2].tilt[2] + (v.gimbalC - 1) * -2 * DEG + gimbalC.current.base + gimbalC.current.step,
-      );
-      gC.scale.setScalar(0.985 + 0.015 * v.gimbalC);
-    }
-
     // Inner scale ring sweeps into alignment as gimbal B settles.
     for (let i = 0; i < innerRefs.current.length; i += 1) {
       const ring = innerRefs.current[i];
@@ -440,18 +368,6 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
       );
     }
 
-    // Calibration planes: +0.17 z / -0.17 y with a 140 ms lead/lag.
-    const sep = planeState.current.separation;
-    if (planesRef.current[0]) {
-      planesRef.current[0].position.z = 0.26 + 0.17 * Math.min(1, sep * 1.2);
-      planesRef.current[0].scale.setScalar(0.96 + 0.04 * v.planes);
-    }
-    if (planesRef.current[1]) {
-      const trailing = Math.max(0, (sep - 0.14) / 0.86);
-      planesRef.current[1].position.y = -0.62 - 0.1 * trailing;
-      planesRef.current[1].scale.setScalar(0.96 + 0.04 * v.planes);
-    }
-
     // Frosted surfaces gently catch the ambient light within the approved
     // 0.12–0.18 alpha range. A soft sawtooth keeps a near-constant change
     // across any 500 ms window without a strobe or a sine's dead phase.
@@ -466,27 +382,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
     lensSweepRef.current.uniforms.uBeatSweep.value = v.beatSweep;
     lensSweepRef.current.uniforms.uAmbientSweep.value = ambient;
     lensSweepRef.current.uniforms.uAmbientSweep2.value = -1;
-
-    // A narrow travelling highlight crosses each measurement surface on a
-    // short, deliberate cadence. This is a specular pass, never a new hue or
-    // glow, and it is the legible frame-to-frame anchor at rest.
-    for (let i = 0; i < planeSweepsRef.current.length; i += 1) {
-      const uniforms = planeSweepsRef.current[i].uniforms;
-      uniforms.uBeatSweep.value = v.beatSweep;
-      const sweepCycle = (time + i * 0.5) % 1.4;
-      const secondCycle = (time * 1.17 + 0.62 + i * 0.35) % 1.4;
-      uniforms.uAmbientSweep.value = full && sweepCycle < 1.15 ? sweepCycle / 1.15 : -1;
-      uniforms.uAmbientSweep2.value = full && secondCycle < 1.15 ? secondCycle / 1.15 : -1;
-    }
   });
-
-  const clearFocus = (event: ThreeEvent<MouseEvent>) => {
-    event.stopPropagation();
-    setSelected(null);
-    setActiveStation(null);
-    setInspectorOpen(false);
-    invalidate();
-  };
 
   const g = resources.geometries;
   const m = resources.materials;
@@ -497,8 +393,7 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
       {/* No frosted measurement planes: the translucent slabs read as grey
           rectangles floating in front of the object and flattened the
           composition. Subtraction first — the arcs, gantry, core and probe
-          carry the silhouette alone. (planesRef separation state remains
-          for arrival values but no longer has meshes to move.) */}
+          carry the silhouette alone. */}
 
       {/* Machined gimbal bands — each has its own centre, tilt and end caps. */}
       {GIMBAL.map((band, index) => (
@@ -672,23 +567,9 @@ export function ApertureAssembly({ resources }: { resources: SceneResources }) {
 
       <ContourField resources={resources} tip={PROBE_TIP} />
 
-      {/* One quiet hit surface keeps hover/click stable across the fine geometry. */}
-      <mesh
-        geometry={g.plane}
-        material={m.hitArea}
-        position={[0, 0, -1.35]}
-        scale={[6.6, 6.6, 1]}
-        onPointerOver={(event) => {
-          event.stopPropagation();
-          setHovered("aperture");
-          invalidate();
-        }}
-        onPointerOut={() => {
-          setHovered(null);
-          invalidate();
-        }}
-        onClick={clearFocus}
-      />
+      {/* Audit F-01/F-05: the former aperture hit plane is gone. The scene
+          layer is pointer-events:none, so its handlers could never fire;
+          pure decoration needs no invisible hit mesh. */}
     </group>
   );
 }

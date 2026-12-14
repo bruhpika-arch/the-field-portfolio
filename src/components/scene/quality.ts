@@ -1,6 +1,7 @@
 "use client";
 
 import type * as THREE from "three";
+import { probeWebGL } from "@/lib/webgl-detect";
 
 export type SceneQuality = "full" | "software";
 
@@ -37,18 +38,11 @@ export function detectSoftwareRenderer(renderer: THREE.WebGLRenderer): SceneQual
   }
 }
 
-/** Pre-Canvas probe so DPR and antialias can be chosen before context creation. */
+/**
+ * Pre-Canvas quality tier so DPR and antialias can be chosen before context
+ * creation. Consumes the ONE cached probe in `lib/webgl-detect` (audit
+ * F-05): no second throwaway context is created here.
+ */
 export function detectSoftwareWebGL(): SceneQuality {
-  if (typeof document === "undefined") return "full";
-  try {
-    const canvas = document.createElement("canvas");
-    const context = (canvas.getContext("webgl2") ??
-      canvas.getContext("webgl")) as WebGLRenderingContext | WebGL2RenderingContext | null;
-    if (!context) return "full";
-    const result = classify(context);
-    context.getExtension("WEBGL_lose_context")?.loseContext();
-    return result;
-  } catch {
-    return "full";
-  }
+  return probeWebGL().software ? "software" : "full";
 }

@@ -11,9 +11,8 @@ import {
   type EffectEventDetail,
 } from "@/components/motion/effects-gate";
 import { sceneConfig } from "@/lib/scene-config";
-import type { ProjectSlug, SceneMode } from "@/types";
+import type { SceneMode } from "@/types";
 import { useArrival } from "./arrival";
-import { stationOffset } from "./StationApparatus";
 
 interface CameraState {
   px: number;
@@ -29,7 +28,6 @@ type CameraKey = keyof CameraState;
 const KEYS: CameraKey[] = ["px", "py", "pz", "tx", "ty", "tz", "fov"];
 
 const DEG = Math.PI / 180;
-const ZERO_BIAS = { x: 0, y: 0 };
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const smooth = (value: number) => {
   const t = clamp01(value);
@@ -44,7 +42,15 @@ function mix(a: CameraState, b: CameraState, u: number): CameraState {
 
 const base = sceneConfig.camera.field;
 
-/** Six waypoints WP0–WP5 on one continuous, reversible scroll path (V3_SPEC §4). */
+/**
+ * Atmospheric-only (audit F-01): the scroll path covers the hero-visible
+ * segment only — WP0 (rest framing) to WP1 (arrival settle / close pass at
+ * progress 0.14, while the hero label is still on screen). Beyond that the
+ * framing simply holds at WP1: past hero exit the canvas sits behind the
+ * opaque traverse, so the former 0.48–1.0 station/quiet flights (which
+ * targeted the never-visible station apparatus) are gone. `fieldAt`
+ * clamps past the last waypoint via the smoothstep, holding WP1.
+ */
 const FIELD_WAYPOINTS: ReadonlyArray<{ at: number; state: CameraState }> = [
   {
     at: 0,
@@ -58,39 +64,7 @@ const FIELD_WAYPOINTS: ReadonlyArray<{ at: number; state: CameraState }> = [
       fov: 38,
     },
   },
-  // Waypoint bands retimed for the shorter home scroll (hero -> stations
-  // directly; no printed journey stops): the close pass happens while the
-  // hero label is still on screen, the thread/stations beats land as the
-  // stations section rises into frame.
   { at: 0.14, state: { px: 0.85, py: -0.05, pz: 3.6, tx: 0.62, ty: -0.12, tz: 0.35, fov: 30 } },
-  // Threads the gap between assembly and station field at a strong yaw, so
-  // the flythrough reads as travel through the structure, not a slow zoom.
-  { at: 0.3, state: { px: 2.5, py: 0.75, pz: 5.2, tx: 0.3, ty: 0, tz: 0, fov: 34 } },
-  {
-    at: 0.48,
-    state: {
-      px: sceneConfig.camera.stations.position[0],
-      py: sceneConfig.camera.stations.position[1],
-      pz: sceneConfig.camera.stations.position[2],
-      tx: sceneConfig.camera.stations.target[0],
-      ty: -0.85,
-      tz: sceneConfig.camera.stations.target[2],
-      fov: 38,
-    },
-  },
-  { at: 0.74, state: { px: -1.1, py: 0.9, pz: 8.6, tx: 0, ty: 0, tz: 0, fov: 40 } },
-  {
-    at: 1,
-    state: {
-      px: sceneConfig.camera.quiet.position[0],
-      py: sceneConfig.camera.quiet.position[1],
-      pz: sceneConfig.camera.quiet.position[2],
-      tx: sceneConfig.camera.quiet.target[0],
-      ty: sceneConfig.camera.quiet.target[1],
-      tz: sceneConfig.camera.quiet.target[2],
-      fov: 38,
-    },
-  },
 ];
 
 function fieldAt(progress: number): CameraState {
@@ -108,31 +82,26 @@ function fieldAt(progress: number): CameraState {
   return mix(from.state, to.state, smooth(span > 0 ? (t - from.at) / span : 0));
 }
 
-/** Station cameras change axis deliberately: profile, top-down oblique, macro side. */
-function stationPreset(id: ProjectSlug): CameraState {
-  const centre = stationOffset(id) ?? [0, 0, 0];
-  if (id === "parallm-pybamm") {
-    return { px: centre[0] + 0.45, py: centre[1] + 1.45, pz: centre[2] + 5.3, tx: centre[0], ty: centre[1], tz: centre[2], fov: 36 };
-  }
-  if (id === "cheme-llm") {
-    return { px: centre[0] + 0.35, py: centre[1] + 2.25, pz: centre[2] + 5.6, tx: centre[0], ty: centre[1], tz: centre[2], fov: 38 };
-  }
-  return { px: centre[0] + 0.15, py: centre[1] + 0.55, pz: centre[2] + 5.2, tx: centre[0], ty: centre[1], tz: centre[2], fov: 36 };
-}
-
+/**
+ * Atmospheric-only (audit F-01): no per-station camera presets remain —
+ * the station apparatus is unmounted and the canvas is never mounted on
+ * /research, so "stations" keeps only its generic overview framing for
+ * transient mode flips. Reduced motion freezes the field camera at WP0
+ * (audit F-02): no dolly through the waypoints at all. Other modes keep
+ * their static generic presets in both motion states.
+ */
 function presetFor(
   sceneMode: SceneMode,
-  activeStation: ProjectSlug | null,
-  hovered: string | null,
-  selected: string | null,
   progress: number,
+  reduced: boolean,
 ): CameraState {
-  if (sceneMode === "field") return fieldAt(progress);
+  if (sceneMode === "field") {
+    return reduced ? FIELD_WAYPOINTS[0].state : fieldAt(progress);
+  }
 
   if (sceneMode === "stations") {
-    if (activeStation) return stationPreset(activeStation);
     const preset = sceneConfig.camera.stations;
-    const state: CameraState = {
+    return {
       px: preset.position[0],
       py: preset.position[1],
       pz: 15,
@@ -141,23 +110,9 @@ function presetFor(
       tz: preset.target[2],
       fov: 38,
     };
-    // A restrained focus bias in the overview only; no threshold jumps.
-    const focusId = selected && selected !== "aperture" ? selected : hovered !== "aperture" ? hovered : null;
-    const focus = focusId && focusId !== "aperture" ? stationOffset(focusId as ProjectSlug) : null;
-    if (focus) {
-      state.px += focus[0] * 0.035;
-      state.py += focus[1] * 0.02;
-      state.tx += focus[0] * 0.1;
-      state.ty += focus[1] * 0.05;
-    }
-    return state;
   }
 
   if (sceneMode === "inspector") {
-    if (activeStation) {
-      const state = stationPreset(activeStation);
-      return { ...state, px: state.px + 0.12, py: state.py + 0.1, pz: state.pz + 0.35 };
-    }
     const preset = sceneConfig.camera.inspector;
     return {
       px: preset.position[0],
@@ -191,22 +146,19 @@ export function CameraRig() {
   const invalidate = useThree((s) => s.invalidate);
   const { state, motionBus } = useField();
   const { valuesRef: arrivalRef } = useArrival();
-  const { sceneMode, activeStation, hovered, selected, scrollProgress } = state;
+  const { sceneMode, scrollProgress } = state;
   const reduced = !animated(state);
 
   const target = useMemo(
-    () => presetFor(sceneMode, activeStation, hovered, selected, scrollProgress),
-    [sceneMode, activeStation, hovered, selected, scrollProgress],
+    () => presetFor(sceneMode, scrollProgress, reduced),
+    [sceneMode, scrollProgress, reduced],
   );
   const targetRef = useRef<CameraState>(target);
-  const latest = useRef({ hovered, selected, scrollProgress });
-  const transitionKey = `${sceneMode}:${activeStation ?? "none"}`;
+  const latest = useRef({ scrollProgress });
+  const transitionKey = sceneMode;
 
   const current = useRef<CameraState>({ ...FIELD_WAYPOINTS[0].state });
   const tweening = useRef(false);
-  // A small advisory bias from research stage events; the DOM text is the
-  // source of truth and the camera never takes over keyboard navigation.
-  const stationBias = useRef({ x: 0, y: 0 });
   // Hold the measurement framing captured at drag start through the impulse
   // settle; otherwise the settled frame differs only by live pointer parallax.
   const heldPointer = useRef<{ x: number; y: number } | null>(null);
@@ -217,8 +169,8 @@ export function CameraRig() {
   // after commit so the React Compiler never sees a write during render.
   useEffect(() => {
     targetRef.current = target;
-    latest.current = { hovered, selected, scrollProgress };
-  }, [target, hovered, selected, scrollProgress]);
+    latest.current = { scrollProgress };
+  }, [target, scrollProgress]);
 
   // Camera establishing is part of the single arrival timeline (z 8.4 -> 7.2),
   // applied as an offset below. Reduced motion and deep links boot at final.
@@ -259,46 +211,10 @@ export function CameraRig() {
     };
   }, [motionBus]);
 
-  // Advisory cross-domain stage events nudge the bias; they never select or
-  // navigate on behalf of the interface.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const onStage = (event: Event) => {
-      const detail = (event as CustomEvent<{ slug: string; id: string; label: string }>).detail;
-      if (!detail) return;
-      const hash = Array.from(String(detail.id)).reduce(
-        (sum, char) => sum + char.charCodeAt(0),
-        0,
-      );
-      stationBias.current.x = ((hash % 7) - 3) * 0.012;
-      stationBias.current.y = ((hash % 5) - 2) * 0.008;
-      invalidate();
-    };
-    const onClear = () => {
-      stationBias.current.x = 0;
-      stationBias.current.y = 0;
-      invalidate();
-    };
-    window.addEventListener("field:station-stage", onStage);
-    window.addEventListener("field:station-metric", onStage);
-    window.addEventListener("field:station-clear", onClear);
-    return () => {
-      window.removeEventListener("field:station-stage", onStage);
-      window.removeEventListener("field:station-metric", onStage);
-      window.removeEventListener("field:station-clear", onClear);
-    };
-  }, [invalidate]);
-
-  // Mode and station changes are time-based GSAP moves, independent of render
+  // Mode changes are time-based GSAP moves, independent of render
   // framerate. Scroll movement stays continuously damped below.
   useEffect(() => {
-    const destination = presetFor(
-      sceneMode,
-      activeStation,
-      latest.current.hovered,
-      latest.current.selected,
-      latest.current.scrollProgress,
-    );
+    const destination = presetFor(sceneMode, latest.current.scrollProgress, reduced);
     tweening.current = true;
     const tween = gsap.to(current.current, {
       ...destination,
@@ -315,9 +231,9 @@ export function CameraRig() {
       tween.kill();
       tweening.current = false;
     };
-  }, [transitionKey, sceneMode, activeStation, reduced, invalidate]);
+  }, [transitionKey, sceneMode, reduced, invalidate]);
 
-  // Hover bias and scroll retargets request one frame; damping finishes the move.
+  // Scroll retargets request one frame; damping finishes the move.
   useEffect(() => {
     invalidate();
   }, [target, invalidate]);
@@ -385,7 +301,6 @@ export function CameraRig() {
     const zOffset = arrival.camZ - 7.2;
     const txOffset = arrival.camTx - 0.18;
     const tyOffset = arrival.camTy;
-    const bias = reduced ? ZERO_BIAS : stationBias.current;
 
     const camera3d = frameState.camera as THREE.PerspectiveCamera;
     camera3d.position.set(
@@ -394,8 +309,8 @@ export function CameraRig() {
       current.current.pz + zOffset,
     );
     camera3d.lookAt(
-      current.current.tx + txOffset + px * 0.12 + bias.x,
-      current.current.ty + tyOffset + py * 0.08 + bias.y,
+      current.current.tx + txOffset + px * 0.12,
+      current.current.ty + tyOffset + py * 0.08,
       current.current.tz,
     );
     const nextFov = current.current.fov + fovEnergy;

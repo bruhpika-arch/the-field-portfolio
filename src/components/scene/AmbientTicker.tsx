@@ -12,7 +12,12 @@ import type { SceneQuality } from "./quality";
  * frames at the tier's budget and one useFrame callback advances the shared
  * bus exactly once per rendered frame. REDUCED motion renders none of this:
  * `frameloop="demand"` stays still until a real state change invalidates it.
- * The loop pauses on document.hidden and when the canvas leaves the viewport.
+ * The loop pauses on document.hidden and when the canvas is occluded
+ * (audit F-05): on the field route the fixed canvas element itself always
+ * intersects the viewport, so occlusion is observed on the hero section
+ * (`[data-swarm="hero"]`) instead — once it scrolls out, the opaque
+ * traverse fully covers the canvas and the ticker stops spending frames
+ * behind it. Other routes keep observing the canvas element.
  */
 export function AmbientTicker({ quality }: { quality: SceneQuality }) {
   const invalidate = useThree((s) => s.invalidate);
@@ -91,7 +96,11 @@ export function AmbientTicker({ quality }: { quality: SceneQuality }) {
             onscreen = entries.length > 0 ? entries[0].isIntersecting : true;
             sync();
           });
-    observer?.observe(gl.domElement);
+    // Fixed canvases never leave the viewport by themselves; the hero
+    // section leaving it is the real "traverse covers the canvas" signal.
+    const occlusionTarget =
+      document.querySelector('[data-swarm="hero"]') ?? gl.domElement;
+    observer?.observe(occlusionTarget);
 
     sync();
     return () => {

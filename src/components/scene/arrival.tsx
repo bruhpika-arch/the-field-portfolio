@@ -12,7 +12,11 @@ import {
 import { gsap } from "gsap";
 import { useThree } from "@react-three/fiber";
 import { useField } from "@/components/field-provider";
-import { FIELD_PATH, SWARM_ARRIVAL_GATE } from "@/lib/swarm-shared";
+import {
+  FIELD_PATH,
+  SWARM_ARRIVAL_GATE,
+  SWARM_WATCHDOG_MS,
+} from "@/lib/swarm-shared";
 
 /**
  * One GSAP timeline owns the arrival *progress values*. Object3D properties
@@ -103,26 +107,73 @@ export function useArrival(): ArrivalContextValue {
   return ctx;
 }
 
+/** Scroll keys that mean "the visitor is leaving the hero": finish arrival. */
+const SCROLL_FINISH_KEYS = new Set([
+  " ",
+  "Spacebar",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+]);
+const EDITABLE_SELECTOR =
+  'input, textarea, select, [contenteditable="true"], [role="textbox"]';
+
 export function ArrivalProvider({ children }: { children: ReactNode }) {
-  const { state, setCalibrationDone, effectBus } = useField();
+  const field = useField();
+  const { state, setCalibrationDone, effectBus } = field;
   const invalidate = useThree((s) => s.invalidate);
+  // Guarded consumption of the manager-owned hydration flag (audit item 5):
+  // exposed top-level on the context (or, defensively, on state); absent in
+  // older shapes/test doubles, where we assume hydrated rather than block.
+  const preferenceHydrated =
+    (field as { preferenceHydrated?: boolean }).preferenceHydrated ??
+    (state as unknown as { preferenceHydrated?: boolean }).preferenceHydrated ??
+    true;
   // Only the initial load of the home field gets an arrival; deep links boot
   // directly at their final composition.
   const [homeLoad] = useState(
     () =>
       typeof window !== "undefined" && window.location.pathname === FIELD_PATH,
   );
-  const [shouldArrive] = useState(
-    () => homeLoad && state.motion === "full" && !state.motionOff && !state.calibrationDone,
-  );
-  const values = useRef<ArrivalValues>(
-    shouldArrive ? { ...INITIAL } : { ...FINAL },
-  );
+  // Never snapshot `shouldArrive` before the stored preference hydrates
+  // (audit item 5): the pre-hydration default motion could be exactly
+  // wrong for this visitor. Until the decision effect below runs, boot at
+  // FINAL (the safe, settled composition) and treat arrival as handed off.
+  const [shouldArrive, setShouldArrive] = useState(false);
+  const decided = useRef(false);
+  const values = useRef<ArrivalValues>({ ...FINAL });
   const timeline = useRef<gsap.core.Timeline | null>(null);
-  const handoff = useRef(!shouldArrive);
+  const handoff = useRef(true);
 
   useEffect(() => {
-    if (!shouldArrive || state.motion === "reduced" || state.calibrationDone) {
+    if (!preferenceHydrated || decided.current) return;
+    decided.current = true;
+    const eligible =
+      homeLoad &&
+      state.motion === "full" &&
+      !state.motionOff &&
+      !state.calibrationDone;
+    if (eligible) {
+      Object.assign(values.current, INITIAL);
+      handoff.current = false;
+      // Deferred like the provider's own hydration write: a synchronously
+      // setState here would cascade-render out of the effect.
+      queueMicrotask(() => setShouldArrive(true));
+    }
+    // The decision is taken once, at hydration; later preference flips are
+    // handled by the reduced/calibration watchers below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preferenceHydrated]);
+
+  useEffect(() => {
+    if (!shouldArrive) return;
+    if (state.motion === "reduced" || state.calibrationDone) {
+      handoff.current = true;
       Object.assign(values.current, FINAL);
       return;
     }
@@ -190,26 +241,83 @@ export function ArrivalProvider({ children }: { children: ReactNode }) {
     // when the swarm already settled (repeat visit sets progress 1), so the
     // instrument forms as the Engineer connects.
     // Skipping either system jumps this timeline to FINAL via the watcher.
+    //
+    // Audit F-03 bounds this gate from two sides, so it can never poll
+    // forever or desync from a scrolled-away hero:
+    //  - watchdog: if the swarm gate is not reached within
+    //    SWARM_WATCHDOG_MS (9 s), jump straight to FINAL;
+    //  - early exit: any native scroll (or scroll key) while arrival is
+    //    still pending finishes it immediately — the hero, and therefore
+    //    the swarm's fixed proxies, have been left behind.
     let poll: number | undefined;
-    if (effectBus.signals.swarm >= SWARM_ARRIVAL_GATE) {
+    let watchdog: number | undefined;
+    let started = false;
+    let finished = false;
+
+    const finishEarly = () => {
+      if (finished || handoff.current) return;
+      finished = true;
+      if (poll) window.clearInterval(poll);
+      if (watchdog) window.clearTimeout(watchdog);
+      handoff.current = true;
+      tl.progress(1);
+      Object.assign(values.current, FINAL);
+      effectBus.setSwarmProgress(1);
+      setCalibrationDone(true);
+      invalidate();
+    };
+
+    const play = () => {
+      if (finished || started) return;
+      started = true;
+      if (poll) window.clearInterval(poll);
+      poll = undefined;
+      if (watchdog) window.clearTimeout(watchdog);
+      watchdog = undefined;
       tl.play(0);
+    };
+
+    if (effectBus.signals.swarm >= SWARM_ARRIVAL_GATE) {
+      play();
     } else {
       poll = window.setInterval(() => {
-        if (effectBus.signals.swarm >= SWARM_ARRIVAL_GATE) {
-          if (poll) window.clearInterval(poll);
-          tl.play(0);
-        }
+        if (effectBus.signals.swarm >= SWARM_ARRIVAL_GATE) play();
       }, 120);
+      watchdog = window.setTimeout(() => {
+        if (!started) finishEarly();
+      }, SWARM_WATCHDOG_MS);
     }
+
+    const onScroll = () => {
+      if (window.scrollY > 0) finishEarly();
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY !== 0) finishEarly();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (!SCROLL_FINISH_KEYS.has(event.key)) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.(EDITABLE_SELECTOR)) return;
+      finishEarly();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+
     return () => {
       if (poll) window.clearInterval(poll);
+      if (watchdog) window.clearTimeout(watchdog);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKeyDown);
       tl.kill();
       if (timeline.current === tl) timeline.current = null;
     };
-    // The timeline is created exactly once; preference flips are handled by
-    // the watchers below, which jump it to its final state.
+    // The timeline is created once per decided arrival; preference flips
+    // are handled by the watchers below, which jump it to its final state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [shouldArrive]);
 
   // SKIP/Enter/Escape in the DOM (or any direct skipArrival call) flips the
   // shared flag; reduced motion and deep links jump to the same final state.
