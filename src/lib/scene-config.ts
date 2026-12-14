@@ -6,8 +6,10 @@ export const sceneConfig = {
   particles: { desktop: 24, tablet: 12, mobile: 0 } as Record<MediaMode, number>,
   dpr: { desktop: [1, 2], tablet: [1, 1.5], mobile: [1, 1.25] } as Record<MediaMode, [number, number]>,
   camera: {
-    // Three-quarter yaw ~14°, pitch ~8°; object centre sits right of frame.
-    field: { position: [0.55, 0.35, 7.4], target: [0.3, -0.05, 0] },
+    // Three-quarter presentation comes mostly from the assembly's own yaw;
+    // the camera sits closer than the stations and right of the object centre
+    // so the hero fills the frame without centring a silhouette.
+    field: { position: [0.68, 0.4, 7.05], target: [0.3, -0.08, 0] },
     stations: { position: [0, 0.6, 9.2], target: [0, -0.3, 0] },
     inspector: { position: [-1.6, 0.2, 6.2], target: [0, 0, 0] },
     quiet: { position: [0, 0, 12], target: [0, 0, 0] },
