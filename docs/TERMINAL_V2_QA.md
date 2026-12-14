@@ -40,6 +40,12 @@ Commands executed against the production build and measured in the DOM:
 | OFF | `data-motion=off`, instant boot, no canvas mounted anywhere, stage animation `none` |
 | Console | **0 errors** on `/terminal` and `/` in the production build |
 
+Live production (after merging `feat/terminal-v2`): `/terminal` served the
+new workbench within ~30 s; `open thermal` mounted Battery thermal
+modelling at `?view=battery-thermal` with no overflow and zero console
+errors; the landing plate renders the corrected geometry. Live captures:
+`live-desktop.png`, `live-thermal.png`.
+
 One transient hydration report was captured in the dev server while CSS
 modules were being recompiled mid-edit; it did not reproduce in three
 subsequent dev runs or in the production build (console clean on both routes).
