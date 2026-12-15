@@ -1,16 +1,10 @@
 "use client";
 
-// The installed echarts 6.1 build does not expose subpath declarations to
-// TypeScript's bundler resolution in this repo, so the four modular imports
-// below are ignored for types only; the chart instance used here is typed
-// structurally (ThermalChartInstance) and registered explicitly at runtime.
-// @ts-expect-error -- echarts/core subpath declarations are unresolved in this install
+// Modular ECharts imports (echarts 6.1 ships subpath declarations; the chart
+// instance is still typed structurally as ThermalChartInstance below).
 import * as echarts from "echarts/core";
-// @ts-expect-error -- echarts/charts subpath declarations are unresolved in this install
 import { BarChart } from "echarts/charts";
-// @ts-expect-error -- echarts/components subpath declarations are unresolved in this install
 import { GridComponent, TooltipComponent } from "echarts/components";
-// @ts-expect-error -- echarts/renderers subpath declarations are unresolved in this install
 import { SVGRenderer } from "echarts/renderers";
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { tokens } from "@/lib/tokens";
